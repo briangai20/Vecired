@@ -1,5 +1,6 @@
 "use server";
 
+import { revisarAntibots } from "@/lib/antibots";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { VIGENCIA } from "@/lib/legal";
@@ -92,6 +93,10 @@ export async function registrarse(_: EstadoCuenta, datos: FormData): Promise<Est
   }
 
   const h = await headers();
+  // Freno a cuentas falsas hechas por programas.
+  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip");
+  const bot = await revisarAntibots(datos, ip);
+  if (bot) return { error: bot, valores };
   const origen = h.get("origin") ?? `https://${h.get("host")}`;
   const siguiente = rol === "comerciante" ? "/comerciante" : destinoSeguro(datos.get("siguiente"));
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
+import { Antibots } from "@/components/antibots";
 import { ErrorCampo } from "@/components/error-campo";
 import { ingresar, registrarse, type EstadoCuenta } from "./acciones";
 import { FotoRegistro } from "./foto-registro";
@@ -135,6 +136,7 @@ export function FormularioCuenta({ siguiente, modoInicial }: { siguiente: string
           </label>
           <ErrorCampo>{estadoAlta.campos?.acepto}</ErrorCampo>
           </div>
+          <Antibots />
           <button disabled={creando} className="boton w-full rounded-xl px-4 py-3 text-sm font-semibold">
             {creando ? "Creando la cuenta…" : "Crear cuenta"}
           </button>
