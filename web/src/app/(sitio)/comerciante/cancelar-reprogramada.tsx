@@ -17,7 +17,7 @@ export function CancelarReprogramada({ reserva }: { reserva: number }) {
 
   return (
     <div className="mt-2 text-xs">
-      <button type="button" onClick={() => setAbierto((v) => !v)} className="text-white/80 hover:text-naranja-vivo active:text-naranja-vivo">
+      <button type="button" onClick={() => setAbierto((v) => !v)} className="text-(--t-suave) hover:text-(--t-acento) active:text-(--t-acento)">
         {abierto ? "No cancelar" : "¿No podés en ese horario? Cancelar la reserva"}
       </button>
       {abierto ? (
@@ -44,7 +44,7 @@ export function CancelarReprogramada({ reserva }: { reserva: number }) {
           >
             {enviando ? "Cancelando…" : "Cancelar la reserva"}
           </button>
-          {error ? <p className="font-semibold text-[#ffb4a2]">{error}</p> : null}
+          {error ? <p className="font-semibold text-(--t-mal)">{error}</p> : null}
         </div>
       ) : null}
     </div>

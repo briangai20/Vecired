@@ -42,11 +42,11 @@ export type Seccion = {
 
 export const SECCIONES: Seccion[] = [
   { id: "resumen", nombre: "Resumen", icono: "inicio", grupo: "Vender", href: "/panel", estado: "nuevo" },
-  { id: "reservas", nombre: "Reservas", icono: "reservas", grupo: "Vender", href: "/comerciante?seccion=reservas", permiso: "vender", estado: "actual" },
+  { id: "reservas", nombre: "Reservas", icono: "reservas", grupo: "Vender", href: "/panel/reservas", permiso: "vender", estado: "nuevo" },
   { id: "mostrador", nombre: "Venta de mostrador", corto: "Mostrador", icono: "mostrador", grupo: "Vender", href: "/panel/mostrador", permiso: "vender", funcion: "stock", estado: "nuevo" },
   { id: "preguntas", nombre: "Preguntas", icono: "preguntas", grupo: "Vender", href: "/comerciante?seccion=preguntas", permiso: "vender", estado: "actual" },
   { id: "resenas", nombre: "Reseñas", icono: "resenas", grupo: "Vender", href: "/comerciante?seccion=resenas", permiso: "vender", estado: "actual" },
-  { id: "productos", nombre: "Productos y stock", corto: "Productos", icono: "caja", grupo: "Mercadería", href: "/comerciante?seccion=productos", permiso: "productos", estado: "actual" },
+  { id: "productos", nombre: "Productos y stock", corto: "Productos", icono: "caja", grupo: "Mercadería", href: "/panel/productos", permiso: "productos", estado: "nuevo" },
   { id: "historial", nombre: "Historial de stock", corto: "Historial", icono: "historial", grupo: "Mercadería", href: "/panel/historial", permiso: "productos", funcion: "stock", estado: "nuevo" },
   { id: "ofertas", nombre: "Ofertas", icono: "ofertas", grupo: "Mercadería", href: "/comerciante?seccion=ofertas", permiso: "productos", estado: "actual" },
   { id: "compras", nombre: "Compras y proveedores", corto: "Compras", icono: "camion", grupo: "Mercadería", href: "/panel/pronto?que=compras", permiso: "productos", funcion: "gestion", estado: "pronto" },

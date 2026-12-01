@@ -52,7 +52,7 @@ export function ReservaEnVivo({
 export function EstadoReserva() {
   const { estado, etiquetas } = useReserva();
   return (
-    <span className="shrink-0 rounded-full border border-white/40 px-2.5 py-0.5 text-[11px] font-semibold">{etiquetas[estado]}</span>
+    <span className="shrink-0 rounded-full border border-(--t-borde-fuerte) px-2.5 py-0.5 text-[11px] font-semibold">{etiquetas[estado]}</span>
   );
 }
 
@@ -62,7 +62,7 @@ export function SiEstado({ es, children }: { es: Estado; children: ReactNode }) 
   return useReserva().estado === es ? children : null;
 }
 
-const SECUNDARIO = "flex-1 rounded-xl border border-white/40 py-2 text-sm hover:bg-white/10";
+const SECUNDARIO = "flex-1 rounded-xl border border-(--t-borde-fuerte) py-2 text-sm hover:bg-(--t-capa-2)";
 
 /** conRetiro: false cuando el código se carga una sola vez para todo el pedido. */
 export function BotonesReserva({ conRetiro = true }: { conRetiro?: boolean } = {}) {
@@ -139,7 +139,7 @@ export function ConfirmarRetiro({ reserva, pagoLocal }: { reserva: number; pagoL
       </form>
       {pagoLocal ? (
         <div className="text-xs">
-          <button type="button" onClick={() => setSinCodigo((v) => !v)} className="text-white/75 hover:text-naranja-vivo active:text-naranja-vivo">
+          <button type="button" onClick={() => setSinCodigo((v) => !v)} className="text-(--t-suave) hover:text-(--t-acento) active:text-(--t-acento)">
             {sinCodigo ? "Cancelar" : "¿El cliente no tiene el código? Entregar sin código"}
           </button>
           {sinCodigo ? (
@@ -158,7 +158,7 @@ export function ConfirmarRetiro({ reserva, pagoLocal }: { reserva: number; pagoL
                 type="button"
                 onClick={entregar}
                 disabled={!motivo || (motivo === "Otro" && otro.trim().length < 5) || enviando}
-                className="rounded-xl border border-white/40 px-4 py-2 font-semibold hover:bg-white/10"
+                className="rounded-xl border border-(--t-borde-fuerte) px-4 py-2 font-semibold hover:bg-(--t-capa-2)"
               >
                 {enviando ? "Registrando…" : "Entregar sin código"}
               </button>
@@ -167,7 +167,7 @@ export function ConfirmarRetiro({ reserva, pagoLocal }: { reserva: number; pagoL
         </div>
       ) : null}
       {error ? (
-        <p role="alert" className="text-xs font-semibold text-[#ffb4a2]">
+        <p role="alert" className="text-xs font-semibold text-(--t-mal)">
           {error}
         </p>
       ) : null}

@@ -140,7 +140,7 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
 
   return (
     <div>
-      <p className="text-sm text-white/80">
+      <p className="text-sm text-(--t-suave)">
         Subí tu lista de precios en Excel (.xlsx) o CSV, como la tengas. Buscamos solos el nombre, el precio, el stock y el código, y antes de cargar te
         mostramos qué entendimos para que lo corrijas si hace falta. Los productos que ya tenés se actualizan y los nuevos se agregan. No se borra nada.
       </p>
@@ -158,12 +158,12 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
             }}
           />
         </label>
-        {archivo ? <span className="text-xs text-white/70">{archivo}</span> : null}
+        {archivo ? <span className="text-xs text-(--t-suave)">{archivo}</span> : null}
       </div>
       <PlanillaModelo className="mt-3" />
       <p role="status" className="mt-2 min-h-5 text-sm">
         {aviso}
-        {resultado?.error ? <span className="text-[#ffb4a2]">{resultado.error}</span> : null}
+        {resultado?.error ? <span className="text-(--t-mal)">{resultado.error}</span> : null}
         {resultado && !resultado.error ? (
           <span>
             ¡Listo! Agregamos {resultado.agregados} producto{resultado.agregados === 1 ? "" : "s"} y actualizamos {resultado.actualizados}.
@@ -172,10 +172,10 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
       </p>
 
       {tabla && lectura ? (
-        <div className="mt-3 space-y-4 border-t border-white/15 pt-4">
+        <div className="mt-3 space-y-4 border-t border-(--t-borde) pt-4">
           <div>
             <h3 className="font-semibold">1. Revisá qué columna es cada dato</h3>
-            <p className="mt-1 text-xs text-white/75">
+            <p className="mt-1 text-xs text-(--t-suave)">
               {tabla.filaTitulos >= 0
                 ? `Tomamos los títulos de la fila ${tabla.filaTitulos + 1}. Si algo no coincide, cambialo acá y la vista previa se actualiza.`
                 : "La planilla no tiene títulos: elegí qué columna es cada dato."}
@@ -184,7 +184,7 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
               {CAMPOS.slice(0, 2).map((c) => (
                 <label key={c.dato} className="block text-xs">
                   {c.titulo}
-                  {c.ayuda ? <span className="text-white/60"> · {c.ayuda}</span> : null}
+                  {c.ayuda ? <span className="text-(--t-tenue)"> · {c.ayuda}</span> : null}
                   {elegirColumna(c.dato, c.dato !== "nombre")}
                 </label>
               ))}
@@ -214,7 +214,7 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
                     {elegirColumna("costo", false)}
                   </label>
                   <label className="block text-xs">
-                    Margen <span className="text-white/60">· 2,5 = costo × 2,5 · 40 o 40% = costo + 40 %</span>
+                    Margen <span className="text-(--t-tenue)">· 2,5 = costo × 2,5 · 40 o 40% = costo + 40 %</span>
                     {elegirColumna("margen", false)}
                   </label>
                 </>
@@ -227,7 +227,7 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
               ))}
             </div>
             {ejemploCalculo && mapa.costo !== undefined && mapa.margen !== undefined ? (
-              <p className="mt-2 text-xs text-white/80">
+              <p className="mt-2 text-xs text-(--t-suave)">
                 Precio de venta = {tabla.columnas[mapa.costo].titulo} × {tabla.columnas[mapa.margen].titulo}. Por ejemplo, {ejemploCalculo.fila.nombre}:{" "}
                 {plata(ejemploCalculo.fila.precio ?? null)}.
               </p>
@@ -242,8 +242,8 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
             </p>
             {lectura.errores.length ? (
               <details className="mt-2 text-xs" open={lectura.errores.length <= 5}>
-                <summary className="cursor-pointer text-[#ffb4a2]">{lectura.errores.length} aviso(s) sobre la planilla</summary>
-                <ul className="mt-1 list-disc space-y-0.5 pl-5 text-white/85">
+                <summary className="cursor-pointer text-(--t-mal)">{lectura.errores.length} aviso(s) sobre la planilla</summary>
+                <ul className="mt-1 list-disc space-y-0.5 pl-5 text-(--t-suave)">
                   {lectura.errores.slice(0, 50).map((e) => (
                     <li key={e}>{e}</li>
                   ))}
@@ -251,10 +251,10 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
               </details>
             ) : null}
             {pares.length ? (
-              <div className="mt-3 max-h-72 overflow-auto rounded-xl border border-white/10">
+              <div className="mt-3 max-h-72 overflow-auto rounded-xl border border-(--t-borde)">
                 <table className="w-full text-left text-xs">
                   <thead className="sticky top-0 bg-marino">
-                    <tr className="text-white/70">
+                    <tr className="text-(--t-suave)">
                       <th className="p-2">Producto</th>
                       <th className="p-2">Precio</th>
                       <th className="p-2">Stock</th>
@@ -263,10 +263,10 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
                   </thead>
                   <tbody>
                     {pares.slice(0, 100).map(({ fila: f, existente }) => (
-                      <tr key={f.fila} className="border-t border-white/10">
+                      <tr key={f.fila} className="border-t border-(--t-borde)">
                         <td className="p-2">
                           {f.nombre}
-                          {f.codigo ? <span className="text-white/60"> · {f.codigo}</span> : null}
+                          {f.codigo ? <span className="text-(--t-tenue)"> · {f.codigo}</span> : null}
                         </td>
                         <td className="p-2 whitespace-nowrap">{f.precio === undefined ? "—" : plata(f.precio)}</td>
                         <td className="p-2">{textoStock(f)}</td>
@@ -275,7 +275,7 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
                     ))}
                   </tbody>
                 </table>
-                {pares.length > 100 ? <p className="p-2 text-xs text-white/70">… y {pares.length - 100} más.</p> : null}
+                {pares.length > 100 ? <p className="p-2 text-xs text-(--t-suave)">… y {pares.length - 100} más.</p> : null}
               </div>
             ) : null}
           </div>
@@ -290,7 +290,7 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
                 setTabla(null);
                 setMatriz(null);
               }}
-              className="rounded-xl border border-white/40 px-4 py-2 text-sm hover:bg-white/10"
+              className="rounded-xl border border-(--t-borde-fuerte) px-4 py-2 text-sm hover:bg-(--t-capa-2)"
             >
               Cancelar
             </button>

@@ -129,7 +129,7 @@ export function AvisosCelular({ variante = "campanita" }: { variante?: "campanit
         </button>
       ) : null}
       {error ? (
-        <p role="alert" className="mt-1 font-semibold text-naranja-vivo">
+        <p role="alert" className="mt-1 font-semibold text-(--t-acento)">
           {error}
         </p>
       ) : null}

@@ -32,7 +32,7 @@ export function FotosEnLote({ comercioId, productos }: { comercioId: number; pro
             role="tab"
             aria-selected={modo === m}
             onClick={() => setModo(m)}
-            className={`rounded-xl px-4 py-2 text-sm font-medium transition ${modo === m ? "text-naranja-vivo underline decoration-2 underline-offset-8" : "text-white/85 hover:text-naranja-vivo active:text-naranja-vivo"}`}
+            className={`rounded-xl px-4 py-2 text-sm font-medium transition ${modo === m ? "text-(--t-acento) underline decoration-2 underline-offset-8" : "text-(--t-suave) hover:text-(--t-acento) active:text-(--t-acento)"}`}
           >
             {t}
           </button>
@@ -102,11 +102,11 @@ function Varias({ comercioId, productos }: { comercioId: number; productos: Prod
 
   return (
     <div>
-      <p className="text-sm text-white/80">
+      <p className="text-sm text-(--t-suave)">
         Elegí todas las fotos juntas. Si cada archivo se llama como el <b>código</b> del producto (por ejemplo <i>OZK100.jpg</i>) o como su <b>nombre</b>,
         la asignamos sola. Las que no coincidan las asignás vos antes de subir.
       </p>
-      <p className="mt-1 text-xs text-white/70">
+      <p className="mt-1 text-xs text-(--t-suave)">
         Consejo: pedile a tu proveedor sus fotos con el código en el nombre del archivo. Usá solo fotos tuyas, de tu proveedor o de la marca.
       </p>
       <label className={`boton mt-3 inline-block cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold ${listo && !subiendo ? "" : "pointer-events-none opacity-40"}`}>
@@ -134,11 +134,11 @@ function Varias({ comercioId, productos }: { comercioId: number; productos: Prod
               const p = e.productoId != null ? porId.get(e.productoId) : undefined;
               const estado = estados[e.clave];
               return (
-                <li key={e.clave} className="flex gap-3 border-b border-white/10 py-3">
+                <li key={e.clave} className="flex gap-3 border-b border-(--t-borde) py-3">
                   {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:) */}
                   <img src={e.vista} alt="" className="h-20 w-20 shrink-0 rounded-xl bg-white object-contain" />
                   <div className="min-w-0 flex-1 text-xs">
-                    <p className="truncate text-white/70" title={e.archivo.name}>
+                    <p className="truncate text-(--t-suave)" title={e.archivo.name}>
                       {e.archivo.name}
                     </p>
                     <ElegirProducto
@@ -153,15 +153,15 @@ function Varias({ comercioId, productos }: { comercioId: number; productos: Prod
                       ) : estado === "listo" ? (
                         "Subida ✓"
                       ) : estado === "error" ? (
-                        <span className="text-[#ffb4a2]">No se pudo subir</span>
+                        <span className="text-(--t-mal)">No se pudo subir</span>
                       ) : p ? (
                         <>
-                          {e.como ? <span className={e.como === "parecido" ? "text-estrella" : "text-white/70"}>Asignada {COMO[e.como]}. </span> : null}
-                          {repetidos.has(p.id) ? <span className="text-[#ffb4a2]">Hay otra foto para este producto: queda la última. </span> : null}
-                          {p.foto_url ? <span className="text-white/70">Reemplaza la foto actual.</span> : null}
+                          {e.como ? <span className={e.como === "parecido" ? "text-estrella" : "text-(--t-suave)"}>Asignada {COMO[e.como]}. </span> : null}
+                          {repetidos.has(p.id) ? <span className="text-(--t-mal)">Hay otra foto para este producto: queda la última. </span> : null}
+                          {p.foto_url ? <span className="text-(--t-suave)">Reemplaza la foto actual.</span> : null}
                         </>
                       ) : (
-                        <span className="text-white/70">Elegí a qué producto corresponde.</span>
+                        <span className="text-(--t-suave)">Elegí a qué producto corresponde.</span>
                       )}
                     </p>
                   </div>
@@ -180,7 +180,7 @@ function Varias({ comercioId, productos }: { comercioId: number; productos: Prod
                 setElegidas([]);
                 setAviso("");
               }}
-              className="rounded-xl border border-white/40 px-4 py-2 text-sm hover:bg-white/10"
+              className="rounded-xl border border-(--t-borde-fuerte) px-4 py-2 text-sm hover:bg-(--t-capa-2)"
             >
               {Object.values(estados).includes("listo") ? "Terminar" : "Cancelar"}
             </button>
@@ -204,7 +204,7 @@ function Celular({ comercioId, productos }: { comercioId: number; productos: Pro
   const [hechos, setHechos] = useState(0);
   const [estado, setEstado] = useState<Estado>("");
 
-  if (!pendientes.length) return <p className="text-sm text-white/80">Todos tus productos ya tienen foto. ¡Bien ahí!</p>;
+  if (!pendientes.length) return <p className="text-sm text-(--t-suave)">Todos tus productos ya tienen foto. ¡Bien ahí!</p>;
   const actual = pendientes[indice];
 
   async function subir(archivo: File) {
@@ -235,11 +235,11 @@ function Celular({ comercioId, productos }: { comercioId: number; productos: Pro
 
   return (
     <div>
-      <p className="text-sm text-white/80">
+      <p className="text-sm text-(--t-suave)">
         Abrilo desde el celular: te mostramos un producto sin foto por vez, le sacás la foto y pasamos al siguiente. Con buena luz y fondo liso quedan mejor.
       </p>
-      <div className="mt-4 border-t border-white/15 pt-4 text-center">
-        <p className="text-xs text-white/70">
+      <div className="mt-4 border-t border-(--t-borde) pt-4 text-center">
+        <p className="text-xs text-(--t-suave)">
           Producto {indice + 1} de {pendientes.length} sin foto{hechos ? ` · ya sacaste ${hechos}` : ""}
         </p>
         {/* Para ir directo a un producto en vez de seguir el orden. */}
@@ -247,7 +247,7 @@ function Celular({ comercioId, productos }: { comercioId: number; productos: Pro
           <ElegirProducto productos={pendientes} valor={null} alElegir={(id) => id != null && setIndice(Math.max(0, pendientes.findIndex((x) => x.id === id)))} />
         </div>
         <p className="mt-2 text-lg font-bold">{actual.nombre}</p>
-        {actual.codigo ? <p className="text-xs text-white/70">Código {actual.codigo}</p> : null}
+        {actual.codigo ? <p className="text-xs text-(--t-suave)">Código {actual.codigo}</p> : null}
         <input
           ref={entrada}
           type="file"
@@ -275,12 +275,12 @@ function Celular({ comercioId, productos }: { comercioId: number; productos: Pro
             setEstado("");
             setIndice((i) => i + 1);
           }}
-          className="mt-2 w-full rounded-xl border border-white/40 px-4 py-2 text-sm hover:bg-white/10"
+          className="mt-2 w-full rounded-xl border border-(--t-borde-fuerte) px-4 py-2 text-sm hover:bg-(--t-capa-2)"
         >
           Saltear este
         </button>
         <p role="status" className="mt-2 min-h-5 text-sm">
-          {estado === "listo" ? "Foto guardada ✓" : estado === "error" ? <span className="text-[#ffb4a2]">No se pudo subir. Probá de nuevo.</span> : null}
+          {estado === "listo" ? "Foto guardada ✓" : estado === "error" ? <span className="text-(--t-mal)">No se pudo subir. Probá de nuevo.</span> : null}
         </p>
       </div>
     </div>

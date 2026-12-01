@@ -203,14 +203,14 @@ export async function guardarProducto(d: FormData) {
 
   if (id) {
     const { error } = await supabase.from("productos").update(datos).eq("id", id);
-    if (error) redirect(`/comerciante?seccion=productos&error=${encodeURIComponent(errorProducto(error))}`);
+    if (error) await irConError("productos", errorProducto(error));
   } else {
     const comercioId = Number(texto(d, "comercio_id"));
     // La foto ya se subió desde el formulario; solo se acepta si está en la carpeta del comercio.
     const foto = texto(d, "foto_url");
     const carpeta = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/productos/${comercioId}/`;
     const { error } = await supabase.from("productos").insert({ ...datos, comercio_id: comercioId, foto_url: foto.startsWith(carpeta) ? foto : null });
-    if (error) redirect(`/comerciante?seccion=productos&error=${encodeURIComponent(errorProducto(error))}`);
+    if (error) await irConError("productos", errorProducto(error));
   }
   refresh();
 }
@@ -279,10 +279,26 @@ export async function confirmarStock(d: FormData) {
 
 // Si la base rechaza la acción (por ejemplo, ya no hay stock), volvemos al
 // panel con el motivo. Los mensajes "P0001" los escribe la base en castellano.
-function volverConError(error: { message: string; code?: string } | null) {
+async function volverConError(error: { message: string; code?: string } | null) {
   if (!error) return;
   const motivo = error.code === "P0001" ? error.message : "No pudimos guardar el cambio. Probá de nuevo.";
-  redirect(`/comerciante?error=${encodeURIComponent(motivo)}#reservas`);
+  await irConError("reservas", motivo);
+}
+
+// Las secciones que ya están en el panel nuevo: si el cambio se hizo desde ahí,
+// se vuelve ahí (y no al panel de siempre).
+const EN_PANEL_NUEVO: Record<string, string> = { reservas: "/panel/reservas", productos: "/panel/productos" };
+async function desdePanelNuevo() {
+  try {
+    return new URL((await headers()).get("referer") ?? "").pathname.startsWith("/panel");
+  } catch {
+    return false;
+  }
+}
+async function irConError(seccion: string, motivo: string): Promise<never> {
+  const nuevo = EN_PANEL_NUEVO[seccion];
+  if (nuevo && (await desdePanelNuevo())) redirect(`${nuevo}?error=${encodeURIComponent(motivo)}`);
+  redirect(`/comerciante?seccion=${seccion}&error=${encodeURIComponent(motivo)}#${seccion}`);
 }
 
 export async function cambiarReserva(d: FormData) {
@@ -294,7 +310,7 @@ export async function cambiarReserva(d: FormData) {
     accion === "aceptar" ? "aceptar_reserva" : accion === "rechazar" ? "rechazar_reserva" : null;
   if (!rpc) return;
   const { error } = await supabase.rpc(rpc, { p_reserva: reserva });
-  volverConError(error);
+  await volverConError(error);
   const evento: Evento = accion === "aceptar" ? "aceptada" : "rechazada";
   after(() => avisarReserva(reserva, evento));
   await listo();
@@ -349,13 +365,13 @@ export async function marcarNoVino(d: FormData) {
   const reserva = Number(texto(d, "reserva"));
   if (!reserva) return;
   const { error } = await supabase.rpc("marcar_no_vino", { p_reserva: reserva });
-  volverConError(error);
+  await volverConError(error);
   await listo();
 }
 
 async function listo(seccion = "reservas") {
   const desde = (await headers()).get("referer") ?? "";
-  if (desde.includes("error=")) redirect(`/comerciante?seccion=${seccion}`);
+  if (desde.includes("error=")) redirect(EN_PANEL_NUEVO[seccion] && (await desdePanelNuevo()) ? EN_PANEL_NUEVO[seccion] : `/comerciante?seccion=${seccion}`);
   refresh();
 }
 
@@ -365,9 +381,9 @@ export async function ofrecerAlternativas(d: FormData) {
   const reserva = Number(texto(d, "reserva"));
   const productos = d.getAll("productos").map(Number).filter((n) => Number.isInteger(n) && n > 0);
   if (!reserva) return;
-  if (!productos.length) redirect(`/comerciante?error=${encodeURIComponent("Elegí al menos un producto para ofrecer.")}#reservas`);
+  if (!productos.length) await irConError("reservas", "Elegí al menos un producto para ofrecer.");
   const { error } = await supabase.rpc("ofrecer_alternativas", { p_reserva: reserva, p_productos: productos });
-  volverConError(error);
+  await volverConError(error);
   after(() => avisarReserva(reserva, "alternativa"));
   await listo();
 }

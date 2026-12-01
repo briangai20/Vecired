@@ -59,7 +59,7 @@ export default async function Resumen() {
               </Link>
             ) : null}
             {puede(a, "productos") ? (
-              <Link href="/comerciante?seccion=productos" className="flex items-center gap-2 rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold text-marino hover:bg-marino/5">
+              <Link href="/panel/productos" className="flex items-center gap-2 rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold text-marino hover:bg-marino/5">
                 <IconoPanel nombre="caja" className="h-4 w-4" /> Cargar producto
               </Link>
             ) : null}
@@ -80,9 +80,9 @@ export default async function Resumen() {
           detalle={verNumeros ? `${validas.length} ${validas.length === 1 ? "venta" : "ventas"}` : "ventas"}
           href="/panel/mostrador"
         />
-        <Dato titulo="Reservas para responder" valor={String(pendientes)} detalle={`${aRetirar} para retirar`} href="/comerciante?seccion=reservas" alerta={pendientes > 0} />
-        <Dato titulo="Sin stock" valor={String(sinStock)} detalle="Los vecinos lo ven agotado" href="/comerciante?seccion=productos" alerta={sinStock > 0} />
-        <Dato titulo="Stock sin confirmar" valor={String(sinConfirmar)} detalle="Hace días que no se toca" href="/comerciante?seccion=productos" alerta={sinConfirmar > 0} />
+        <Dato titulo="Reservas para responder" valor={String(pendientes)} detalle={`${aRetirar} para retirar`} href="/panel/reservas" alerta={pendientes > 0} />
+        <Dato titulo="Sin stock" valor={String(sinStock)} detalle="Los vecinos lo ven agotado" href="/panel/productos" alerta={sinStock > 0} />
+        <Dato titulo="Stock sin confirmar" valor={String(sinConfirmar)} detalle="Hace días que no se toca" href="/panel/productos" alerta={sinConfirmar > 0} />
       </div>
 
       {puede(a, "productos") ? (

@@ -54,11 +54,11 @@ export function SubirFoto({ productoId, comercioId, tieneFoto }: { productoId: n
         type="button"
         disabled={estado === "subiendo"}
         onClick={() => entrada.current?.click()}
-        className="rounded-lg border border-white/40 px-3 py-1.5 hover:bg-white/10 disabled:opacity-50"
+        className="rounded-lg border border-(--t-borde-fuerte) px-3 py-1.5 hover:bg-(--t-capa-2) disabled:opacity-50"
       >
         {estado === "subiendo" ? "Subiendo foto…" : tieneFoto ? "Cambiar foto" : "Agregar foto"}
       </button>
-      {estado === "error" ? <span className="text-[#ffb4a2]">No se pudo subir. Probá con otra foto.</span> : null}
+      {estado === "error" ? <span className="text-(--t-mal)">No se pudo subir. Probá con otra foto.</span> : null}
     </div>
   );
 }
@@ -101,7 +101,7 @@ export function FotoNuevoProducto({ comercioId }: { comercioId: number }) {
   return (
     <div ref={contenedor} className="flex items-center gap-3 text-xs">
       <input type="hidden" name="foto_url" value={url} />
-      <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-white/20 bg-marino-claro text-white/50">
+      <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-(--t-borde) bg-(--t-hundido) text-(--t-tenue)">
         {/* eslint-disable-next-line @next/next/no-img-element -- vista previa de la foto recién subida */}
         {url ? <img src={url} alt="" className="h-full w-full bg-white object-contain" /> : "Foto"}
       </div>
@@ -120,16 +120,16 @@ export function FotoNuevoProducto({ comercioId }: { comercioId: number }) {
         type="button"
         disabled={estado === "subiendo"}
         onClick={() => entrada.current?.click()}
-        className="rounded-lg border border-white/40 px-3 py-1.5 hover:bg-white/10 disabled:opacity-50"
+        className="rounded-lg border border-(--t-borde-fuerte) px-3 py-1.5 hover:bg-(--t-capa-2) disabled:opacity-50"
       >
         {estado === "subiendo" ? "Subiendo foto…" : url ? "Cambiar foto" : "Agregar foto"}
       </button>
       {url ? (
-        <button type="button" onClick={() => setUrl("")} className="rounded-lg border border-white/30 px-3 py-1.5 hover:bg-white/10">
+        <button type="button" onClick={() => setUrl("")} className="rounded-lg border border-(--t-borde) px-3 py-1.5 hover:bg-(--t-capa-2)">
           Quitar
         </button>
       ) : null}
-      {estado === "error" ? <span className="text-[#ffb4a2]">No se pudo subir. Probá con otra foto.</span> : null}
+      {estado === "error" ? <span className="text-(--t-mal)">No se pudo subir. Probá con otra foto.</span> : null}
     </div>
   );
 }
@@ -159,10 +159,10 @@ export function FotosExtra({ productoId, comercioId, fotos }: { productoId: numb
 
   return (
     <details className="mt-2 text-xs">
-      <summary className="cursor-pointer text-white/85">Más fotos ({fotos.length} de 5)</summary>
+      <summary className="cursor-pointer text-(--t-suave)">Más fotos ({fotos.length} de 5)</summary>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {fotos.map((f) => (
-          <div key={f} className="relative h-14 w-14 overflow-hidden rounded-xl border border-white/20">
+          <div key={f} className="relative h-14 w-14 overflow-hidden rounded-xl border border-(--t-borde)">
             {/* eslint-disable-next-line @next/next/no-img-element -- miniatura en el panel */}
             <img src={f} alt="" className="h-full w-full object-cover" />
             <button
@@ -193,14 +193,14 @@ export function FotosExtra({ productoId, comercioId, fotos }: { productoId: numb
               type="button"
               disabled={estado === "subiendo"}
               onClick={() => entrada.current?.click()}
-              className="grid h-14 w-14 place-items-center rounded-xl border border-dashed border-white/40 hover:bg-white/10 disabled:opacity-50"
+              className="grid h-14 w-14 place-items-center rounded-xl border border-dashed border-(--t-borde-fuerte) hover:bg-(--t-capa-2) disabled:opacity-50"
             >
               {estado === "subiendo" ? "…" : "+ Foto"}
             </button>
           </>
         ) : null}
       </div>
-      {estado === "error" ? <p className="mt-1 text-[#ffb4a2]">No se pudo subir. Probá con otra foto.</p> : null}
+      {estado === "error" ? <p className="mt-1 text-(--t-mal)">No se pudo subir. Probá con otra foto.</p> : null}
     </details>
   );
 }

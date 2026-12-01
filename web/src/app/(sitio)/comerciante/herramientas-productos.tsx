@@ -133,7 +133,7 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
   return (
     <div>
       {/* Buscador y filtros */}
-      <div className="space-y-2 rounded-2xl border border-white/15 p-3">
+      <div className="space-y-2 rounded-2xl border border-(--t-borde) p-3">
         <div className="flex items-center gap-2">
           <input
             type="search"
@@ -152,7 +152,7 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
             type="button"
             onClick={() => setVerFiltros((v) => !v)}
             aria-expanded={verFiltros}
-            className={`shrink-0 rounded-xl border px-3 py-2.5 text-xs font-semibold sm:hidden ${filtrosActivos ? "border-naranja-vivo text-naranja-vivo" : "border-white/30"}`}
+            className={`shrink-0 rounded-xl border px-3 py-2.5 text-xs font-semibold sm:hidden ${filtrosActivos ? "border-naranja-vivo text-(--t-acento)" : "border-(--t-borde)"}`}
           >
             Filtros{filtrosActivos ? ` (${filtrosActivos})` : ""}
           </button>
@@ -196,10 +196,10 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
           <label className={`${verFiltros ? "flex" : "hidden"} items-center gap-2 sm:flex`}>
-            <input type="checkbox" checked={filtros.sinFoto} onChange={(e) => cambiar("sinFoto", e.target.checked)} className="h-4 w-4 accent-white" />
+            <input type="checkbox" checked={filtros.sinFoto} onChange={(e) => cambiar("sinFoto", e.target.checked)} className="h-4 w-4 accent-[#d9480f]" />
             Solo sin foto
           </label>
-          <span role="status" className="text-white/80">
+          <span role="status" className="text-(--t-suave)">
             {hayFiltros ? `${resultado.coinciden} de ${resultado.total} productos` : `${resultado.total} productos`}
           </span>
           {hayFiltros ? (
@@ -217,12 +217,12 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
           ) : null}
         </div>
         {resultado.aprox ? (
-          <p className="text-xs text-white/85">
+          <p className="text-xs text-(--t-suave)">
             No encontramos “{texto.trim()}” tal cual: te mostramos lo más parecido
             {resultado.corregida ? (
               <>
                 {" "}(
-                <button type="button" onClick={() => setTexto(resultado.corregida!)} className="font-semibold text-naranja-vivo underline">
+                <button type="button" onClick={() => setTexto(resultado.corregida!)} className="font-semibold text-(--t-acento) underline">
                   {resultado.corregida}
                 </button>
                 )
@@ -231,13 +231,13 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
             .
           </p>
         ) : texto.trim() && !resultado.coinciden ? (
-          <p className="text-xs text-white/85">No encontramos “{texto.trim()}” entre tus productos.</p>
+          <p className="text-xs text-(--t-suave)">No encontramos “{texto.trim()}” entre tus productos.</p>
         ) : null}
       </div>
 
       {/* Cambios en bloque y "Guardar todo": siempre a la vista y compacto. En la
           compu queda pegado arriba al bajar; en el celular no, para no tapar la lista. */}
-      <div className="-mx-2 my-2 rounded-2xl border-2 border-naranja-vivo/70 bg-marino-claro px-3 py-2.5 shadow-lg shadow-black/30 sm:sticky sm:top-28 sm:z-20 lg:top-20">
+      <div className="-mx-2 my-2 rounded-2xl border-2 border-naranja-vivo/70 bg-(--t-hundido) px-3 py-2.5 shadow-lg shadow-black/30 sm:sticky sm:top-28 sm:z-20 lg:top-20">
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-bold">✏️ Cambiar stock o precio</p>
           {cambiados ? (
@@ -246,10 +246,10 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
             </button>
           ) : null}
         </div>
-        <p className="mt-1 text-xs text-white/80">
+        <p className="mt-1 text-xs text-(--t-suave)">
           {tildados ? (
             <>
-              <b className="text-naranja-vivo">
+              <b className="text-(--t-acento)">
                 {tildados} {tildados === 1 ? "tildado" : "tildados"}
               </b>
               {" · "}
@@ -295,14 +295,14 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
           </button>
         </div>
         {aviso ? (
-          <p role="status" className={`mt-2 text-xs font-semibold ${aviso.error ? "text-[#ffb4a2]" : "text-verde"}`}>
+          <p role="status" className={`mt-2 text-xs font-semibold ${aviso.error ? "text-(--t-mal)" : "text-(--t-bien)"}`}>
             {aviso.texto}
           </p>
         ) : null}
       </div>
       <div
         ref={lista}
-        className="divide-y divide-white/15"
+        className="divide-y divide-(--t-borde)"
         // Se marca cada formulario que se modifica, para "Guardar todo".
         onInput={(e) => {
           const f = (e.target as HTMLElement).closest("form");
@@ -317,7 +317,7 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
         <button
           type="button"
           onClick={() => setCuantos((n) => n + DE_A)}
-          className="mt-3 w-full rounded-xl border border-white/30 py-2 text-sm hover:bg-white/10"
+          className="mt-3 w-full rounded-xl border border-(--t-borde) py-2 text-sm hover:bg-(--t-capa-2)"
         >
           Ver más ({resultado.coinciden - cuantos} más)
         </button>

@@ -124,7 +124,7 @@ export function Conversacion({
   if (!abierta && mensajes.length === 0) return null;
 
   return (
-    <div className={`mt-3 rounded-xl border ${nuevos ? "border-naranja-vivo" : "border-white/20"}`}>
+    <div className={`mt-3 rounded-xl border ${nuevos ? "border-naranja-vivo" : "border-(--t-borde)"}`}>
       <button
         type="button"
         onClick={() => setMostrar((v) => !v)}
@@ -139,19 +139,19 @@ export function Conversacion({
             </span>
           ) : null}
         </span>
-        <span aria-hidden className="text-white/70">{mostrar ? "−" : "+"}</span>
+        <span aria-hidden className="text-(--t-suave)">{mostrar ? "−" : "+"}</span>
       </button>
       {mostrar ? (
-        <div className="border-t border-white/15 p-3">
+        <div className="border-t border-(--t-borde) p-3">
           <div ref={lista} className="max-h-60 space-y-2 overflow-y-auto">
             {mensajes.length === 0 ? (
-              <p className="text-xs text-white/70">Escribile a {otro} si necesitás coordinar algo de esta reserva.</p>
+              <p className="text-xs text-(--t-suave)">Escribile a {otro} si necesitás coordinar algo de esta reserva.</p>
             ) : (
               mensajes.map((m) => {
                 const mio = m.autor_id === yo;
                 return (
                   <div key={m.id} className={`flex ${mio ? "justify-end" : "justify-start"}`}>
-                    <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${mio ? "bg-naranja text-white" : "bg-white/10"}`}>
+                    <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${mio ? "bg-naranja text-white" : "bg-(--t-capa-2)"}`}>
                       <p className="whitespace-pre-wrap">{m.texto}</p>
                       <p className="mt-0.5 text-right text-[10px] opacity-70">{hora(m.creado_en)}</p>
                     </div>
@@ -175,9 +175,9 @@ export function Conversacion({
               </button>
             </form>
           ) : (
-            <p className="mt-2 text-xs text-white/60">La reserva terminó: ya no se pueden mandar mensajes.</p>
+            <p className="mt-2 text-xs text-(--t-tenue)">La reserva terminó: ya no se pueden mandar mensajes.</p>
           )}
-          {error ? <p className="mt-1 text-xs text-[#ffb4a2]">{error}</p> : null}
+          {error ? <p className="mt-1 text-xs text-(--t-mal)">{error}</p> : null}
         </div>
       ) : null}
     </div>

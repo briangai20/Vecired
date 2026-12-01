@@ -32,10 +32,10 @@ export function SelectorProductos({
   return (
     <div className="text-xs">
       <p>
-        {titulo} <span className="text-white/60">({marcados.length} de {maximo} como máximo)</span>
+        {titulo} <span className="text-(--t-tenue)">({marcados.length} de {maximo} como máximo)</span>
       </p>
       <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Escribí el nombre, la marca o el código…" className="campo mt-1" />
-      <ul className="mt-2 max-h-56 divide-y divide-white/10 overflow-y-auto">
+      <ul className="mt-2 max-h-56 divide-y divide-(--t-borde) overflow-y-auto">
         {visibles.map((p) => {
           const marcado = marcados.includes(p.id);
           return (
@@ -50,12 +50,12 @@ export function SelectorProductos({
                   onChange={() => setMarcados((m) => (marcado ? m.filter((x) => x !== p.id) : [...m, p.id]))}
                 />
                 <span className="min-w-0 flex-1 break-words">{p.nombre}</span>
-                <span className="shrink-0 text-white/60">{plata(p.precio)}</span>
+                <span className="shrink-0 text-(--t-tenue)">{plata(p.precio)}</span>
               </label>
             </li>
           );
         })}
-        {!visibles.length ? <li className="py-2 text-white/60">No encontramos “{buscar.trim()}” entre tus productos.</li> : null}
+        {!visibles.length ? <li className="py-2 text-(--t-tenue)">No encontramos “{buscar.trim()}” entre tus productos.</li> : null}
       </ul>
     </div>
   );

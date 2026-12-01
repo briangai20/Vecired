@@ -291,6 +291,7 @@ a img {
   --t-suave: rgb(255 255 255 / 0.78);
   --t-tenue: rgb(255 255 255 / 0.6);
   --t-borde: rgb(255 255 255 / 0.15);
+  --t-borde-fuerte: rgb(255 255 255 / 0.4);
   --t-capa: rgb(255 255 255 / 0.05);
   --t-capa-2: rgb(255 255 255 / 0.1);
   --t-hundido: var(--color-marino-claro);
@@ -303,6 +304,7 @@ a img {
   --t-suave: rgb(20 33 61 / 0.75);
   --t-tenue: rgb(20 33 61 / 0.58);
   --t-borde: rgb(20 33 61 / 0.12);
+  --t-borde-fuerte: rgb(20 33 61 / 0.3);
   --t-capa: rgb(20 33 61 / 0.035);
   --t-capa-2: rgb(20 33 61 / 0.07);
   --t-hundido: #f3f5f9;

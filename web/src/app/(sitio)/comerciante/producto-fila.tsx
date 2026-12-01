@@ -25,16 +25,16 @@ export function ProductoFila({ p, comercioId, ahora }: { p?: Tabla<"productos">;
         {p ? (
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             {/* Casilla para los cambios en bloque (no se manda al guardar). */}
-            <label className="flex shrink-0 cursor-pointer flex-col items-center gap-0.5 text-[10px] font-semibold text-white/75">
+            <label className="flex shrink-0 cursor-pointer flex-col items-center gap-0.5 text-[10px] font-semibold text-(--t-suave)">
               <input type="checkbox" data-elegir value={p.id} aria-label={`Tildar ${p.nombre}`} className="h-6 w-6 accent-[#ff6b2c]" />
               Elegir
             </label>
-            <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-white/20 bg-marino-claro sm:h-14 sm:w-14">
+            <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-(--t-borde) bg-(--t-hundido) sm:h-14 sm:w-14">
               <FotoProducto url={p.foto_url} nombre={p.nombre} sizes="56px" texto="text-xl" />
             </div>
             <div className="min-w-0">
               <p className="line-clamp-2 text-sm leading-snug font-semibold sm:text-base">{p.nombre}</p>
-              <p className="text-xs text-white/70">
+              <p className="text-xs text-(--t-suave)">
                 {plata(p.precio)} · {p.activo ? "Publicado" : "Oculto"}
               </p>
               <div className={`mt-1 ${SOLO_ABIERTO}`}>
@@ -86,13 +86,13 @@ export function ProductoFila({ p, comercioId, ahora }: { p?: Tabla<"productos">;
           </select>
         </label>
         <label className={`flex items-center gap-2 self-end pb-2.5 text-xs ${p ? "max-sm:hidden max-sm:group-has-[details[data-mas][open]]:flex" : ""}`}>
-          <input type="checkbox" name="activo" defaultChecked={p?.activo ?? true} className="h-4 w-4 accent-white" />
+          <input type="checkbox" name="activo" defaultChecked={p?.activo ?? true} className="h-4 w-4 accent-[#d9480f]" />
           Publicado
         </label>
       </div>
 
       <details data-mas className="mt-3 text-xs" open={!p}>
-        <summary className="cursor-pointer text-white/80">
+        <summary className="cursor-pointer text-(--t-suave)">
           {p ? <span className="sm:hidden">Más datos y fotos</span> : null}
           <span className={p ? "max-sm:hidden" : ""}>Más datos (marca, medida, material, variantes, descripción)</span>
         </summary>
@@ -133,7 +133,7 @@ export function ProductoFila({ p, comercioId, ahora }: { p?: Tabla<"productos">;
       <div className={`mt-4 flex flex-wrap gap-2 ${p ? "max-sm:mt-2" : ""}`}>
         <button className="boton rounded-xl px-4 py-2 text-sm font-semibold">{p ? "Guardar" : "Agregar producto"}</button>
         {p && d?.texto === "Stock sin confirmar" ? (
-          <button formAction={confirmarStock} className="rounded-xl border border-white/40 px-4 py-2 text-sm hover:bg-white/10">
+          <button formAction={confirmarStock} className="rounded-xl border border-(--t-borde-fuerte) px-4 py-2 text-sm hover:bg-(--t-capa-2)">
             El stock sigue igual
           </button>
         ) : null}
