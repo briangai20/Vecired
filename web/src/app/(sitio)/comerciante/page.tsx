@@ -5,7 +5,7 @@ import { disponibilidad, fechaAR, plata, totalReserva } from "@/lib/formato";
 import { usuarioActual } from "@/lib/sesion";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import type { Enum, Tabla } from "@/lib/supabase/tipos";
-import { reactivarComercio } from "@/app/cuenta/acciones";
+import { reactivarComercio } from "@/app/(sitio)/cuenta/acciones";
 import { FormOferta } from "./form-oferta";
 import { HerramientasProductos } from "./herramientas-productos";
 import { CancelarReprogramada } from "./cancelar-reprogramada";
@@ -22,8 +22,8 @@ const fechaCorta = (f: string) => `${Number(f.slice(8))}/${Number(f.slice(5, 7))
 const SECCIONES = { reservas: "Reservas", mostrador: "Mostrador", productos: "Productos", preguntas: "Preguntas", ofertas: "Ofertas", resenas: "Reseñas", configuracion: "Configuración del comercio" } as const;
 type Seccion = keyof typeof SECCIONES;
 import { FormComercio } from "./form-comercio";
-import { Mostrador, type VentaHoy } from "./mostrador";
-import { HistorialStock, type Movimiento } from "./historial-stock";
+import { Mostrador, type VentaHoy } from "@/components/gestion/mostrador";
+import { HistorialStock, type Movimiento } from "@/components/gestion/historial-stock";
 import { BorrarRespuesta } from "./borrar-respuesta";
 import { FotosEnLote } from "./fotos-en-lote";
 import { ImportarProductos } from "./importar-productos";
@@ -311,6 +311,12 @@ async function Panel({ searchParams }: Pick<PageProps<"/comerciante">, "searchPa
           className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold transition hover:bg-white/15 active:bg-naranja/70"
         >
           📊 Ver estadísticas completas <span aria-hidden>›</span>
+        </Link>
+        <Link
+          href="/panel"
+          className="mt-4 ml-2 inline-flex items-center gap-2 rounded-xl border border-naranja-vivo/60 px-4 py-2.5 text-sm font-semibold transition hover:bg-naranja/20"
+        >
+          ✨ Probar el panel nuevo <span aria-hidden>›</span>
         </Link>
         <nav className="mt-6 grid grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-7" aria-label="Secciones del panel">
           {(Object.keys(SECCIONES) as Seccion[]).map((k) => {

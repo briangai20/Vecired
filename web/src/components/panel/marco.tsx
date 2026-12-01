@@ -1,0 +1,73 @@
+import Link from "next/link";
+import { salir } from "@/app/(sitio)/ingresar/acciones";
+import { LogoVeciRed } from "@/components/logo";
+import { IconoPanel } from "./iconos";
+import { MenuPanel, type SeccionMenu } from "./menu-panel";
+
+// Marco del panel: menú azul marino (al costado en la compu, pestañas en el
+// celular) y la parte de trabajo clara con tarjetas blancas.
+export function MarcoPanel({ comercio: c, rolNombre, secciones, children }: { comercio: { id: number; nombre: string }; rolNombre: string; secciones: SeccionMenu[]; children: React.ReactNode }) {
+  return (
+    <div className="panel-claro flex min-h-screen flex-1 bg-[#eef1f6]">
+      {/* Compu: menú lateral fijo */}
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col gap-4 overflow-y-auto bg-marino px-3 py-5 text-white lg:flex">
+        <Link href="/panel" className="flex items-center gap-2.5 px-2">
+          <LogoVeciRed className="h-9 w-9" />
+          <span className="text-xl font-black tracking-tight">
+            Veci<span className="text-naranja-vivo">Red</span>
+          </span>
+          <span className="rounded-md bg-naranja px-1.5 py-0.5 text-[10px] font-bold tracking-wider">PANEL</span>
+        </Link>
+        <div className="flex items-center gap-2.5 rounded-xl bg-white/5 px-2.5 py-2">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-crema text-xs font-black text-marino">{iniciales(c.nombre)}</span>
+          <span className="min-w-0 text-sm leading-tight">
+            <span className="block truncate font-semibold">{c.nombre}</span>
+            <span className="block text-xs text-white/65">{rolNombre}</span>
+          </span>
+        </div>
+        <MenuPanel secciones={secciones} forma="lateral" />
+        <div className="mt-auto flex flex-col gap-0.5 border-t border-white/10 pt-3 text-sm">
+          <Link href={`/comercio/${c.id}`} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-white/75 hover:bg-white/10 hover:text-white">
+            <IconoPanel nombre="web" /> Ver mi página
+          </Link>
+          <Link href="/" className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-white/75 hover:bg-white/10 hover:text-white">
+            <IconoPanel nombre="comprar" /> Ir a comprar
+          </Link>
+          <form action={salir}>
+            <button className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-white/75 hover:bg-white/10 hover:text-white">
+              <IconoPanel nombre="salir" /> Salir
+            </button>
+          </form>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Celular: encabezado con el comercio y pestañas */}
+        <header className="sticky top-0 z-30 bg-marino pt-[env(safe-area-inset-top)] text-white shadow-lg shadow-black/20 lg:hidden">
+          <div className="flex items-center gap-2.5 px-4 py-2.5">
+            <Link href="/panel" aria-label="Inicio del panel" className="shrink-0">
+              <LogoVeciRed className="h-8 w-8" />
+            </Link>
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block truncate text-sm font-semibold">{c.nombre}</span>
+              <span className="block text-[11px] text-white/65">Panel · {rolNombre}</span>
+            </span>
+            <Link href="/" className="flex shrink-0 items-center gap-1.5 rounded-xl border border-white/25 px-2.5 py-1.5 text-xs font-semibold active:bg-white/10">
+              <IconoPanel nombre="comprar" className="h-4 w-4" /> Ir a comprar
+            </Link>
+          </div>
+          <MenuPanel secciones={secciones} forma="pestanas" />
+        </header>
+        <main className="mx-auto w-full max-w-6xl px-4 py-5 pb-[calc(2rem+env(safe-area-inset-bottom))] lg:px-8 lg:py-8">{children}</main>
+      </div>
+    </div>
+  );
+}
+
+const iniciales = (n: string) =>
+  n
+    .split(/s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join("");

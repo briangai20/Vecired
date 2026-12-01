@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, useTransition } from "react";
 import { coincideExacto, normalizar, palabrasBuscadas } from "@/lib/busqueda";
 import { plata } from "@/lib/formato";
-import { anularVenta, registrarVenta, type ItemVenta, type MedioPago } from "./acciones";
+import { anularVenta, registrarVenta, type ItemVenta, type MedioPago } from "@/app/(sitio)/comerciante/acciones";
 
 export type ProductoMostrador = {
   id: number;
@@ -126,7 +126,7 @@ export function Mostrador({ comercioId, productos, ventasHoy }: { comercioId: nu
     <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
       {/* Buscar y venta actual */}
       <div className="min-w-0">
-        <label className="block text-xs text-white/80" htmlFor="buscar-mostrador">
+        <label className="block text-xs text-(--t-suave)" htmlFor="buscar-mostrador">
           Buscá el producto o leé el código de barras
         </label>
         <div className="relative mt-1">
@@ -170,19 +170,19 @@ export function Mostrador({ comercioId, productos, ventasHoy }: { comercioId: nu
               ))}
             </ul>
           ) : busca.trim() ? (
-            <p className="mt-2 text-xs text-white/70">No encontramos ese producto. Podés sumarlo como ítem suelto.</p>
+            <p className="mt-2 text-xs text-(--t-suave)">No encontramos ese producto. Podés sumarlo como ítem suelto.</p>
           ) : null}
         </div>
 
-        <div className="mt-4 rounded-2xl border border-white/15">
-          <div className="flex items-center justify-between gap-2 border-b border-white/15 px-3 py-2">
+        <div className="mt-4 rounded-2xl border border-(--t-borde)">
+          <div className="flex items-center justify-between gap-2 border-b border-(--t-borde) px-3 py-2">
             <p className="text-sm font-semibold">🧾 Venta actual</p>
             <button type="button" onClick={() => setLibre(libre ? null : { nombre: "", precio: "" })} className="text-xs underline">
               + Ítem suelto
             </button>
           </div>
           {libre ? (
-            <div className="flex flex-wrap items-end gap-2 border-b border-white/15 px-3 py-2 text-xs">
+            <div className="flex flex-wrap items-end gap-2 border-b border-(--t-borde) px-3 py-2 text-xs">
               <label className="min-w-0 flex-1">
                 Qué es
                 <input value={libre.nombre} onChange={(e) => setLibre({ ...libre, nombre: e.target.value })} placeholder="Varios" className="campo mt-1 py-1.5" />
@@ -197,17 +197,17 @@ export function Mostrador({ comercioId, productos, ventasHoy }: { comercioId: nu
             </div>
           ) : null}
           {lineas.length ? (
-            <ul className="divide-y divide-white/10">
+            <ul className="divide-y divide-(--t-borde)">
               {lineas.map((l) => {
                 const pocos = l.producto?.exacto && (l.producto.stock ?? 0) < l.cantidad;
                 return (
                   <li key={l.clave} className="flex flex-wrap items-center gap-2 px-3 py-2.5">
                     <div className="min-w-0 flex-1 basis-40">
                       <p className="truncate text-sm font-semibold">{l.nombre}</p>
-                      {pocos ? <p className="text-[11px] text-naranja-vivo">En el sistema quedan {l.producto?.stock ?? 0}: la venta se registra igual.</p> : null}
+                      {pocos ? <p className="text-[11px] text-(--t-acento)">En el sistema quedan {l.producto?.stock ?? 0}: la venta se registra igual.</p> : null}
                     </div>
                     <div className="flex items-center gap-1">
-                      <button type="button" aria-label="Uno menos" onClick={() => (l.cantidad > 1 ? cambiar(l.clave, { cantidad: l.cantidad - 1 }) : sacar(l.clave))} className="grid h-9 w-9 place-items-center rounded-lg bg-white/10 text-lg hover:bg-white/15">
+                      <button type="button" aria-label="Uno menos" onClick={() => (l.cantidad > 1 ? cambiar(l.clave, { cantidad: l.cantidad - 1 }) : sacar(l.clave))} className="grid h-9 w-9 place-items-center rounded-lg bg-(--t-capa-2) text-lg hover:bg-(--t-capa-2)">
                         −
                       </button>
                       <input
@@ -217,11 +217,11 @@ export function Mostrador({ comercioId, productos, ventasHoy }: { comercioId: nu
                         aria-label={`Cantidad de ${l.nombre}`}
                         className="campo w-14 px-1 py-1.5 text-center"
                       />
-                      <button type="button" aria-label="Uno más" onClick={() => cambiar(l.clave, { cantidad: Math.min(9999, l.cantidad + 1) })} className="grid h-9 w-9 place-items-center rounded-lg bg-white/10 text-lg hover:bg-white/15">
+                      <button type="button" aria-label="Uno más" onClick={() => cambiar(l.clave, { cantidad: Math.min(9999, l.cantidad + 1) })} className="grid h-9 w-9 place-items-center rounded-lg bg-(--t-capa-2) text-lg hover:bg-(--t-capa-2)">
                         +
                       </button>
                     </div>
-                    <label className="flex items-center gap-1 text-xs text-white/70">
+                    <label className="flex items-center gap-1 text-xs text-(--t-suave)">
                       $
                       <input
                         value={l.precio}
@@ -232,7 +232,7 @@ export function Mostrador({ comercioId, productos, ventasHoy }: { comercioId: nu
                       />
                     </label>
                     <span className="w-24 text-right text-sm font-bold">{plata(l.precio * l.cantidad)}</span>
-                    <button type="button" onClick={() => sacar(l.clave)} aria-label={`Sacar ${l.nombre}`} className="grid h-9 w-9 place-items-center rounded-lg text-white/60 hover:bg-white/10 hover:text-white">
+                    <button type="button" onClick={() => sacar(l.clave)} aria-label={`Sacar ${l.nombre}`} className="grid h-9 w-9 place-items-center rounded-lg text-(--t-tenue) hover:bg-(--t-capa-2) hover:text-(--t-texto)">
                       ✕
                     </button>
                   </li>
@@ -240,21 +240,21 @@ export function Mostrador({ comercioId, productos, ventasHoy }: { comercioId: nu
               })}
             </ul>
           ) : (
-            <p className="px-3 py-6 text-center text-sm text-white/65">Buscá un producto arriba para empezar la venta.</p>
+            <p className="px-3 py-6 text-center text-sm text-(--t-tenue)">Buscá un producto arriba para empezar la venta.</p>
           )}
         </div>
       </div>
 
       {/* Cobrar y ventas del día */}
       <div className="space-y-4">
-        <div className="rounded-2xl bg-marino-claro p-4">
+        <div className="rounded-2xl bg-(--t-hundido) p-4">
           <div className="flex items-baseline justify-between">
-            <span className="text-sm text-white/80">
+            <span className="text-sm text-(--t-suave)">
               Total{unidades ? ` · ${unidades} ${unidades === 1 ? "unidad" : "unidades"}` : ""}
             </span>
             <span className="text-3xl font-black">{plata(total)}</span>
           </div>
-          <p className="mt-3 text-xs text-white/75">¿Cómo pagó?</p>
+          <p className="mt-3 text-xs text-(--t-suave)">¿Cómo pagó?</p>
           <div role="radiogroup" aria-label="Medio de pago" className="mt-1 grid grid-cols-2 gap-1.5">
             {MEDIOS.map((m) => (
               <button
@@ -263,7 +263,7 @@ export function Mostrador({ comercioId, productos, ventasHoy }: { comercioId: nu
                 role="radio"
                 aria-checked={medio === m.v}
                 onClick={() => setMedio(m.v)}
-                className={`rounded-xl border px-2 py-2 text-xs font-semibold transition ${medio === m.v ? "border-naranja-vivo bg-naranja/25" : "border-white/20 hover:bg-white/10"}`}
+                className={`rounded-xl border px-2 py-2 text-xs font-semibold transition ${medio === m.v ? "border-naranja-vivo bg-naranja/25" : "border-(--t-borde) hover:bg-(--t-capa-2)"}`}
               >
                 {m.t}
               </button>
@@ -273,23 +273,23 @@ export function Mostrador({ comercioId, productos, ventasHoy }: { comercioId: nu
             {cobrando ? "Registrando…" : lineas.length ? `Cobrar ${plata(total)}` : "Cobrar"}
           </button>
           {lineas.length ? (
-            <button type="button" onClick={() => setLineas([])} className="mt-2 w-full text-xs text-white/70 underline">
+            <button type="button" onClick={() => setLineas([])} className="mt-2 w-full text-xs text-(--t-suave) underline">
               Vaciar la venta
             </button>
           ) : null}
           {aviso ? (
-            <p role={aviso.tono === "mal" ? "alert" : "status"} className={`mt-3 rounded-xl px-3 py-2 text-sm ${aviso.tono === "bien" ? "bg-verde/15 text-verde" : "bg-[#ff6b6b]/15 text-[#ffb4a2]"}`}>
+            <p role={aviso.tono === "mal" ? "alert" : "status"} className={`mt-3 rounded-xl px-3 py-2 text-sm ${aviso.tono === "bien" ? "bg-(--t-bien)/15 text-(--t-bien)" : "bg-(--t-mal)/15 text-(--t-mal)"}`}>
               {aviso.texto}
             </p>
           ) : null}
         </div>
 
-        <details className="rounded-2xl border border-white/15 p-3" open={ventasHoy.length > 0}>
+        <details className="rounded-2xl border border-(--t-borde) p-3" open={ventasHoy.length > 0}>
           <summary className="cursor-pointer text-sm font-semibold">
-            Ventas de hoy · {plata(totalHoy)} <span className="font-normal text-white/70">({hoyValidas.length})</span>
+            Ventas de hoy · {plata(totalHoy)} <span className="font-normal text-(--t-suave)">({hoyValidas.length})</span>
           </summary>
           {ventasHoy.length ? (
-            <ul className="mt-2 max-h-80 divide-y divide-white/10 overflow-y-auto">
+            <ul className="mt-2 max-h-80 divide-y divide-(--t-borde) overflow-y-auto">
               {ventasHoy.map((v) => (
                 <li key={v.id} className={`py-2 text-xs ${v.anulada ? "opacity-60" : ""}`}>
                   <div className="flex items-baseline justify-between gap-2">
@@ -298,11 +298,11 @@ export function Mostrador({ comercioId, productos, ventasHoy }: { comercioId: nu
                     </span>
                     <span className={`font-bold ${v.anulada ? "line-through" : ""}`}>{plata(v.total)}</span>
                   </div>
-                  <p className="mt-0.5 line-clamp-2 text-white/70">{v.detalle}</p>
+                  <p className="mt-0.5 line-clamp-2 text-(--t-suave)">{v.detalle}</p>
                   <div className="mt-1 flex items-center justify-between gap-2">
-                    <span className="text-white/60">{v.anulada ? "Anulada" : nombreMedio(v.medio)}</span>
+                    <span className="text-(--t-tenue)">{v.anulada ? "Anulada" : nombreMedio(v.medio)}</span>
                     {v.anulada ? null : (
-                      <button type="button" onClick={() => setAnulando(v)} className="text-white/70 underline hover:text-white">
+                      <button type="button" onClick={() => setAnulando(v)} className="text-(--t-suave) underline hover:text-(--t-texto)">
                         Anular
                       </button>
                     )}
@@ -311,7 +311,7 @@ export function Mostrador({ comercioId, productos, ventasHoy }: { comercioId: nu
               ))}
             </ul>
           ) : (
-            <p className="mt-2 text-xs text-white/65">Todavía no vendiste nada hoy.</p>
+            <p className="mt-2 text-xs text-(--t-tenue)">Todavía no vendiste nada hoy.</p>
           )}
         </details>
       </div>

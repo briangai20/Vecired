@@ -4,10 +4,11 @@ import { LogoVeciRed } from "@/components/logo";
 
 export const metadata: Metadata = { title: "Página no encontrada" };
 
-// Página que se ve cuando la dirección no existe, o el comercio o producto ya
-// no está publicado.
+// Dirección que no existe (fuera de las partes del vecino y del panel, que
+// tienen la suya con su encabezado).
 export default function NoEncontrada() {
   return (
+    <div className="grid flex-1 place-items-center bg-crema p-4">
     <div className="tarjeta mx-auto max-w-xl rounded-3xl p-8 text-center">
       <LogoVeciRed className="mx-auto h-16 w-16" />
       <h1 className="mt-4 text-2xl font-bold">No encontramos esta página</h1>
@@ -22,6 +23,7 @@ export default function NoEncontrada() {
           Preguntas frecuentes
         </Link>
       </div>
+    </div>
     </div>
   );
 }

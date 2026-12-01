@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useState } from "react";
 import { plata } from "@/lib/formato";
 import { mejorPromo, nombrePromo, type PromoOferta } from "@/lib/promos";
-import { reservar, type EstadoReserva } from "@/app/reservas/acciones";
+import { reservar, type EstadoReserva } from "@/app/(sitio)/reservas/acciones";
 import { useListo } from "@/components/use-listo";
 
 type Props = {

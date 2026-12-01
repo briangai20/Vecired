@@ -1,5 +1,5 @@
 import { EnlaceMenu } from "@/components/enlace-menu";
-import { salir } from "@/app/ingresar/acciones";
+import { salir } from "@/app/(sitio)/ingresar/acciones";
 import { usuarioActual } from "@/lib/sesion";
 
 // Opciones sin recuadro; se pinta la elegida (ver EnlaceMenu).

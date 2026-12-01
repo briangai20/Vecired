@@ -1,0 +1,73 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { LogoVeciRed } from "@/components/logo";
+import { MarcoPanel } from "@/components/panel/marco";
+import type { SeccionMenu } from "@/components/panel/menu-panel";
+import { accesoPanel, estadoSeccion, NOMBRE_ROL } from "@/lib/panel/acceso";
+import { SECCIONES } from "@/lib/panel/secciones";
+import { supabaseServidor } from "@/lib/supabase/servidor";
+
+export const metadata: Metadata = { title: { default: "Panel del comercio", template: "%s · Panel | VeciRed" }, robots: { index: false } };
+
+// El panel del comercio: otra cara de VeciRed, separada de la del vecino.
+// Menú azul marino (al costado en la compu, pestañas en el celular) y la parte
+// de trabajo clara con tarjetas blancas, como el prototipo de gestión.
+export default function LayoutPanel({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#eef1f6]" />}>
+      <Marco>{children}</Marco>
+    </Suspense>
+  );
+}
+
+async function Marco({ children }: { children: React.ReactNode }) {
+  const r = await accesoPanel();
+  if ("falta" in r) {
+    if (r.falta === "sesion") redirect("/ingresar?siguiente=/panel");
+    return <SinPanel falta={r.falta} />;
+  }
+  const { acceso } = r;
+  const supabase = await supabaseServidor();
+  const [{ count: pendientes }, { count: preguntas }] = await Promise.all([
+    supabase.from("reservas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).eq("estado", "pendiente"),
+    supabase.from("preguntas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).is("respuesta", null).is("respuesta_borrada_en", null),
+  ]);
+  const secciones: SeccionMenu[] = SECCIONES.map((s) => ({
+    ...s,
+    disponible: estadoSeccion(acceso, s),
+    aviso: s.id === "reservas" ? pendientes ?? 0 : s.id === "preguntas" ? preguntas ?? 0 : 0,
+  }));
+  return (
+    <MarcoPanel comercio={acceso.comercio} rolNombre={NOMBRE_ROL[acceso.rol]} secciones={secciones}>
+      {children}
+    </MarcoPanel>
+  );
+}
+
+function SinPanel({ falta }: { falta: "rol" | "comercio" }) {
+  return (
+    <div className="grid min-h-screen flex-1 place-items-center bg-[#eef1f6] p-4">
+      <div className="caja max-w-md p-8 text-center text-marino">
+        <LogoVeciRed className="mx-auto h-14 w-14" />
+        <h1 className="mt-3 text-xl font-bold">{falta === "rol" ? "Tu cuenta es de comprador" : "Todavía no cargaste tu comercio"}</h1>
+        <p className="mt-2 text-sm text-marino/75">
+          {falta === "rol"
+            ? "El panel es para los comercios. Para publicar uno, creá una cuenta de comerciante con otro mail."
+            : "Cargá los datos de tu comercio y después vas a poder usar el panel."}
+        </p>
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          {falta === "comercio" ? (
+            <Link href="/comerciante" className="boton rounded-xl px-5 py-2.5 text-sm font-semibold">
+              Cargar mi comercio
+            </Link>
+          ) : null}
+          <Link href="/" className="rounded-xl border border-marino/25 px-5 py-2.5 text-sm hover:bg-marino/5">
+            Ir a VeciRed
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

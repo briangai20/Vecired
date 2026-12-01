@@ -1,0 +1,60 @@
+// Secciones del panel del comercio, agrupadas como en el prototipo de
+// gestión (Vender, Mercadería, Números, Cuenta). Lo usan el menú (cliente) y
+// las páginas (servidor), así que acá no hay nada que dependa del servidor.
+
+// Qué puede hacer cada persona dentro del comercio.
+export type Permiso =
+  | "vender" // mostrador y atender reservas
+  | "productos" // cargar y cambiar productos y stock
+  | "numeros" // ventas en plata, estadísticas, caja y costos
+  | "comercio" // datos del comercio, horarios, días cerrados
+  | "equipo" // dar o quitar accesos
+  | "plan"; // plan y pago (siempre solo del dueño)
+
+// Qué incluye cada plan.
+export type Funcion = "web" | "stock" | "gestion" | "reportes" | "equipo";
+export type Plan = "comun" | "pro";
+export const PLANES: Record<Plan, { nombre: string; precio: number; funciones: Funcion[]; resumen: string }> = {
+  comun: { nombre: "Plan común", precio: 30000, funciones: ["web", "stock"], resumen: "Vender en VeciRed y en el mostrador, con el stock al día." },
+  pro: {
+    nombre: "Plan Pro",
+    precio: 50000,
+    funciones: ["web", "stock", "gestion", "reportes", "equipo"],
+    resumen: "Todo: además, compras, proveedores, reportes, caja y equipo.",
+  },
+};
+
+export type Icono = "inicio" | "reservas" | "mostrador" | "preguntas" | "resenas" | "caja" | "historial" | "ofertas" | "camion" | "grafico" | "ajustes" | "gente" | "estrella";
+
+export type Seccion = {
+  id: string;
+  nombre: string;
+  corto?: string; // para las pestañas del celular
+  icono: Icono;
+  grupo: "Vender" | "Mercadería" | "Números" | "Cuenta";
+  href: string;
+  permiso?: Permiso;
+  funcion?: Funcion;
+  // "nuevo": ya está en el panel nuevo · "actual": abre el panel de siempre
+  // (todavía no se mudó) · "pronto": se está armando.
+  estado: "nuevo" | "actual" | "pronto";
+};
+
+export const SECCIONES: Seccion[] = [
+  { id: "resumen", nombre: "Resumen", icono: "inicio", grupo: "Vender", href: "/panel", estado: "nuevo" },
+  { id: "reservas", nombre: "Reservas", icono: "reservas", grupo: "Vender", href: "/comerciante?seccion=reservas", permiso: "vender", estado: "actual" },
+  { id: "mostrador", nombre: "Venta de mostrador", corto: "Mostrador", icono: "mostrador", grupo: "Vender", href: "/panel/mostrador", permiso: "vender", funcion: "stock", estado: "nuevo" },
+  { id: "preguntas", nombre: "Preguntas", icono: "preguntas", grupo: "Vender", href: "/comerciante?seccion=preguntas", permiso: "vender", estado: "actual" },
+  { id: "resenas", nombre: "Reseñas", icono: "resenas", grupo: "Vender", href: "/comerciante?seccion=resenas", permiso: "vender", estado: "actual" },
+  { id: "productos", nombre: "Productos y stock", corto: "Productos", icono: "caja", grupo: "Mercadería", href: "/comerciante?seccion=productos", permiso: "productos", estado: "actual" },
+  { id: "historial", nombre: "Historial de stock", corto: "Historial", icono: "historial", grupo: "Mercadería", href: "/panel/historial", permiso: "productos", funcion: "stock", estado: "nuevo" },
+  { id: "ofertas", nombre: "Ofertas", icono: "ofertas", grupo: "Mercadería", href: "/comerciante?seccion=ofertas", permiso: "productos", estado: "actual" },
+  { id: "compras", nombre: "Compras y proveedores", corto: "Compras", icono: "camion", grupo: "Mercadería", href: "/panel/pronto?que=compras", permiso: "productos", funcion: "gestion", estado: "pronto" },
+  { id: "estadisticas", nombre: "Estadísticas", icono: "grafico", grupo: "Números", href: "/comerciante/estadisticas", permiso: "numeros", estado: "actual" },
+  { id: "caja", nombre: "Ventas y caja", corto: "Caja", icono: "grafico", grupo: "Números", href: "/panel/pronto?que=caja", permiso: "numeros", funcion: "reportes", estado: "pronto" },
+  { id: "comercio", nombre: "Mi comercio", icono: "ajustes", grupo: "Cuenta", href: "/comerciante?seccion=configuracion", permiso: "comercio", estado: "actual" },
+  { id: "equipo", nombre: "Equipo", icono: "gente", grupo: "Cuenta", href: "/panel/pronto?que=equipo", permiso: "equipo", funcion: "equipo", estado: "pronto" },
+  { id: "plan", nombre: "Plan", icono: "estrella", grupo: "Cuenta", href: "/panel/plan", permiso: "plan", estado: "nuevo" },
+];
+
+export const GRUPOS = ["Vender", "Mercadería", "Números", "Cuenta"] as const;

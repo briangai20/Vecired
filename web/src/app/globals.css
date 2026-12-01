@@ -280,3 +280,61 @@ a img {
 @media (prefers-reduced-motion: reduce) {
   .barra-carga { animation: none; width: 60%; }
 }
+
+/* ---------------------------------------------------------------------
+   Colores que se adaptan al lugar donde se muestra una pieza (mostrador,
+   historial…): oscuros por defecto (sitio y panel actual) y claros dentro
+   del panel nuevo (.panel-claro), como el prototipo de gestión.
+   --------------------------------------------------------------------- */
+:root {
+  --t-texto: #fff;
+  --t-suave: rgb(255 255 255 / 0.78);
+  --t-tenue: rgb(255 255 255 / 0.6);
+  --t-borde: rgb(255 255 255 / 0.15);
+  --t-capa: rgb(255 255 255 / 0.05);
+  --t-capa-2: rgb(255 255 255 / 0.1);
+  --t-hundido: var(--color-marino-claro);
+  --t-bien: #3ddc84;
+  --t-mal: #ffb4a2;
+  --t-acento: #ff6b2c;
+}
+.panel-claro {
+  --t-texto: #14213d;
+  --t-suave: rgb(20 33 61 / 0.75);
+  --t-tenue: rgb(20 33 61 / 0.58);
+  --t-borde: rgb(20 33 61 / 0.12);
+  --t-capa: rgb(20 33 61 / 0.035);
+  --t-capa-2: rgb(20 33 61 / 0.07);
+  --t-hundido: #f3f5f9;
+  --t-bien: #15803d;
+  --t-mal: #b42318;
+  --t-acento: #c2410c;
+  color: var(--t-texto);
+}
+/* Tarjeta blanca del panel nuevo. */
+.caja {
+  background: #fff;
+  border: 1px solid rgb(20 33 61 / 0.1);
+  border-radius: 1.25rem;
+  box-shadow: 0 8px 28px -18px rgb(20 33 61 / 0.35);
+  min-width: 0;
+}
+.panel-claro .campo:not([type="search"]):not([data-buscar]) {
+  background: #fff;
+  color: var(--color-marino);
+  border-color: rgb(20 33 61 / 0.22);
+}
+.panel-claro .campo:not([type="search"]):not([data-buscar])::placeholder {
+  color: rgb(20 33 61 / 0.5);
+}
+.panel-claro .campo:focus {
+  border-color: var(--color-naranja);
+  box-shadow: 0 0 0 2px rgb(217 72 15 / 0.25);
+}
+.panel-claro .campo[type="search"],
+.panel-claro .campo[data-buscar] {
+  border-color: rgb(20 33 61 / 0.22);
+}
+.panel-claro .titulo-seccion {
+  color: var(--color-marino);
+}

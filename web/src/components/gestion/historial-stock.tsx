@@ -33,7 +33,7 @@ export function HistorialStock({ movimientos }: { movimientos: Movimiento[] }) {
   }, [busca, motivo, movimientos]);
 
   if (!movimientos.length) {
-    return <p className="text-sm text-white/70">Todavía no hay cambios de stock anotados. Desde ahora queda registrado cada venta, reserva y cambio a mano.</p>;
+    return <p className="text-sm text-(--t-suave)">Todavía no hay cambios de stock anotados. Desde ahora queda registrado cada venta, reserva y cambio a mano.</p>;
   }
   return (
     <div>
@@ -48,27 +48,27 @@ export function HistorialStock({ movimientos }: { movimientos: Movimiento[] }) {
           ))}
         </select>
       </div>
-      <ul className="mt-3 max-h-[28rem] divide-y divide-white/10 overflow-y-auto">
+      <ul className="mt-3 max-h-[28rem] divide-y divide-(--t-borde) overflow-y-auto">
         {lista.map((m) => (
           <li key={m.id} className="flex items-center gap-3 py-2 text-xs">
-            <span className={`w-12 shrink-0 text-right text-sm font-black ${m.cantidad > 0 ? "text-verde" : "text-naranja-vivo"}`}>
+            <span className={`w-12 shrink-0 text-right text-sm font-black ${m.cantidad > 0 ? "text-(--t-bien)" : "text-(--t-acento)"}`}>
               {m.cantidad > 0 ? `+${m.cantidad}` : m.cantidad}
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">{m.producto}</p>
-              <p className="text-white/70">
+              <p className="text-(--t-suave)">
                 {MOTIVOS[m.motivo]} · {m.quien}
               </p>
             </div>
-            <div className="shrink-0 text-right text-white/70">
+            <div className="shrink-0 text-right text-(--t-suave)">
               <p>{m.fecha}</p>
               {m.quedo != null ? <p>Quedó en {m.quedo}</p> : null}
             </div>
           </li>
         ))}
-        {!lista.length ? <li className="py-4 text-center text-sm text-white/65">No hay cambios con ese filtro.</li> : null}
+        {!lista.length ? <li className="py-4 text-center text-sm text-(--t-tenue)">No hay cambios con ese filtro.</li> : null}
       </ul>
-      <p className="mt-2 text-[11px] text-white/55">Se muestran los últimos 300 cambios.</p>
+      <p className="mt-2 text-[11px] text-(--t-tenue)">Se muestran los últimos 300 cambios.</p>
     </div>
   );
 }
