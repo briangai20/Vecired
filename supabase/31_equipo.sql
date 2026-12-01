@@ -62,8 +62,10 @@ as $$
         )
     );
 $$;
-revoke execute on function public.puede_en(bigint, text) from public, anon;
-grant execute on function public.puede_en(bigint, text) to authenticated;
+revoke execute on function public.puede_en(bigint, text) from public;
+-- También para visitantes sin cuenta: las reglas de lectura públicas la llaman
+-- (sin usuario siempre devuelve falso).
+grant execute on function public.puede_en(bigint, text) to anon, authenticated;
 
 alter table public.comercio_miembros enable row level security;
 alter table public.comercio_invitaciones enable row level security;
