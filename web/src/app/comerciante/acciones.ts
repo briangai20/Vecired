@@ -661,3 +661,38 @@ export async function darDeBajaComercio(d: FormData) {
   if (error) redirect(`/comerciante?seccion=configuracion&error=${encodeURIComponent(error.code === "P0001" ? error.message : "No pudimos dar de baja el comercio. Probá de nuevo.")}#baja`);
   redirect("/cuenta?comercio=baja");
 }
+
+// ---------------------------------------------------------------------
+// Venta de mostrador (supabase/30_stock_historial_y_mostrador.sql)
+// ---------------------------------------------------------------------
+export type MedioPago = "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro";
+export type ItemVenta = { producto?: number; nombre?: string; cantidad: number; precio: number | null };
+
+// Registra una venta del local: baja el mismo stock que usan las reservas.
+export async function registrarVenta(
+  comercioId: number,
+  items: ItemVenta[],
+  medio: MedioPago,
+): Promise<{ numero?: number; total?: number; faltantes?: number; error?: string }> {
+  const supabase = await comerciante();
+  if (!items.length) return { error: "Agregá al menos un producto." };
+  const limpios = items.map((i) => ({
+    ...(i.producto ? { producto: i.producto } : { nombre: (i.nombre ?? "").slice(0, 200) || "Varios" }),
+    cantidad: Math.max(1, Math.min(9999, Math.round(i.cantidad))),
+    precio: i.precio == null || !Number.isFinite(i.precio) ? null : Math.max(0, i.precio),
+  }));
+  const { data, error } = await supabase.rpc("registrar_venta", { p_comercio: comercioId, p_items: limpios, p_medio: medio });
+  if (error) return { error: explicarError(error, "la venta") };
+  refresh();
+  const r = data?.[0];
+  return { numero: r?.numero, total: r?.total, faltantes: r?.faltantes };
+}
+
+// Anula una venta (queda registrada como anulada) y devuelve el stock.
+export async function anularVenta(ventaId: number): Promise<{ error?: string }> {
+  const supabase = await comerciante();
+  const { error } = await supabase.rpc("anular_venta", { p_venta: ventaId });
+  if (error) return { error: explicarError(error, "la anulación") };
+  refresh();
+  return {};
+}

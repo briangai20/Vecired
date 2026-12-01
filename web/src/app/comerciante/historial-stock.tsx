@@ -1,0 +1,74 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
+
+export type Movimiento = {
+  id: number;
+  fecha: string; // ya formateada en hora argentina
+  producto: string;
+  cantidad: number;
+  quedo: number | null;
+  motivo: "venta" | "venta_anulada" | "reserva" | "devolucion" | "ajuste" | "inicial";
+  quien: string;
+};
+
+const MOTIVOS: Record<Movimiento["motivo"], string> = {
+  venta: "🧾 Venta en el local",
+  venta_anulada: "↩️ Venta anulada",
+  reserva: "🛒 Reserva de VeciRed",
+  devolucion: "↩️ Volvió de una reserva",
+  ajuste: "✏️ Cambio a mano",
+  inicial: "➕ Producto nuevo",
+};
+
+// Cada cambio de stock, con el motivo: para entender por qué un producto
+// tiene lo que tiene.
+export function HistorialStock({ movimientos }: { movimientos: Movimiento[] }) {
+  const [busca, setBusca] = useState("");
+  const [motivo, setMotivo] = useState<"" | Movimiento["motivo"]>("");
+  const lista = useMemo(() => {
+    const palabras = palabrasBuscadas(busca);
+    return movimientos.filter((m) => (!motivo || m.motivo === motivo) && (!palabras.length || coincideExacto(m.producto, palabras)));
+  }, [busca, motivo, movimientos]);
+
+  if (!movimientos.length) {
+    return <p className="text-sm text-white/70">Todavía no hay cambios de stock anotados. Desde ahora queda registrado cada venta, reserva y cambio a mano.</p>;
+  }
+  return (
+    <div>
+      <div className="flex flex-wrap gap-2">
+        <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar un producto…" aria-label="Buscar en el historial" className="campo min-w-0 flex-1 basis-48" />
+        <select value={motivo} onChange={(e) => setMotivo(e.target.value as typeof motivo)} aria-label="Filtrar por motivo" className="campo w-auto">
+          <option value="">Todos los motivos</option>
+          {Object.entries(MOTIVOS).map(([k, t]) => (
+            <option key={k} value={k}>
+              {t}
+            </option>
+          ))}
+        </select>
+      </div>
+      <ul className="mt-3 max-h-[28rem] divide-y divide-white/10 overflow-y-auto">
+        {lista.map((m) => (
+          <li key={m.id} className="flex items-center gap-3 py-2 text-xs">
+            <span className={`w-12 shrink-0 text-right text-sm font-black ${m.cantidad > 0 ? "text-verde" : "text-naranja-vivo"}`}>
+              {m.cantidad > 0 ? `+${m.cantidad}` : m.cantidad}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold">{m.producto}</p>
+              <p className="text-white/70">
+                {MOTIVOS[m.motivo]} · {m.quien}
+              </p>
+            </div>
+            <div className="shrink-0 text-right text-white/70">
+              <p>{m.fecha}</p>
+              {m.quedo != null ? <p>Quedó en {m.quedo}</p> : null}
+            </div>
+          </li>
+        ))}
+        {!lista.length ? <li className="py-4 text-center text-sm text-white/65">No hay cambios con ese filtro.</li> : null}
+      </ul>
+      <p className="mt-2 text-[11px] text-white/55">Se muestran los últimos 300 cambios.</p>
+    </div>
+  );
+}

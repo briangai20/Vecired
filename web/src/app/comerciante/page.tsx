@@ -19,9 +19,11 @@ const fechaCorta = (f: string) => `${Number(f.slice(8))}/${Number(f.slice(5, 7))
 
 // El panel se divide en pestañas (?seccion=): lo del día a día (reservas)
 // queda separado de la configuración del comercio.
-const SECCIONES = { reservas: "Reservas", productos: "Productos", preguntas: "Preguntas", ofertas: "Ofertas", resenas: "Reseñas", configuracion: "Configuración del comercio" } as const;
+const SECCIONES = { reservas: "Reservas", mostrador: "Mostrador", productos: "Productos", preguntas: "Preguntas", ofertas: "Ofertas", resenas: "Reseñas", configuracion: "Configuración del comercio" } as const;
 type Seccion = keyof typeof SECCIONES;
 import { FormComercio } from "./form-comercio";
+import { Mostrador, type VentaHoy } from "./mostrador";
+import { HistorialStock, type Movimiento } from "./historial-stock";
 import { BorrarRespuesta } from "./borrar-respuesta";
 import { FotosEnLote } from "./fotos-en-lote";
 import { ImportarProductos } from "./importar-productos";
@@ -185,6 +187,31 @@ async function Panel({ searchParams }: Pick<PageProps<"/comerciante">, "searchPa
   const cerrada = (q: { respuesta: string | null; respuesta_borrada_en: string | null }) => !!q.respuesta || !!q.respuesta_borrada_en;
   const listaPreguntas = [...(preguntas ?? [])].sort((a, b) => Number(cerrada(a)) - Number(cerrada(b)));
   const preguntasSinResponder = listaPreguntas.filter((q) => !cerrada(q)).length;
+  // Solo lo que necesita la sección abierta: ventas de hoy (Mostrador) e historial de stock (Productos).
+  const [ventasHoy, movimientos] = await Promise.all([
+    seccion === "mostrador"
+      ? supabase
+          .from("ventas")
+          .select("id, numero, total, medio_pago, creada_en, anulada_en, venta_items(nombre, cantidad)")
+          .eq("comercio_id", comercio.id)
+          .gte("creada_en", `${fechaAR(ahora)}T00:00:00-03:00`)
+          .order("creada_en", { ascending: false })
+          .limit(200)
+          .then((x) => x.data ?? [])
+      : Promise.resolve([]),
+    seccion === "productos"
+      ? supabase
+          .from("stock_movimientos")
+          .select("id, producto_nombre, cantidad, stock_resultante, motivo, autor_id, creado_en")
+          .eq("comercio_id", comercio.id)
+          .order("creado_en", { ascending: false })
+          .limit(300)
+          .then((x) => x.data ?? [])
+      : Promise.resolve([]),
+  ]);
+  const horaAR = (f: string, conFecha = false) =>
+    new Date(f).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", ...(conFecha ? { day: "numeric", month: "numeric" } : {}), hour: "2-digit", minute: "2-digit" });
+
   const s = stats?.[0];
   const semana = statsSemana?.[0];
   const enCurso = (e: string) => e === "pendiente" || e === "alternativa" || e === "aceptada";
@@ -285,7 +312,7 @@ async function Panel({ searchParams }: Pick<PageProps<"/comerciante">, "searchPa
         >
           📊 Ver estadísticas completas <span aria-hidden>›</span>
         </Link>
-        <nav className="mt-6 grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-6" aria-label="Secciones del panel">
+        <nav className="mt-6 grid grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-7" aria-label="Secciones del panel">
           {(Object.keys(SECCIONES) as Seccion[]).map((k) => {
             const pendientes =
               k === "reservas" ? abiertas.filter((r) => r.estado === "pendiente").length : k === "resenas" ? sinResponder : k === "preguntas" ? preguntasSinResponder : 0;
@@ -473,6 +500,41 @@ async function Panel({ searchParams }: Pick<PageProps<"/comerciante">, "searchPa
       </section>
       ) : null}
 
+      {seccion === "mostrador" ? (
+      <section id="mostrador" className="tarjeta rounded-3xl p-6">
+        <h2 className="titulo-seccion">🧾 Venta de mostrador</h2>
+        <p className="info mt-2 text-sm">
+          Registrá lo que vendés en el local: baja el mismo stock que las reservas de VeciRed, así los vecinos siempre ven lo que hay. Funciona con la pistola lectora de códigos de barras.
+        </p>
+        <div className="mt-4">
+          <Mostrador
+            comercioId={comercio.id}
+            productos={(productos ?? []).map((p) => ({
+              id: p.id,
+              nombre: p.nombre,
+              precio: p.precio,
+              stock: p.stock,
+              exacto: p.modo === "exacto",
+              codigo: p.codigo,
+              texto: [p.nombre, p.marca, p.codigo, p.grupo, p.medida, p.material].filter(Boolean).join(" "),
+              activo: p.activo,
+            }))}
+            ventasHoy={ventasHoy.map(
+              (v): VentaHoy => ({
+                id: v.id,
+                numero: v.numero,
+                total: Number(v.total),
+                medio: v.medio_pago,
+                hora: horaAR(v.creada_en),
+                anulada: !!v.anulada_en,
+                detalle: (v.venta_items ?? []).map((i) => `${i.cantidad} × ${i.nombre}`).join(", "),
+              }),
+            )}
+          />
+        </div>
+      </section>
+      ) : null}
+
       {seccion === "productos" ? (
       <section id="productos" className="tarjeta rounded-3xl p-6">
         <h2 className="titulo-seccion">🛍️ Productos</h2>
@@ -538,6 +600,25 @@ async function Panel({ searchParams }: Pick<PageProps<"/comerciante">, "searchPa
             </div>
           </details>
         ) : null}
+        <details className="mt-4 border-t border-white/15 pt-4" id="historial">
+          <summary className="cursor-pointer font-semibold">📜 Historial de stock</summary>
+          <p className="mt-2 text-xs text-white/75">Cada cambio de stock con su motivo: ventas en el local, reservas de VeciRed, devoluciones y cambios a mano.</p>
+          <div className="mt-3">
+            <HistorialStock
+              movimientos={movimientos.map(
+                (m): Movimiento => ({
+                  id: m.id,
+                  fecha: horaAR(m.creado_en, true),
+                  producto: m.producto_nombre,
+                  cantidad: m.cantidad,
+                  quedo: m.stock_resultante,
+                  motivo: m.motivo,
+                  quien: !m.autor_id ? "Automático" : m.autor_id === usuario.id ? "Vos" : "Un vecino",
+                }),
+              )}
+            />
+          </div>
+        </details>
       </section>
       ) : null}
 

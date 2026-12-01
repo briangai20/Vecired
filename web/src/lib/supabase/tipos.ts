@@ -199,6 +199,24 @@ export type Database = {
           { foreignKeyName: "preguntas_comercio_id_fkey"; columns: ["comercio_id"]; isOneToOne: false; referencedRelation: "comercios"; referencedColumns: ["id"] },
         ]
       }
+      stock_movimientos: {
+        Row: { id: number; comercio_id: number; producto_id: number | null; producto_nombre: string; cantidad: number; stock_resultante: number | null; motivo: "venta" | "venta_anulada" | "reserva" | "devolucion" | "ajuste" | "inicial"; venta_id: number | null; autor_id: string | null; nota: string | null; creado_en: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      ventas: {
+        Row: { id: number; comercio_id: number; numero: number; total: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro"; autor_id: string | null; creada_en: string; anulada_en: string | null; anulada_por: string | null }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      venta_items: {
+        Row: { id: number; venta_id: number; producto_id: number | null; nombre: string; cantidad: number; precio_unitario: number; sin_stock: number }
+        Insert: never
+        Update: never
+        Relationships: [{ foreignKeyName: "venta_items_venta_id_fkey"; columns: ["venta_id"]; isOneToOne: false; referencedRelation: "ventas"; referencedColumns: ["id"] }]
+      }
       suscripciones_push: {
         Row: { auth: string; creada_en: string; endpoint: string; id: number; p256dh: string; usuario_id: string }
         Insert: { auth: string; creada_en?: string; endpoint: string; id?: never; p256dh: string; usuario_id: string }
@@ -700,6 +718,11 @@ export type Database = {
       es_comerciante: { Args: never; Returns: boolean }
       es_dueno: { Args: { p_comercio: number }; Returns: boolean }
       es_dueno_carpeta: { Args: { p_carpeta: string }; Returns: boolean }
+      registrar_venta: {
+        Args: { p_comercio: number; p_items: Json; p_medio: string }
+        Returns: { venta_id: number; numero: number; total: number; faltantes: number }[]
+      }
+      anular_venta: { Args: { p_venta: number }; Returns: undefined }
       buscar_productos: {
         Args: { p_comercios: number[]; p_palabras: string[]; p_aprox?: boolean; p_limite?: number }
         Returns: Database["public"]["Tables"]["productos"]["Row"][]
