@@ -85,7 +85,7 @@ async function Cuenta() {
             <>
               <dt className="text-white/70">Mi comercio</dt>
               <dd>
-                <Link href="/comerciante" className="underline">
+                <Link href="/panel" className="underline">
                   {comercio.nombre}
                 </Link>
                 {comercio.aprobado ? " · Publicado" : " · En revisión"}

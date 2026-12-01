@@ -104,7 +104,7 @@ export async function reactivarComercio() {
   const supabase = await supabaseServidor();
   const { error } = await supabase.rpc("reactivar_mi_comercio");
   if (error) redirect(`/cuenta?error=${encodeURIComponent(error.code === "P0001" ? error.message : "No pudimos reactivar el comercio. Probá de nuevo.")}`);
-  redirect("/comerciante");
+  redirect("/panel");
 }
 
 // Preferencia de mails: "importantes" o "ninguno".

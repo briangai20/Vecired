@@ -102,7 +102,7 @@ export async function avisarReserva(reservaId: number, evento: Evento) {
     const total = plata(totalReserva(r)) + (r.promo ? ` (promo ${esc(r.promo)})` : "");
     const cliente = esc(r.comprador?.nombre || "Un cliente");
     const comercio = esc(r.comercio.nombre);
-    const panel = { texto: "Abrir mi panel", url: `${sitio()}/comerciante#reservas` };
+    const panel = { texto: "Abrir mi panel", url: `${sitio()}/panel/reservas` };
     const misReservas = { texto: "Ver mis reservas", url: `${sitio()}/reservas` };
 
     const { data: cod } = evento === "aceptada" ? await db.from("reserva_codigos").select("codigo").eq("reserva_id", r.id).maybeSingle() : { data: null };
@@ -212,7 +212,7 @@ export async function avisarRevision(comercioId: number) {
       return;
     }
 
-    const panel = { texto: "Abrir mi panel", url: `${sitio()}/comerciante` };
+    const panel = { texto: "Abrir mi panel", url: `${sitio()}/panel` };
     if (c.aprobado) {
       const asunto = `¡${c.nombre} ya está en VeciRed!`;
       await enviar(

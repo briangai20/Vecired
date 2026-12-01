@@ -21,5 +21,5 @@ export default function PaginaNuevaClave() {
 async function Contenido() {
   const usuario = await usuarioActual();
   if (!usuario) redirect("/recuperar");
-  return <FormNuevaClave email={usuario.email} destino={usuario.rol === "comerciante" ? "/comerciante" : "/"} />;
+  return <FormNuevaClave email={usuario.email} destino={usuario.rol === "comerciante" ? "/panel" : "/"} />;
 }

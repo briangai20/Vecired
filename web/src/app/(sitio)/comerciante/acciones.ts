@@ -52,7 +52,7 @@ function numero(d: FormData, k: string) {
 // producto sean suyos lo controlan las reglas de la base (RLS).
 async function comerciante() {
   const u = await usuarioActual();
-  if (!u) redirect("/ingresar?siguiente=/comerciante");
+  if (!u) redirect("/ingresar?siguiente=/panel");
   if (u.rol !== "comerciante") throw new Error("Solo los comerciantes pueden hacer esto");
   return supabaseServidor();
 }
@@ -285,8 +285,7 @@ async function volverConError(error: { message: string; code?: string } | null) 
   await irConError("reservas", motivo);
 }
 
-// Las secciones que ya están en el panel nuevo: si el cambio se hizo desde ahí,
-// se vuelve ahí (y no al panel de siempre).
+// A qué pantalla del panel se vuelve después de cada acción.
 const EN_PANEL_NUEVO: Record<string, string> = {
   reservas: "/panel/reservas",
   productos: "/panel/productos",
@@ -295,17 +294,8 @@ const EN_PANEL_NUEVO: Record<string, string> = {
   ofertas: "/panel/ofertas",
   configuracion: "/panel/comercio",
 };
-async function desdePanelNuevo() {
-  try {
-    return new URL((await headers()).get("referer") ?? "").pathname.startsWith("/panel");
-  } catch {
-    return false;
-  }
-}
 async function irConError(seccion: string, motivo: string): Promise<never> {
-  const nuevo = EN_PANEL_NUEVO[seccion];
-  if (nuevo && (await desdePanelNuevo())) redirect(`${nuevo}?error=${encodeURIComponent(motivo)}`);
-  redirect(`/comerciante?seccion=${seccion}&error=${encodeURIComponent(motivo)}#${seccion}`);
+  redirect(`${EN_PANEL_NUEVO[seccion] ?? "/panel"}?error=${encodeURIComponent(motivo)}`);
 }
 
 export async function cambiarReserva(d: FormData) {
@@ -378,7 +368,7 @@ export async function marcarNoVino(d: FormData) {
 
 async function listo(seccion = "reservas") {
   const desde = (await headers()).get("referer") ?? "";
-  if (desde.includes("error=")) redirect(EN_PANEL_NUEVO[seccion] && (await desdePanelNuevo()) ? EN_PANEL_NUEVO[seccion] : `/comerciante?seccion=${seccion}`);
+  if (desde.includes("error=")) redirect(EN_PANEL_NUEVO[seccion] ?? "/panel");
   refresh();
 }
 

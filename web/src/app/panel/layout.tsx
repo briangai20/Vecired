@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { LogoVeciRed } from "@/components/logo";
+import { AvisosComercio } from "@/components/panel/avisos-comercio";
 import { MarcoPanel } from "@/components/panel/marco";
 import type { SeccionMenu } from "@/components/panel/menu-panel";
 import { accesoPanel, estadoSeccion, NOMBRE_ROL } from "@/lib/panel/acceso";
@@ -42,26 +43,29 @@ async function Marco({ children }: { children: React.ReactNode }) {
   }));
   return (
     <MarcoPanel comercio={acceso.comercio} rolNombre={NOMBRE_ROL[acceso.rol]} secciones={secciones}>
+      <AvisosComercio comercio={acceso.comercio} />
       {children}
     </MarcoPanel>
   );
 }
 
-function SinPanel({ falta }: { falta: "rol" | "comercio" }) {
+function SinPanel({ falta }: { falta: "rol" | "comercio" | "baja" }) {
   return (
     <div className="grid min-h-screen flex-1 place-items-center bg-[#eef1f6] p-4">
       <div className="caja max-w-md p-8 text-center text-marino">
         <LogoVeciRed className="mx-auto h-14 w-14" />
-        <h1 className="mt-3 text-xl font-bold">{falta === "rol" ? "Tu cuenta es de comprador" : "Todavía no cargaste tu comercio"}</h1>
+        <h1 className="mt-3 text-xl font-bold">{falta === "rol" ? "Tu cuenta es de comprador" : falta === "baja" ? "Tu comercio está dado de baja" : "Todavía no cargaste tu comercio"}</h1>
         <p className="mt-2 text-sm text-marino/75">
           {falta === "rol"
             ? "El panel es para los comercios. Para publicar uno, creá una cuenta de comerciante con otro mail."
-            : "Cargá los datos de tu comercio y después vas a poder usar el panel."}
+            : falta === "baja"
+              ? "Nadie lo ve en VeciRed, pero guardamos tus productos y datos. Podés reactivarlo cuando quieras."
+              : "Cargá los datos de tu comercio y después vas a poder usar el panel."}
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
-          {falta === "comercio" ? (
+          {falta !== "rol" ? (
             <Link href="/comerciante" className="boton rounded-xl px-5 py-2.5 text-sm font-semibold">
-              Cargar mi comercio
+              {falta === "baja" ? "Reactivar mi comercio" : "Cargar mi comercio"}
             </Link>
           ) : null}
           <Link href="/" className="rounded-xl border border-marino/25 px-5 py-2.5 text-sm hover:bg-marino/5">

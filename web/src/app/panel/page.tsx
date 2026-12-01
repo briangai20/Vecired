@@ -28,14 +28,19 @@ export default async function Resumen() {
   const ahora = new Date();
   const verNumeros = puede(a, "numeros");
 
-  const [{ data: ventas }, { data: reservas }, { data: productos }, { data: movimientos }] = await Promise.all([
+  const [{ data: ventas }, { data: reservas }, { data: productos }, { data: movimientos }, { data: siempre }, { data: semana }] = await Promise.all([
     supabase.from("ventas").select("total, anulada_en").eq("comercio_id", c.id).gte("creada_en", `${fechaAR(ahora)}T00:00:00-03:00`),
     supabase.from("reservas").select("estado").eq("comercio_id", c.id).in("estado", ["pendiente", "aceptada"]),
     supabase.from("productos").select("*").eq("comercio_id", c.id).eq("activo", true),
     puede(a, "productos")
       ? supabase.from("stock_movimientos").select("id, producto_nombre, cantidad, motivo, creado_en").eq("comercio_id", c.id).order("creado_en", { ascending: false }).limit(6)
       : Promise.resolve({ data: [] }),
+    // Totales desde que empezó (no se borran) y lo de los últimos 7 días.
+    verNumeros ? supabase.rpc("estadisticas_comercio", { p_comercio: c.id, p_desde: "2000-01-01T00:00:00Z" }) : Promise.resolve({ data: null }),
+    verNumeros ? supabase.rpc("estadisticas_comercio", { p_comercio: c.id }) : Promise.resolve({ data: null }),
   ]);
+  const tot = siempre?.[0];
+  const sem = semana?.[0];
 
   const validas = (ventas ?? []).filter((v) => !v.anulada_en);
   const totalHoy = validas.reduce((t, v) => t + Number(v.total), 0);
@@ -84,6 +89,33 @@ export default async function Resumen() {
         <Dato titulo="Sin stock" valor={String(sinStock)} detalle="Los vecinos lo ven agotado" href="/panel/productos" alerta={sinStock > 0} />
         <Dato titulo="Stock sin confirmar" valor={String(sinConfirmar)} detalle="Hace días que no se toca" href="/panel/productos" alerta={sinConfirmar > 0} />
       </div>
+
+      {verNumeros && tot ? (
+        <section className="caja mt-5 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold">Desde que empezaste</h2>
+            <Link href="/panel/estadisticas" className="text-sm font-semibold text-[#c2410c] hover:underline">
+              Ver estadísticas
+            </Link>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {(
+              [
+                ["Visitas", tot.total_vistas, sem?.total_vistas],
+                ["Reservas", tot.total_reservas, sem?.total_reservas],
+                ["Retiradas", tot.total_retiradas, sem?.total_retiradas],
+                ["Valoración", tot.promedio_estrellas ? `${String(tot.promedio_estrellas).replace(".", ",")} ★ (${tot.total_resenas})` : "Sin reseñas", null],
+              ] as const
+            ).map(([t, v, ultimos]) => (
+              <div key={t} className="border-l-2 border-naranja/70 pl-3">
+                <p className="text-xs text-marino/65">{t}</p>
+                <p className="mt-0.5 text-xl font-black">{typeof v === "number" ? v.toLocaleString("es-AR") : v}</p>
+                {ultimos != null ? <p className="text-[11px] text-marino/55">+{Number(ultimos).toLocaleString("es-AR")} esta semana</p> : null}
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {puede(a, "productos") ? (
         <section className="caja mt-5 p-5">

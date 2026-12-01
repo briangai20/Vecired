@@ -28,13 +28,14 @@ export type Acceso = {
 // Quién entra al panel y qué puede ver. Por ahora solo el dueño (cada comercio
 // tiene uno). Cuando esté la tabla del equipo, acá se suman encargados y
 // empleados con sus permisos; las páginas no cambian.
-export const accesoPanel = cache(async (): Promise<{ acceso: Acceso } | { falta: "sesion" | "rol" | "comercio"; usuario?: Usuario }> => {
+export const accesoPanel = cache(async (): Promise<{ acceso: Acceso } | { falta: "sesion" | "rol" | "comercio" | "baja"; usuario?: Usuario }> => {
   const usuario = await usuarioActual();
   if (!usuario) return { falta: "sesion" };
   if (usuario.rol !== "comerciante") return { falta: "rol", usuario };
   const supabase = await supabaseServidor();
   const { data: comercio } = await supabase.from("comercios").select("*").eq("dueno_id", usuario.id).order("id").limit(1).maybeSingle();
-  if (!comercio || comercio.dado_de_baja_en) return { falta: "comercio", usuario };
+  if (!comercio) return { falta: "comercio", usuario };
+  if (comercio.dado_de_baja_en) return { falta: "baja", usuario };
   const rol: Rol = "dueno";
   return {
     acceso: {

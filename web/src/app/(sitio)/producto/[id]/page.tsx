@@ -443,7 +443,7 @@ async function Preguntas({ productoId, comercioId, comercio }: { productoId: num
       {esDueno ? (
         <p className="mt-2 text-sm text-white/80">
           Es tu producto: las preguntas se responden desde{" "}
-          <Link href="/comerciante?seccion=preguntas" className="underline">
+          <Link href="/panel/preguntas" className="underline">
             tu panel
           </Link>
           .
