@@ -22,7 +22,7 @@ export function BorrarRespuesta({
       <button
         type="button"
         onClick={() => setAbierto(true)}
-        className="rounded-lg border border-white/30 px-3 py-1.5 text-xs font-medium text-white/80 transition hover:border-white/60 hover:bg-white/10"
+        className="rounded-lg border border-(--t-borde) px-3 py-1.5 text-xs font-medium text-(--t-suave) transition hover:border-(--t-borde-fuerte) hover:bg-(--t-capa-2)"
       >
         Borrar respuesta
       </button>

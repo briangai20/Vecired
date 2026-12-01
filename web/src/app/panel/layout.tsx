@@ -30,14 +30,15 @@ async function Marco({ children }: { children: React.ReactNode }) {
   }
   const { acceso } = r;
   const supabase = await supabaseServidor();
-  const [{ count: pendientes }, { count: preguntas }] = await Promise.all([
+  const [{ count: pendientes }, { count: preguntas }, { count: resenas }] = await Promise.all([
     supabase.from("reservas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).eq("estado", "pendiente"),
     supabase.from("preguntas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).is("respuesta", null).is("respuesta_borrada_en", null),
+    supabase.from("resenas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).is("respuesta", null).is("respuesta_borrada_en", null),
   ]);
   const secciones: SeccionMenu[] = SECCIONES.map((s) => ({
     ...s,
     disponible: estadoSeccion(acceso, s),
-    aviso: s.id === "reservas" ? pendientes ?? 0 : s.id === "preguntas" ? preguntas ?? 0 : 0,
+    aviso: s.id === "reservas" ? pendientes ?? 0 : s.id === "preguntas" ? preguntas ?? 0 : s.id === "resenas" ? resenas ?? 0 : 0,
   }));
   return (
     <MarcoPanel comercio={acceso.comercio} rolNombre={NOMBRE_ROL[acceso.rol]} secciones={secciones}>

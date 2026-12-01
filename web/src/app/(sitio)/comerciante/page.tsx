@@ -1,16 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { fechaAR, plata } from "@/lib/formato";
+import { fechaAR } from "@/lib/formato";
 import { usuarioActual } from "@/lib/sesion";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { reactivarComercio } from "@/app/(sitio)/cuenta/acciones";
-import { FormOferta } from "./form-oferta";
 import { MotivoBaja } from "./motivo-baja";
-import { SelectorProductos } from "./selector-productos";
-import { CamposPromo } from "./campos-promo";
-import { descuento, hastaCorto } from "@/lib/ofertas";
-import { agregarCierre, borrarCierre, borrarOferta, productosDeOferta, borrarPreguntaComercio, darDeBajaComercio, responderPregunta, responderResena } from "./acciones";
+import { agregarCierre, borrarCierre, darDeBajaComercio } from "./acciones";
 
 const fechaCorta = (f: string) => `${Number(f.slice(8))}/${Number(f.slice(5, 7))}`;
 
@@ -21,12 +17,12 @@ type Seccion = keyof typeof SECCIONES;
 import { FormComercio } from "./form-comercio";
 import { SeccionReservas } from "./seccion-reservas";
 import { SeccionProductos } from "./seccion-productos";
+import { SeccionPreguntas } from "./seccion-preguntas";
+import { SeccionOfertas } from "./seccion-ofertas";
+import { SeccionResenas } from "./seccion-resenas";
 import { Mostrador, type VentaHoy } from "@/components/gestion/mostrador";
-import { BorrarRespuesta } from "./borrar-respuesta";
 import { LogoComercio } from "@/components/logo-comercio";
 import { BotonEnviar } from "@/components/boton-enviar";
-import { FotoPerfil } from "@/components/foto-perfil";
-import { Estrellas } from "@/components/insignias";
 import { numeroWhatsapp } from "@/lib/whatsapp";
 
 export const metadata: Metadata = { title: "Panel del comerciante" };
@@ -113,7 +109,7 @@ async function Panel({ searchParams }: Pick<PageProps<"/comerciante">, "searchPa
   }
 
   const ahora = new Date();
-  const [{ data: productos }, { data: reservas }, { data: stats }, { data: statsSemana }, { data: franjas }, { data: cierres }, { data: feriados }, { data: verificacion }, { data: resenas }, { data: preguntas }, { data: misOfertas }, { data: avisosMensajes }] = await Promise.all([
+  const [{ data: productos }, { data: reservas }, { data: stats }, { data: statsSemana }, { data: franjas }, { data: cierres }, { data: feriados }, { data: verificacion }, { data: resenas }, { data: preguntas }, { data: avisosMensajes }] = await Promise.all([
     supabase.from("productos").select("*").eq("comercio_id", comercio.id).order("nombre"),
     supabase
       .from("reservas")
@@ -140,12 +136,6 @@ async function Panel({ searchParams }: Pick<PageProps<"/comerciante">, "searchPa
       .eq("comercio_id", comercio.id)
       .order("creada_en", { ascending: false })
       .limit(100),
-    supabase
-      .from("ofertas")
-      .select("id, hasta, titulo, imagen_url, precio_oferta, promo, lleva, paga, porcentaje, producto:productos!ofertas_producto_id_fkey(id, nombre, precio), oferta_productos(producto_id)")
-      .eq("comercio_id", comercio.id)
-      .order("hasta", { ascending: false })
-      .limit(50),
     // Mensajes de clientes sin leer: un aviso "Mensaje de…" por mensaje.
     supabase
       .from("notificaciones")
@@ -365,183 +355,19 @@ async function Panel({ searchParams }: Pick<PageProps<"/comerciante">, "searchPa
 
       {seccion === "preguntas" ? (
       <section id="preguntas" className="tarjeta rounded-3xl p-6">
-        <h2 className="titulo-seccion">💬 Preguntas de los vecinos</h2>
-        <p className="info mt-2 text-sm">
-          Lo que preguntan en la página de tus productos. Respondé rápido: la pregunta y tu respuesta quedan a la vista de todos y le avisamos al vecino. Se responde una sola vez: no se puede modificar, solo borrar. Si una pregunta es ofensiva o no tiene que ver, podés borrarla.
-        </p>
-        {listaPreguntas.length ? (
-          <div className="mt-4 divide-y divide-white/15">
-            {listaPreguntas.map((q) => (
-              <article key={q.id} className={`rounded-2xl border p-4 ${cerrada(q) ? "border-white/20" : "border-naranja-vivo/70"}`}>
-                <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-white/70">
-                  {q.producto ? (
-                    <Link href={`/producto/${q.producto.id}#preguntas`} className="font-semibold text-white underline-offset-2 hover:underline">
-                      {q.producto.nombre}
-                    </Link>
-                  ) : null}
-                  <span>{new Date(q.creada_en).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" })}</span>
-                </div>
-                <p className="mt-2 text-sm break-words">“{q.texto}”</p>
-                {q.respuesta ? (
-                  <div className="mt-3 rounded-lg border-l-2 border-naranja-vivo bg-white/5 p-2 text-sm">
-                    <p className="text-xs font-semibold text-white/80">Tu respuesta</p>
-                    <p className="mt-0.5 break-words">{q.respuesta}</p>
-                  </div>
-                ) : q.respuesta_borrada_en ? (
-                  <p className="mt-3 text-xs text-white/65">Borraste tu respuesta: esta pregunta ya no se puede volver a responder.</p>
-                ) : null}
-                <form action={responderPregunta} className="mt-3 space-y-2">
-                  <input type="hidden" name="pregunta" value={q.id} />
-                  {cerrada(q) ? null : (
-                    <label className="block text-xs text-white/80">
-                      Tu respuesta <span className="text-white/60">(se envía una sola vez: después no se puede modificar, solo borrar)</span>
-                      <textarea name="respuesta" required maxLength={1000} rows={2} className="campo mt-1" placeholder="¡Hola! Sí, lo tenemos. Te esperamos." />
-                    </label>
-                  )}
-                  <div className="flex flex-wrap items-center gap-3">
-                    {cerrada(q) ? null : (
-                      <BotonEnviar enviando="Enviando…" className="boton rounded-xl px-4 py-2 text-sm font-semibold">
-                        Responder
-                      </BotonEnviar>
-                    )}
-                    {q.respuesta ? <BorrarRespuesta accion={responderPregunta} campo="pregunta" id={q.id} que="pregunta" /> : null}
-                    <BotonEnviar
-                      formAction={borrarPreguntaComercio}
-                      name="borrar"
-                      value="1"
-                      enviando="Borrando…"
-                      className="rounded-lg border border-white/30 px-3 py-1.5 text-xs font-medium transition hover:border-white/60 hover:bg-white/10 text-white/80"
-                    >
-                      Borrar pregunta
-                    </BotonEnviar>
-                  </div>
-                </form>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-3 text-sm text-white/80">Todavía no te hicieron preguntas. Aparecen acá cuando un vecino pregunta en la página de un producto.</p>
-        )}
+        <SeccionPreguntas comercio={comercio} />
       </section>
       ) : null}
 
       {seccion === "ofertas" ? (
       <section id="ofertas" className="tarjeta rounded-3xl p-6">
-        <h2 className="titulo-seccion">🔥 Ofertas</h2>
-        <p className="info mt-2 text-sm">
-          Aparecen arriba de todo en la portada (van pasando solas) y en la sección Ofertas. Si es un producto rebajado, la reserva se hace al precio de
-          oferta mientras esté vigente. Podés tener hasta 10 a la vez, de hasta 60 días.
-        </p>
-        <FormOferta
-          comercioId={comercio.id}
-          productos={(productos ?? []).filter((p) => p.activo).map((p) => ({ id: p.id, nombre: p.nombre, precio: p.precio }))}
-          hoy={fechaAR(ahora)}
-          maximo={fechaAR(ahora, 60)}
-        />
-        <h3 className="mt-6 text-sm font-semibold">Tus ofertas</h3>
-        {misOfertas?.length ? (
-          <ul className="mt-2 divide-y divide-white/15">
-            {misOfertas.map((o) => {
-              const vencida = o.hasta < fechaAR(ahora);
-              const menos = o.producto ? descuento(o.producto.precio, o.precio_oferta) : null;
-              return (
-                <li key={o.id} className={`flex flex-wrap items-center justify-between gap-3 py-3 text-sm ${vencida ? "opacity-60" : ""}`}>
-                  <div className="min-w-0">
-                    <p className="font-semibold break-words">
-                      {o.producto ? o.producto.nombre : o.titulo}
-                      {menos ? <span className="ml-2 rounded-full bg-naranja px-2 py-0.5 text-[11px] font-black">-{menos}%</span> : null}
-                    </p>
-                    <p className="text-xs text-white/75">
-                      {o.producto ? `${plata(o.precio_oferta)} (normal ${plata(o.producto.precio)}) · ` : "Aviso libre · "}
-                      {vencida ? "Vencida" : hastaCorto(o.hasta)}
-                      {!o.producto ? ` · ${o.oferta_productos.length} ${o.oferta_productos.length === 1 ? "producto" : "productos"}` : ""}
-                    </p>
-                    {!o.producto && !vencida ? (
-                      <details className="mt-2" open={!o.oferta_productos.length}>
-                        <summary className="cursor-pointer text-xs font-semibold text-naranja-vivo">
-                          {o.oferta_productos.length ? "Cambiar los productos y la promo" : "Elegí los productos y la promo"}
-                        </summary>
-                        <form action={productosDeOferta} className="mt-2 space-y-2">
-                          <input type="hidden" name="oferta" value={o.id} />
-                          <SelectorProductos
-                            productos={(productos ?? []).filter((p) => p.activo).map((p) => ({ id: p.id, nombre: p.nombre, precio: p.precio }))}
-                            elegidos={o.oferta_productos.map((x) => x.producto_id)}
-                          />
-                          <CamposPromo inicial={{ promo: o.promo, lleva: o.lleva, paga: o.paga, porcentaje: o.porcentaje }} />
-                          <BotonEnviar enviando="Guardando…" className="boton rounded-xl px-4 py-2 text-xs font-semibold">
-                            Guardar
-                          </BotonEnviar>
-                        </form>
-                      </details>
-                    ) : null}
-                  </div>
-                  <form action={borrarOferta}>
-                    <input type="hidden" name="oferta" value={o.id} />
-                    <BotonEnviar enviando="Borrando…" className="rounded-lg px-3 py-1.5 text-xs font-medium text-white/85 transition hover:bg-white/10 active:bg-naranja/70">
-                      Borrar
-                    </BotonEnviar>
-                  </form>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="mt-2 text-sm text-white/75">Todavía no cargaste ofertas.</p>
-        )}
+        <SeccionOfertas comercio={comercio} />
       </section>
       ) : null}
 
       {seccion === "resenas" ? (
       <section id="resenas" className="tarjeta rounded-3xl p-6">
-        <h2 className="titulo-seccion">⭐ Reseñas</h2>
-        <p className="info mt-2 text-sm">
-          Lo que opinan tus clientes después de retirar. Respondé con amabilidad: tu respuesta se ve en tu página, debajo de la reseña, y le avisamos al cliente. Se responde una sola vez: no se puede modificar, solo borrar.
-        </p>
-        {resenas?.length ? (
-          <div className="mt-4 divide-y divide-white/15">
-            {resenas.map((r) => (
-              <article key={r.id} className="py-4">
-                <div className="flex items-center gap-3">
-                  <FotoPerfil url={r.autor_foto_url} nombre={r.autor_nombre} />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold">{r.autor_nombre}</p>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Estrellas valor={r.estrellas} />
-                      <span className="text-xs text-white/70">{new Date(r.creada_en).toLocaleDateString("es-AR")}</span>
-                    </div>
-                  </div>
-                </div>
-                {r.texto ? <p className="mt-3 text-sm">{r.texto}</p> : <p className="mt-3 text-sm text-white/60">Sin comentario.</p>}
-                {r.respuesta ? (
-                  <>
-                    <div className="mt-3 rounded-lg border-l-2 border-naranja-vivo bg-white/5 p-2 text-sm">
-                      <p className="text-xs font-semibold text-white/80">Tu respuesta</p>
-                      <p className="mt-0.5 break-words">{r.respuesta}</p>
-                    </div>
-                    <div className="mt-2">
-                      <BorrarRespuesta accion={responderResena} campo="resena" id={r.id} que="reseña" />
-                    </div>
-                  </>
-                ) : r.respuesta_borrada_en ? (
-                  <p className="mt-3 text-xs text-white/65">Borraste tu respuesta: esta reseña ya no se puede volver a responder.</p>
-                ) : (
-                  <form action={responderResena} className="mt-3 space-y-2">
-                    <input type="hidden" name="resena" value={r.id} />
-                    <label className="block text-xs text-white/80">
-                      Tu respuesta <span className="text-white/60">(se envía una sola vez: después no se puede modificar, solo borrar)</span>
-                      <textarea name="respuesta" required maxLength={1000} rows={2} className="campo mt-1" placeholder="¡Gracias por venir! Te esperamos de nuevo." />
-                    </label>
-                    <BotonEnviar enviando="Enviando…" className="boton rounded-xl px-4 py-2 text-sm font-semibold">
-                      Responder
-                    </BotonEnviar>
-                  </form>
-                )}
-              </article>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-3 text-sm text-white/80">Todavía no tenés reseñas. Aparecen cuando un cliente retira su reserva y califica tu comercio.</p>
-        )}
+        <SeccionResenas comercio={comercio} />
       </section>
       ) : null}
 

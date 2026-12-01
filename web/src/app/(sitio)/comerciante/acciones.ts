@@ -287,7 +287,13 @@ async function volverConError(error: { message: string; code?: string } | null) 
 
 // Las secciones que ya están en el panel nuevo: si el cambio se hizo desde ahí,
 // se vuelve ahí (y no al panel de siempre).
-const EN_PANEL_NUEVO: Record<string, string> = { reservas: "/panel/reservas", productos: "/panel/productos" };
+const EN_PANEL_NUEVO: Record<string, string> = {
+  reservas: "/panel/reservas",
+  productos: "/panel/productos",
+  preguntas: "/panel/preguntas",
+  resenas: "/panel/resenas",
+  ofertas: "/panel/ofertas",
+};
 async function desdePanelNuevo() {
   try {
     return new URL((await headers()).get("referer") ?? "").pathname.startsWith("/panel");
@@ -531,7 +537,7 @@ export async function responderResena(d: FormData) {
   const resena = Number(texto(d, "resena"));
   if (!resena) return;
   const { error } = await supabase.rpc("responder_resena", { p_resena: resena, p_texto: texto(d, "respuesta").slice(0, 1000) });
-  if (error) redirect(`/comerciante?seccion=resenas&error=${encodeURIComponent(error.code === "P0001" ? error.message : "No pudimos guardar la respuesta. Probá de nuevo.")}`);
+  if (error) await irConError("resenas", error.code === "P0001" ? error.message : "No pudimos guardar la respuesta. Probá de nuevo.");
   await listo("resenas");
 }
 
@@ -540,7 +546,7 @@ export async function responderPregunta(d: FormData) {
   const pregunta = Number(texto(d, "pregunta"));
   if (!pregunta) return;
   const { error } = await supabase.rpc("responder_pregunta", { p_pregunta: pregunta, p_texto: texto(d, "respuesta").slice(0, 1000) });
-  if (error) redirect(`/comerciante?seccion=preguntas&error=${encodeURIComponent(error.code === "P0001" ? error.message : "No pudimos guardar la respuesta. Probá de nuevo.")}`);
+  if (error) await irConError("preguntas", error.code === "P0001" ? error.message : "No pudimos guardar la respuesta. Probá de nuevo.");
   await listo("preguntas");
 }
 
@@ -625,13 +631,13 @@ export async function productosDeOferta(d: FormData) {
   if (!id) return;
   const ids = [...new Set(d.getAll("productos").map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 20);
   const promo = leerPromo(d);
-  if ("error" in promo) redirect(`/comerciante?seccion=ofertas&error=${encodeURIComponent(promo.error)}`);
+  if ("error" in promo) await irConError("ofertas", promo.error);
   const { error: errorPromo } = await supabase.from("ofertas").update(promo).eq("id", id);
-  if (errorPromo) redirect(`/comerciante?seccion=ofertas&error=${encodeURIComponent("No pudimos guardar la promo.")}`);
+  if (errorPromo) await irConError("ofertas", "No pudimos guardar la promo.");
   await supabase.from("oferta_productos").delete().eq("oferta_id", id);
   if (ids.length) {
     const { error } = await supabase.from("oferta_productos").insert(ids.map((producto_id) => ({ oferta_id: id, producto_id })));
-    if (error) redirect(`/comerciante?seccion=ofertas&error=${encodeURIComponent("No pudimos guardar los productos de la oferta.")}`);
+    if (error) await irConError("ofertas", "No pudimos guardar los productos de la oferta.");
   }
   await listo("ofertas");
 }

@@ -5,7 +5,7 @@ export function Estrellas({ valor, className = "text-sm" }: { valor: number | nu
   return (
     <span className={`${className} tracking-tight whitespace-nowrap`} aria-label={valor ? `${valor.toFixed(1)} de 5` : "Sin reseñas"}>
       <span className="text-estrella">{"★".repeat(llenas)}</span>
-      <span className="text-white/35">{"★".repeat(5 - llenas)}</span>
+      <span className="opacity-30">{"★".repeat(5 - llenas)}</span>
     </span>
   );
 }

@@ -67,7 +67,7 @@ export function FormOferta({ comercioId, productos, hoy, maximo }: { comercioId:
             role="radio"
             aria-checked={tipo === t}
             onClick={() => setTipo(t)}
-            className={`rounded-xl px-4 py-2 text-sm font-medium transition ${tipo === t ? "text-naranja-vivo underline decoration-2 underline-offset-8" : "text-white/85 hover:text-naranja-vivo active:text-naranja-vivo"}`}
+            className={`rounded-xl px-4 py-2 text-sm font-medium transition ${tipo === t ? "text-(--t-acento) underline decoration-2 underline-offset-8" : "text-(--t-suave) hover:text-(--t-acento) active:text-(--t-acento)"}`}
           >
             {texto}
           </button>
@@ -81,10 +81,10 @@ export function FormOferta({ comercioId, productos, hoy, maximo }: { comercioId:
             {/* Se escribe el nombre, la marca o el código (con corrector) en vez de buscarlo en una lista. */}
             <ElegirProducto productos={productos} valor={productoId ? Number(productoId) : null} alElegir={(id) => setProductoId(id ? String(id) : "")} />
             <input type="hidden" name="producto" value={productoId} />
-            {elegido?.precio != null ? <p className="mt-1 text-white/60">Precio normal: {plata(elegido.precio)}</p> : null}
+            {elegido?.precio != null ? <p className="mt-1 text-(--t-tenue)">Precio normal: {plata(elegido.precio)}</p> : null}
           </div>
           <label className="block text-xs">
-            Precio de oferta {elegido?.precio != null ? <span className="text-white/60">(normal {plata(elegido.precio)})</span> : null}
+            Precio de oferta {elegido?.precio != null ? <span className="text-(--t-tenue)">(normal {plata(elegido.precio)})</span> : null}
             <input name="precio" type="number" min="1" step="0.01" max={elegido?.precio != null ? elegido.precio - 0.01 : undefined} required className="campo mt-1" />
           </label>
         </div>
@@ -109,15 +109,15 @@ export function FormOferta({ comercioId, productos, hoy, maximo }: { comercioId:
               }}
             />
             <div className="mt-1 flex items-center gap-2">
-              <button type="button" onClick={() => entrada.current?.click()} disabled={subiendo} className="rounded-xl bg-white/10 px-4 py-2.5 text-sm hover:bg-white/15">
+              <button type="button" onClick={() => entrada.current?.click()} disabled={subiendo} className="rounded-xl bg-(--t-capa-2) px-4 py-2.5 text-sm hover:bg-(--t-capa-2)">
                 {subiendo ? "Subiendo…" : imagen ? "Cambiar imagen" : "Subir imagen"}
               </button>
-              {imagen ? <span className="text-white/75">✓ Imagen lista</span> : null}
+              {imagen ? <span className="text-(--t-suave)">✓ Imagen lista</span> : null}
             </div>
           </div>
           <div className="sm:col-span-2">
             <SelectorProductos productos={productos} />
-            <p className="mt-1 text-white/60">Al tocar la oferta, los vecinos ven estos productos para reservar.</p>
+            <p className="mt-1 text-(--t-tenue)">Al tocar la oferta, los vecinos ven estos productos para reservar.</p>
           </div>
           <div className="sm:col-span-2">
             <CamposPromo />
@@ -131,7 +131,7 @@ export function FormOferta({ comercioId, productos, hoy, maximo }: { comercioId:
       </label>
 
       {estado.error ? (
-        <p role="alert" className="text-sm font-semibold text-naranja-vivo">
+        <p role="alert" className="text-sm font-semibold text-(--t-acento)">
           {estado.error}
         </p>
       ) : estado.ok ? (
