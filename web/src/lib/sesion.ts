@@ -11,6 +11,8 @@ export type Usuario = {
   rol: Enum<"rol_usuario">;
   /** Administra VeciRed: aprueba comercios en /admin. */
   admin: boolean;
+  /** Es parte del equipo de un comercio (encargado o empleado): entra al panel. */
+  equipo: boolean;
 };
 
 // Usuario con sesión iniciada, o null. Se lee una vez por pedido.
@@ -22,9 +24,10 @@ export const usuarioActual = cache(async (): Promise<Usuario | null> => {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return null;
-  const [{ data: perfil }, { data: admin }] = await Promise.all([
+  const [{ data: perfil }, { data: admin }, { count: equipo }] = await Promise.all([
     supabase.from("perfiles").select("nombre, rol").eq("id", user.id).maybeSingle(),
     supabase.rpc("es_admin"),
+    supabase.from("comercio_miembros").select("id", { count: "exact", head: true }).eq("usuario_id", user.id),
   ]);
   return {
     id: user.id,
@@ -32,5 +35,6 @@ export const usuarioActual = cache(async (): Promise<Usuario | null> => {
     nombre: perfil?.nombre ?? "",
     rol: perfil?.rol ?? "comprador",
     admin: admin === true,
+    equipo: (equipo ?? 0) > 0,
   };
 });

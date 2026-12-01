@@ -53,7 +53,7 @@ export const SECCIONES: Seccion[] = [
   { id: "estadisticas", nombre: "Estadísticas", icono: "grafico", grupo: "Números", href: "/panel/estadisticas", permiso: "numeros", estado: "nuevo" },
   { id: "caja", nombre: "Ventas y caja", corto: "Caja", icono: "grafico", grupo: "Números", href: "/panel/pronto?que=caja", permiso: "numeros", funcion: "reportes", estado: "pronto" },
   { id: "comercio", nombre: "Mi comercio", icono: "ajustes", grupo: "Cuenta", href: "/panel/comercio", permiso: "comercio", estado: "nuevo" },
-  { id: "equipo", nombre: "Equipo", icono: "gente", grupo: "Cuenta", href: "/panel/pronto?que=equipo", permiso: "equipo", funcion: "equipo", estado: "pronto" },
+  { id: "equipo", nombre: "Equipo", icono: "gente", grupo: "Cuenta", href: "/panel/equipo", permiso: "equipo", funcion: "equipo", estado: "nuevo" },
   { id: "plan", nombre: "Plan", icono: "estrella", grupo: "Cuenta", href: "/panel/plan", permiso: "plan", estado: "nuevo" },
 ];
 

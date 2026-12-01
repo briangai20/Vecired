@@ -40,7 +40,17 @@ type Linea = { clave: string; producto?: ProductoMostrador; nombre: string; cant
 // Venta de mostrador: buscar (o leer el código de barras con la pistola),
 // sumar a la venta, elegir cómo pagó y cobrar. Baja el mismo stock que las
 // reservas de VeciRed, así la web siempre muestra lo que hay.
-export function Mostrador({ comercioId, productos, ventasHoy }: { comercioId: number; productos: ProductoMostrador[]; ventasHoy: VentaHoy[] }) {
+export function Mostrador({
+  comercioId,
+  productos,
+  ventasHoy,
+  puedeAnular = true,
+}: {
+  comercioId: number;
+  productos: ProductoMostrador[];
+  ventasHoy: VentaHoy[];
+  puedeAnular?: boolean; // los empleados no anulan ventas (el dueño y los encargados, sí)
+}) {
   const [busca, setBusca] = useState("");
   const [lineas, setLineas] = useState<Linea[]>([]);
   const [medio, setMedio] = useState<MedioPago>("efectivo");
@@ -301,7 +311,7 @@ export function Mostrador({ comercioId, productos, ventasHoy }: { comercioId: nu
                   <p className="mt-0.5 line-clamp-2 text-(--t-suave)">{v.detalle}</p>
                   <div className="mt-1 flex items-center justify-between gap-2">
                     <span className="text-(--t-tenue)">{v.anulada ? "Anulada" : nombreMedio(v.medio)}</span>
-                    {v.anulada ? null : (
+                    {v.anulada || !puedeAnular ? null : (
                       <button type="button" onClick={() => setAnulando(v)} className="text-(--t-suave) underline hover:text-(--t-texto)">
                         Anular
                       </button>

@@ -48,12 +48,12 @@ function numero(d: FormData, k: string) {
   return Number.isFinite(n) ? n : NaN;
 }
 
-// Todas las acciones exigen sesión de comerciante. Que el comercio o el
-// producto sean suyos lo controlan las reglas de la base (RLS).
+// Todas las acciones exigen sesión del dueño o de alguien de su equipo. Qué
+// puede hacer cada uno lo controlan las reglas de la base (puede_en, RLS).
 async function comerciante() {
   const u = await usuarioActual();
   if (!u) redirect("/ingresar?siguiente=/panel");
-  if (u.rol !== "comerciante") throw new Error("Solo los comerciantes pueden hacer esto");
+  if (u.rol !== "comerciante" && !u.equipo) throw new Error("Solo los comercios y su equipo pueden hacer esto");
   return supabaseServidor();
 }
 

@@ -35,9 +35,9 @@ export async function MenuCuenta() {
       <EnlaceMenu href="/favoritos">
         Favoritos
       </EnlaceMenu>
-      {usuario.rol === "comerciante" ? (
+      {usuario.rol === "comerciante" || usuario.equipo ? (
         <EnlaceMenu href="/panel">
-          Mi comercio
+          {usuario.rol === "comerciante" ? "Mi comercio" : "Panel del comercio"}
         </EnlaceMenu>
       ) : null}
       {usuario.admin ? (

@@ -199,6 +199,18 @@ export type Database = {
           { foreignKeyName: "preguntas_comercio_id_fkey"; columns: ["comercio_id"]; isOneToOne: false; referencedRelation: "comercios"; referencedColumns: ["id"] },
         ]
       }
+      comercio_miembros: {
+        Row: { id: number; comercio_id: number; usuario_id: string; rol: "encargado" | "empleado"; permisos: string[]; creado_en: string }
+        Insert: never
+        Update: never
+        Relationships: [{ foreignKeyName: "comercio_miembros_comercio_id_fkey"; columns: ["comercio_id"]; isOneToOne: false; referencedRelation: "comercios"; referencedColumns: ["id"] }]
+      }
+      comercio_invitaciones: {
+        Row: { id: number; comercio_id: number; email: string; rol: "encargado" | "empleado"; permisos: string[]; creada_en: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       stock_movimientos: {
         Row: { id: number; comercio_id: number; producto_id: number | null; producto_nombre: string; cantidad: number; stock_resultante: number | null; motivo: "venta" | "venta_anulada" | "reserva" | "devolucion" | "ajuste" | "inicial"; venta_id: number | null; autor_id: string | null; nota: string | null; creado_en: string }
         Insert: never
@@ -718,6 +730,15 @@ export type Database = {
       es_comerciante: { Args: never; Returns: boolean }
       es_dueno: { Args: { p_comercio: number }; Returns: boolean }
       es_dueno_carpeta: { Args: { p_carpeta: string }; Returns: boolean }
+      invitar_miembro: { Args: { p_comercio: number; p_email: string; p_rol: string; p_permisos: string[] }; Returns: string }
+      cambiar_miembro: { Args: { p_miembro: number; p_rol: string; p_permisos: string[] }; Returns: undefined }
+      quitar_miembro: { Args: { p_miembro: number }; Returns: undefined }
+      cancelar_invitacion: { Args: { p_invitacion: number }; Returns: undefined }
+      equipo_de: {
+        Args: { p_comercio: number }
+        Returns: { id: number; tipo: "miembro" | "invitacion"; nombre: string | null; email: string; rol: "encargado" | "empleado"; permisos: string[]; desde: string }[]
+      }
+      puede_en: { Args: { p_comercio: number; p_permiso: string }; Returns: boolean }
       registrar_venta: {
         Args: { p_comercio: number; p_items: Json; p_medio: string }
         Returns: { venta_id: number; numero: number; total: number; faltantes: number }[]

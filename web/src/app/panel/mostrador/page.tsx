@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Mostrador, type VentaHoy } from "@/components/gestion/mostrador";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { fechaAR } from "@/lib/formato";
-import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion, puede } from "@/lib/panel/acceso";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 
@@ -34,6 +34,7 @@ export default async function PaginaMostrador() {
       <div className="caja p-4 sm:p-5">
         <Mostrador
           comercioId={a.comercio.id}
+          puedeAnular={puede(a, "productos")}
           productos={(productos ?? []).map((p) => ({
             id: p.id,
             nombre: p.nombre,
