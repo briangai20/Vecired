@@ -46,7 +46,7 @@ export function ImagenComercio({
       <div className="flex items-center gap-3 text-xs">
         <input type="hidden" name={name} value={url} />
         <div
-          className={`grid shrink-0 place-items-center overflow-hidden bg-marino-claro text-white/50 ${estado === "error" ? "border-2 border-[#ff6b6b]" : "border border-white/30"} ${tipo === "logo" ? "h-16 w-16 rounded-full" : "h-16 w-24 rounded-xl"}`}
+          className={`grid shrink-0 place-items-center overflow-hidden bg-(--t-hundido) text-(--t-tenue) ${estado === "error" ? "border-2 border-[#ff6b6b]" : "border border-(--t-borde)"} ${tipo === "logo" ? "h-16 w-16 rounded-full" : "h-16 w-24 rounded-xl"}`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- vista previa de la imagen recién subida */}
           {url ? <img src={url} alt="" className={`h-full w-full bg-white ${tipo === "logo" ? "object-contain" : "object-cover"}`} /> : tipo === "logo" ? "Logo" : "Frente"}
@@ -67,12 +67,12 @@ export function ImagenComercio({
             type="button"
             disabled={estado === "subiendo"}
             onClick={() => entrada.current?.click()}
-            className="rounded-lg border border-white/40 px-3 py-1.5 hover:bg-white/10 disabled:opacity-50"
+            className="rounded-lg border border-(--t-borde-fuerte) px-3 py-1.5 hover:bg-(--t-capa-2) disabled:opacity-50"
           >
             {estado === "subiendo" ? "Subiendo…" : url ? "Cambiar" : tipo === "logo" ? "Subir logo" : "Subir foto"}
           </button>
           {url ? (
-            <button type="button" onClick={() => setUrl("")} className="rounded-lg border border-white/30 px-3 py-1.5 hover:bg-white/10">
+            <button type="button" onClick={() => setUrl("")} className="rounded-lg border border-(--t-borde) px-3 py-1.5 hover:bg-(--t-capa-2)">
               Quitar
             </button>
           ) : null}

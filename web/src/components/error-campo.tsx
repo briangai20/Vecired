@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 export function ErrorCampo({ id, children }: { id?: string; children?: ReactNode }) {
   if (!children) return null;
   return (
-    <span id={id} role="alert" className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-[#ffb4a2]">
+    <span id={id} role="alert" className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-(--t-mal)">
       <span aria-hidden className="mt-px grid h-4 w-4 shrink-0 place-items-center rounded-full bg-[#ff6b6b] text-[10px] font-black text-marino">
         !
       </span>

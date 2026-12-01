@@ -50,9 +50,9 @@ export const SECCIONES: Seccion[] = [
   { id: "historial", nombre: "Historial de stock", corto: "Historial", icono: "historial", grupo: "Mercadería", href: "/panel/historial", permiso: "productos", funcion: "stock", estado: "nuevo" },
   { id: "ofertas", nombre: "Ofertas", icono: "ofertas", grupo: "Mercadería", href: "/panel/ofertas", permiso: "productos", estado: "nuevo" },
   { id: "compras", nombre: "Compras y proveedores", corto: "Compras", icono: "camion", grupo: "Mercadería", href: "/panel/pronto?que=compras", permiso: "productos", funcion: "gestion", estado: "pronto" },
-  { id: "estadisticas", nombre: "Estadísticas", icono: "grafico", grupo: "Números", href: "/comerciante/estadisticas", permiso: "numeros", estado: "actual" },
+  { id: "estadisticas", nombre: "Estadísticas", icono: "grafico", grupo: "Números", href: "/panel/estadisticas", permiso: "numeros", estado: "nuevo" },
   { id: "caja", nombre: "Ventas y caja", corto: "Caja", icono: "grafico", grupo: "Números", href: "/panel/pronto?que=caja", permiso: "numeros", funcion: "reportes", estado: "pronto" },
-  { id: "comercio", nombre: "Mi comercio", icono: "ajustes", grupo: "Cuenta", href: "/comerciante?seccion=configuracion", permiso: "comercio", estado: "actual" },
+  { id: "comercio", nombre: "Mi comercio", icono: "ajustes", grupo: "Cuenta", href: "/panel/comercio", permiso: "comercio", estado: "nuevo" },
   { id: "equipo", nombre: "Equipo", icono: "gente", grupo: "Cuenta", href: "/panel/pronto?que=equipo", permiso: "equipo", funcion: "equipo", estado: "pronto" },
   { id: "plan", nombre: "Plan", icono: "estrella", grupo: "Cuenta", href: "/panel/plan", permiso: "plan", estado: "nuevo" },
 ];

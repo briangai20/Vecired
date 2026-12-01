@@ -5,10 +5,7 @@ import { fechaAR } from "@/lib/formato";
 import { usuarioActual } from "@/lib/sesion";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { reactivarComercio } from "@/app/(sitio)/cuenta/acciones";
-import { MotivoBaja } from "./motivo-baja";
-import { agregarCierre, borrarCierre, darDeBajaComercio } from "./acciones";
 
-const fechaCorta = (f: string) => `${Number(f.slice(8))}/${Number(f.slice(5, 7))}`;
 
 // El panel se divide en pestañas (?seccion=): lo del día a día (reservas)
 // queda separado de la configuración del comercio.
@@ -20,6 +17,7 @@ import { SeccionProductos } from "./seccion-productos";
 import { SeccionPreguntas } from "./seccion-preguntas";
 import { SeccionOfertas } from "./seccion-ofertas";
 import { SeccionResenas } from "./seccion-resenas";
+import { SeccionComercio } from "./seccion-comercio";
 import { Mostrador, type VentaHoy } from "@/components/gestion/mostrador";
 import { LogoComercio } from "@/components/logo-comercio";
 import { BotonEnviar } from "@/components/boton-enviar";
@@ -109,7 +107,7 @@ async function Panel({ searchParams }: Pick<PageProps<"/comerciante">, "searchPa
   }
 
   const ahora = new Date();
-  const [{ data: productos }, { data: reservas }, { data: stats }, { data: statsSemana }, { data: franjas }, { data: cierres }, { data: feriados }, { data: verificacion }, { data: resenas }, { data: preguntas }, { data: avisosMensajes }] = await Promise.all([
+  const [{ data: productos }, { data: reservas }, { data: stats }, { data: statsSemana }, { data: resenas }, { data: preguntas }, { data: avisosMensajes }] = await Promise.all([
     supabase.from("productos").select("*").eq("comercio_id", comercio.id).order("nombre"),
     supabase
       .from("reservas")
@@ -120,10 +118,6 @@ async function Panel({ searchParams }: Pick<PageProps<"/comerciante">, "searchPa
     // Desde siempre (no se borran) y, aparte, lo de los últimos 7 días.
     supabase.rpc("estadisticas_comercio", { p_comercio: comercio.id, p_desde: "2000-01-01T00:00:00Z" }),
     supabase.rpc("estadisticas_comercio", { p_comercio: comercio.id }),
-    supabase.from("horarios").select("*").eq("comercio_id", comercio.id),
-    supabase.from("cierres").select("*").eq("comercio_id", comercio.id).gte("hasta", fechaAR(ahora)).order("desde"),
-    supabase.from("feriados").select("*").neq("tipo", "puente").gte("fecha", fechaAR(ahora)).lte("fecha", fechaAR(ahora, 90)).order("fecha"),
-    supabase.from("verificaciones_comercio").select("*").eq("comercio_id", comercio.id).maybeSingle(),
     supabase
       .from("resenas")
       .select("id, estrellas, texto, autor_nombre, autor_foto_url, creada_en, respuesta, respuesta_borrada_en")
@@ -373,77 +367,9 @@ async function Panel({ searchParams }: Pick<PageProps<"/comerciante">, "searchPa
 
       {seccion === "configuracion" ? (
       <>
-      <section id="datos" className="tarjeta rounded-3xl p-6">
-        <h2 className="titulo-seccion mb-1">🏪 Datos del comercio</h2>
-        <p className="info mt-2 mb-4 text-sm">Nombre, dirección, WhatsApp, logo, verificación, horario de atención y ubicación en el mapa.</p>
-        <FormComercio comercio={comercio} zonas={zonas ?? []} franjas={franjas ?? []} verificacion={verificacion} />
-      </section>
-
-      <section id="cierres" className="tarjeta rounded-3xl p-6">
-        <h2 className="titulo-seccion">📅 Días que cerrás</h2>
-        <p className="info mt-2 text-sm">
-          Vacaciones, inventario o cualquier día que no abras. Esos días figurás cerrado y las reservas esperan a que vuelvas a abrir.
-        </p>
-        {(cierres ?? []).length ? (
-          <ul className="mt-3 space-y-2">
-            {(cierres ?? []).map((ci) => (
-              <li key={ci.id} className="flex items-center justify-between gap-3 border-b border-white/10 py-2 text-sm">
-                <span>
-                  {fechaCorta(ci.desde)}
-                  {ci.hasta !== ci.desde ? ` al ${fechaCorta(ci.hasta)}` : ""}
-                  {ci.motivo ? ` · ${ci.motivo}` : ""}
-                </span>
-                <form action={borrarCierre}>
-                  <input type="hidden" name="id" value={ci.id} />
-                  <BotonEnviar enviando="Quitando…" className="rounded-lg border border-white/30 px-3 py-1.5 text-xs font-medium transition hover:border-white/60 hover:bg-white/10">
-                    Quitar
-                  </BotonEnviar>
-                </form>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        <form action={agregarCierre} className="mt-4 grid gap-3 sm:grid-cols-4">
-          <input type="hidden" name="comercio_id" value={comercio.id} />
-          <label className="block text-xs">
-            Desde
-            <input type="date" name="desde" required min={fechaAR(ahora)} className="campo mt-1" />
-          </label>
-          <label className="block text-xs">
-            Hasta (si es más de un día)
-            <input type="date" name="hasta" min={fechaAR(ahora)} className="campo mt-1" />
-          </label>
-          <label className="block text-xs">
-            Motivo (opcional)
-            <input name="motivo" maxLength={80} placeholder="Vacaciones" className="campo mt-1" />
-          </label>
-          <BotonEnviar enviando="Agregando…" className="boton self-end rounded-xl px-4 py-2.5 text-sm font-semibold">
-            Agregar cierre
-          </BotonEnviar>
-        </form>
-        <p className="mt-4 text-xs text-white/75">
-          Próximos feriados nacionales{comercio.abre_feriados ? " (marcaste que abrís los feriados)" : " (figurás cerrado; si abrís, marcalo en el horario)"}:{" "}
-          {(feriados ?? []).map((f) => `${fechaCorta(f.fecha)} ${f.nombre}`).join(" · ") || "no hay en los próximos 3 meses"}.
-        </p>
-      </section>
-      <section id="baja" className="tarjeta scroll-mt-28 rounded-3xl p-6">
-        <h2 className="titulo-seccion">🚪 Dar de baja el comercio</h2>
-        <p className="info mt-2 text-sm">
-          Si ya no vas a vender por VeciRed, podés dar de baja el comercio sin borrar tu cuenta: vas a seguir pudiendo reservar como cualquier vecino.
-          El comercio y sus productos dejan de verse, pero quedan guardados para reactivarlo cuando quieras desde “Mi perfil”. Las reservas en curso se
-          cancelan y les avisamos a los clientes.
-        </p>
-        <form action={darDeBajaComercio} className="mt-4 space-y-4">
-          <MotivoBaja />
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" name="confirmo" value="si" required className="mt-1" />
-            Entiendo que {comercio.nombre} deja de verse y que se cancelan las reservas en curso.
-          </label>
-          <BotonEnviar enviando="Dando de baja…" className="rounded-xl border border-[#ff6b6b] px-4 py-2.5 text-sm font-semibold text-[#ffb4b4] transition hover:bg-[#ff6b6b]/15">
-            Dar de baja mi comercio
-          </BotonEnviar>
-        </form>
-      </section>
+        <div className="space-y-6">
+          <SeccionComercio comercio={comercio} caja="tarjeta rounded-3xl p-6" />
+        </div>
       </>
       ) : null}
     </div>

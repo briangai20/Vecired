@@ -109,9 +109,9 @@ export function FormComercio({
         <input name="whatsapp" type="tel" required defaultValue={comercio?.whatsapp ?? ""} className="campo mt-1" placeholder="11 2345 6789" {...marcar("whatsapp")} />
         <ErrorCampo id="error-whatsapp">{error("whatsapp")}</ErrorCampo>
       </label>
-      <fieldset className="border-t border-white/15 pt-4 md:col-span-2">
+      <fieldset className="border-t border-(--t-borde) pt-4 md:col-span-2">
         <legend className="px-1 text-sm font-semibold">Logo y verificación del local</legend>
-        <p className="text-xs text-white/75">
+        <p className="text-xs text-(--t-suave)">
           El logo se ve en el inicio, en el mapa y en tu página. Con el CUIT, tus redes y una foto del frente comprobamos que el local existe y lo
           publicamos más rápido. Estos datos (salvo el logo) no se muestran a los vecinos.
         </p>
@@ -127,7 +127,7 @@ export function FormComercio({
             </MarcoError>
           </div>
         ) : (
-          <p className="mt-3 text-xs text-white/75">Cuando crees el comercio vas a poder subir el logo y la foto del frente.</p>
+          <p className="mt-3 text-xs text-(--t-suave)">Cuando crees el comercio vas a poder subir el logo y la foto del frente.</p>
         )}
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <label className="block text-xs">
@@ -168,7 +168,7 @@ export function FormComercio({
             </span>
             <div>
               <p className="font-semibold">{estado.error.startsWith("Guardamos") ? "Se guardó solo una parte" : "No se guardaron los cambios"}</p>
-              <p className="mt-1 text-white/90">{estado.error}</p>
+              <p className="mt-1 text-(--t-suave)">{estado.error}</p>
             </div>
           </div>
         ) : estado.ok ? (

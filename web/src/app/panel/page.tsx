@@ -69,7 +69,7 @@ export default async function Resumen() {
 
       {a.enPrueba ? (
         <p className="mb-4 rounded-xl border-l-4 border-naranja bg-naranja/10 px-3 py-2 text-sm text-marino">
-          <b>Panel nuevo, en armado.</b> Las secciones con ↗ todavía se abren en el panel de siempre; las vamos mudando de a una.
+          <b>Este es el panel nuevo.</b> Ya tiene todo lo del panel de siempre, ordenado por tareas. Si algo no te cierra, contanos.
         </p>
       ) : null}
 

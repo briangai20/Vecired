@@ -34,7 +34,7 @@ export function MotivoBaja() {
             className="campo mt-1"
             placeholder="Contanos con tus palabras por qué te vas (nos ayuda a mejorar)."
           />
-          <p className={`mt-1 text-xs ${faltan > 0 ? "text-white/70" : "text-verde"}`}>
+          <p className={`mt-1 text-xs ${faltan > 0 ? "text-(--t-suave)" : "text-(--t-bien)"}`}>
             {faltan > 0 ? `Faltan ${faltan} ${faltan === 1 ? "letra" : "letras"} (mínimo ${MINIMO_OTRO}).` : "¡Gracias!"}
           </p>
         </div>

@@ -34,9 +34,9 @@ export function HorarioSemanal({ franjas, abreFeriados }: { franjas: Franja[]; a
   const copiarLunes = () => setDias((d) => d.map((x, i) => (i >= 2 && i <= 5 ? { ...d[1] } : x)));
 
   return (
-    <fieldset className="border-t border-white/15 pt-4">
+    <fieldset className="border-t border-(--t-borde) pt-4">
       <legend className="px-1 text-xs">Horario de atención</legend>
-      <p className="text-xs text-white/75">
+      <p className="text-xs text-(--t-suave)">
         Los vecinos ven si estás abierto y eligen el retiro dentro de este horario. Las reservas que llegan con el local cerrado empiezan a contar
         cuando abrís.
       </p>
@@ -44,9 +44,9 @@ export function HorarioSemanal({ franjas, abreFeriados }: { franjas: Franja[]; a
         {ORDEN.map((dia) => {
           const d = dias[dia];
           return (
-            <div key={dia} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-white/10 px-3 py-2 text-sm">
+            <div key={dia} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-(--t-borde) px-3 py-2 text-sm">
               <label className="flex w-32 items-center gap-2">
-                <input type="checkbox" name={`h${dia}on`} checked={d.abre} onChange={(e) => cambiar(dia, { abre: e.target.checked })} className="h-4 w-4 accent-white" />
+                <input type="checkbox" name={`h${dia}on`} checked={d.abre} onChange={(e) => cambiar(dia, { abre: e.target.checked })} className="h-4 w-4 accent-[#d9480f]" />
                 {DIAS[dia]}
               </label>
               {d.abre ? (
@@ -64,25 +64,25 @@ export function HorarioSemanal({ franjas, abreFeriados }: { franjas: Franja[]; a
                       <input type="time" name={`h${dia}c2`} value={d.c2} onChange={(e) => cambiar(dia, { c2: e.target.value })} aria-label={`${DIAS[dia]}: cierra a la tarde`} className="campo w-28 py-1.5" />
                     </span>
                   ) : null}
-                  <button type="button" onClick={() => cambiar(dia, { cortado: !d.cortado })} className="rounded-lg border border-white/30 px-3 py-1.5 text-xs font-medium transition hover:border-white/60 hover:bg-white/10 text-white/85">
+                  <button type="button" onClick={() => cambiar(dia, { cortado: !d.cortado })} className="rounded-lg border border-(--t-borde) px-3 py-1.5 text-xs font-medium transition hover:border-(--t-borde-fuerte) hover:bg-(--t-capa-2) text-(--t-suave)">
                     {d.cortado ? "Sin cortar al mediodía" : "Cierro al mediodía"}
                   </button>
                 </>
               ) : (
-                <span className="text-white/60">Cerrado</span>
+                <span className="text-(--t-tenue)">Cerrado</span>
               )}
             </div>
           );
         })}
       </div>
-      <button type="button" onClick={copiarLunes} className="mt-3 rounded-lg border border-white/30 px-3 py-1.5 text-xs hover:bg-white/10">
+      <button type="button" onClick={copiarLunes} className="mt-3 rounded-lg border border-(--t-borde) px-3 py-1.5 text-xs hover:bg-(--t-capa-2)">
         Copiar el horario del lunes de martes a viernes
       </button>
       <label className="mt-4 flex items-start gap-2 text-sm">
-        <input type="checkbox" name="abre_feriados" defaultChecked={abreFeriados} className="mt-0.5 h-4 w-4 accent-white" />
+        <input type="checkbox" name="abre_feriados" defaultChecked={abreFeriados} className="mt-0.5 h-4 w-4 accent-[#d9480f]" />
         <span>
           Abro los feriados nacionales
-          <span className="block text-xs text-white/70">Si no lo marcás, los feriados figurás cerrado y las reservas esperan al día siguiente que abrís.</span>
+          <span className="block text-xs text-(--t-suave)">Si no lo marcás, los feriados figurás cerrado y las reservas esperan al día siguiente que abrís.</span>
         </span>
       </label>
     </fieldset>

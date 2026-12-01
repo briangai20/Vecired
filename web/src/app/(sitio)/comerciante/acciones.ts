@@ -293,6 +293,7 @@ const EN_PANEL_NUEVO: Record<string, string> = {
   preguntas: "/panel/preguntas",
   resenas: "/panel/resenas",
   ofertas: "/panel/ofertas",
+  configuracion: "/panel/comercio",
 };
 async function desdePanelNuevo() {
   try {
@@ -402,12 +403,12 @@ export async function agregarCierre(d: FormData) {
   const hasta = texto(d, "hasta") || desde;
   const fecha = /^\d{4}-\d{2}-\d{2}$/;
   if (!fecha.test(desde) || !fecha.test(hasta) || hasta < desde) {
-    redirect(`/comerciante?seccion=configuracion&error=${encodeURIComponent("Revisá las fechas del cierre: la fecha final no puede ser anterior a la inicial.")}#cierres`);
+    await irConError("configuracion", "Revisá las fechas del cierre: la fecha final no puede ser anterior a la inicial.");
   }
   const { error } = await supabase
     .from("cierres")
     .insert({ comercio_id: comercio, desde, hasta, motivo: opcional(d, "motivo")?.slice(0, 80) ?? null });
-  if (error) redirect(`/comerciante?seccion=configuracion&error=${encodeURIComponent("No pudimos guardar el cierre. Probá de nuevo.")}#cierres`);
+  if (error) await irConError("configuracion", "No pudimos guardar el cierre. Probá de nuevo.");
   await listo("configuracion");
 }
 
@@ -672,15 +673,15 @@ export async function borrarOferta(d: FormData) {
 
 export async function darDeBajaComercio(d: FormData) {
   const supabase = await comerciante();
-  const volver = (m: string) => redirect(`/comerciante?seccion=configuracion&error=${encodeURIComponent(m)}#baja`);
-  if (texto(d, "confirmo") !== "si") volver("Tildá la casilla para confirmar la baja.");
+  const volver = (m: string) => irConError("configuracion", m);
+  if (texto(d, "confirmo") !== "si") await volver("Tildá la casilla para confirmar la baja.");
   // Motivo: una opción de la lista, o "Otro" con al menos 30 letras.
   const elegido = texto(d, "motivo");
   const motivo = elegido === "Otro" ? texto(d, "otro") : elegido;
-  if (!motivo) volver("Elegí el motivo de la baja.");
-  if (elegido === "Otro" && motivo.length < 30) volver("Contanos el motivo con al menos 30 letras.");
+  if (!motivo) await volver("Elegí el motivo de la baja.");
+  if (elegido === "Otro" && motivo.length < 30) await volver("Contanos el motivo con al menos 30 letras.");
   const { error } = await supabase.rpc("dar_de_baja_mi_comercio", { p_motivo: motivo });
-  if (error) redirect(`/comerciante?seccion=configuracion&error=${encodeURIComponent(error.code === "P0001" ? error.message : "No pudimos dar de baja el comercio. Probá de nuevo.")}#baja`);
+  if (error) await irConError("configuracion", error.code === "P0001" ? error.message : "No pudimos dar de baja el comercio. Probá de nuevo.");
   redirect("/cuenta?comercio=baja");
 }
 

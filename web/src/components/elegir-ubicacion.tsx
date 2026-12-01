@@ -80,20 +80,20 @@ export function ElegirUbicacion({ inicial, centroZona }: { inicial: Punto | null
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs">Ubicación del local en el mapa</span>
-        <button type="button" onClick={usarMiUbicacion} className="rounded-lg border border-white/30 px-3 py-1.5 text-xs hover:bg-white/10">
+        <button type="button" onClick={usarMiUbicacion} className="rounded-lg border border-(--t-borde) px-3 py-1.5 text-xs hover:bg-(--t-capa-2)">
           Estoy en el local: usar mi ubicación
         </button>
       </div>
-      <div ref={contenedor} className="mt-2 h-72 w-full overflow-hidden rounded-2xl border border-white/20 bg-[#d8d1c4]" />
+      <div ref={contenedor} className="mt-2 h-72 w-full overflow-hidden rounded-2xl border border-(--t-borde) bg-[#d8d1c4]" />
       {/* Crédito de los datos del mapa (lo pide la licencia de OpenStreetMap): debajo, no adentro. */}
-      <p className="mt-1 text-right text-[10px] text-white/45">
+      <p className="mt-1 text-right text-[10px] text-(--t-tenue)">
         Mapa: ©{" "}
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="hover:underline">
           OpenStreetMap
         </a>{" "}
         · OpenFreeMap
       </p>
-      <p className="mt-2 text-xs text-white/80" role="status">
+      <p className="mt-2 text-xs text-(--t-suave)" role="status">
         {aviso || (punto ? "Podés arrastrar el pin para ajustarlo." : "Tocá el mapa en la puerta de tu local.")}
       </p>
       <input type="hidden" name="lat" value={punto?.lat ?? ""} />
