@@ -442,9 +442,10 @@ export function Mostrador({
         </details>
       </div>
 
-      {/* Celular: barra con el total para ir a cobrar sin buscar abajo */}
+      {/* Celular: barra con el total para ir a cobrar sin buscar abajo (y lugar para que no tape lo último) */}
+      {lineas.length ? <div aria-hidden className="h-14 xl:hidden" /> : null}
       {lineas.length ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 lg:left-64 border-t border-marino/10 bg-white/95 px-4 py-2.5 pb-[calc(0.6rem+env(safe-area-inset-bottom))] text-marino shadow-[0_-6px_20px_rgb(0_0_0/0.12)] backdrop-blur xl:hidden">
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 border-t border-marino/10 bg-white/95 px-4 py-2.5 [html[data-teclado]_&]:bottom-0 lg:bottom-0 lg:left-64 lg:pb-[calc(0.6rem+env(safe-area-inset-bottom))] text-marino shadow-[0_-6px_20px_rgb(0_0_0/0.12)] backdrop-blur xl:hidden">
           <button type="button" onClick={() => zonaCobro.current?.scrollIntoView({ behavior: "smooth", block: "start" })} className="flex w-full items-center justify-between gap-3">
             <span className="text-sm">
               {unidades} {unidades === 1 ? "unidad" : "unidades"} · <b className="text-lg">{plata(total)}</b>

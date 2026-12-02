@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { GRUPOS, type Seccion } from "@/lib/panel/secciones";
 import { IconoPanel } from "./iconos";
@@ -81,6 +81,73 @@ export function MenuPanel({ secciones, forma }: { secciones: SeccionMenu[]; form
           </div>
         );
       })}
+    </nav>
+  );
+}
+
+// Celular: barra fija abajo con lo que más se usa en el día, a un toque.
+// Si alguna no está en el plan o no tiene permiso, entra la siguiente.
+const RAPIDAS = ["resumen", "mostrador", "tareas", "reponer", "caja", "reservas", "productos"];
+
+export function BarraRapida({ secciones }: { secciones: SeccionMenu[] }) {
+  const ruta = usePathname();
+  const [tocada, setTocada] = useState<{ id: string; desde: string } | null>(null);
+  // Con el teclado abierto la barra se esconde, para no tapar lo que se escribe.
+  const [escribiendo, setEscribiendo] = useState(false);
+  useEffect(() => {
+    const esCampo = (e: Event) => {
+      const t = e.target as HTMLElement | null;
+      return !!t && (t.tagName === "TEXTAREA" || t.tagName === "SELECT" || (t.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "file", "range", "color"].includes((t as HTMLInputElement).type)));
+    };
+    // Lo marca en la página para que otras barras fijas (la del mostrador) bajen también.
+    const marcar = (si: boolean) => {
+      setEscribiendo(si);
+      if (si) document.documentElement.dataset.teclado = "";
+      else delete document.documentElement.dataset.teclado;
+    };
+    const entra = (e: FocusEvent) => esCampo(e) && marcar(true);
+    const sale = (e: FocusEvent) => esCampo(e) && marcar(false);
+    document.addEventListener("focusin", entra);
+    document.addEventListener("focusout", sale);
+    return () => {
+      document.removeEventListener("focusin", entra);
+      document.removeEventListener("focusout", sale);
+      delete document.documentElement.dataset.teclado;
+    };
+  }, []);
+  const lista = RAPIDAS.map((id) => secciones.find((s) => s.id === id && s.disponible === "ok"))
+    .filter((s): s is SeccionMenu => !!s)
+    .slice(0, 5);
+  if (lista.length < 2) return null;
+  return (
+    <nav
+      aria-label="Accesos rápidos"
+      className={`fixed inset-x-0 bottom-0 z-40 border-t border-marino/10 bg-white/95 pb-[env(safe-area-inset-bottom)] text-marino shadow-[0_-4px_16px_rgb(0_0_0/0.08)] backdrop-blur transition-transform lg:hidden ${escribiendo ? "translate-y-[calc(100%+1rem)]" : ""}`}
+    >
+      <ul className="mx-auto flex h-16 max-w-lg">
+        {lista.map((s) => {
+          const act = tocada && tocada.desde === ruta ? tocada.id === s.id : activaEn(ruta, s);
+          return (
+            <li key={s.id} className="flex-1">
+              <Link
+                href={s.href}
+                onClick={() => setTocada({ id: s.id, desde: ruta })}
+                aria-current={act ? "page" : undefined}
+                className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] transition active:bg-marino/5 ${act ? "font-bold text-[#c2410c]" : "text-marino/70"}`}
+              >
+                {act ? <span aria-hidden className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-[#c2410c]" /> : null}
+                <span className="relative">
+                  <IconoPanel nombre={s.icono} className="h-6 w-6" />
+                  {s.aviso ? (
+                    <span className="absolute -top-1.5 -right-2.5 grid h-4 min-w-4 place-items-center rounded-full bg-naranja px-1 text-[10px] font-bold text-white">{s.aviso}</span>
+                  ) : null}
+                </span>
+                {s.id === "resumen" ? "Inicio" : s.id === "mostrador" ? "Vender" : (s.corto ?? s.nombre)}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </nav>
   );
 }

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { salir } from "@/app/(sitio)/ingresar/acciones";
 import { LogoVeciRed } from "@/components/logo";
 import { IconoPanel } from "./iconos";
-import { MenuPanel, type SeccionMenu } from "./menu-panel";
+import { BarraRapida, MenuPanel, type SeccionMenu } from "./menu-panel";
 
 // Marco del panel: menú azul marino (al costado en la compu, pestañas en el
 // celular) y la parte de trabajo clara con tarjetas blancas.
@@ -58,7 +58,8 @@ export function MarcoPanel({ comercio: c, rolNombre, secciones, children }: { co
           </div>
           <MenuPanel secciones={secciones} forma="pestanas" />
         </header>
-        <main className="mx-auto w-full max-w-6xl px-4 py-5 pb-[calc(2rem+env(safe-area-inset-bottom))] lg:px-8 lg:py-8">{children}</main>
+        <main className="mx-auto w-full max-w-6xl px-4 py-5 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:px-8 lg:py-8 lg:pb-8">{children}</main>
+        <BarraRapida secciones={secciones} />
       </div>
     </div>
   );
