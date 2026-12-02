@@ -55,23 +55,49 @@ export function FormMovimiento() {
 }
 
 // Cierre de caja: cuánto efectivo debería haber, cuánto se contó y la diferencia.
-export function FormCierre({ desde, efectivoTurno, fondo, total, detalle }: { desde: string; efectivoTurno: number; fondo: number; total: number; detalle: string }) {
+type DatosCierre = { desde: string; efectivoTurno: number; fondo: number; total: number; detalle: string };
+
+export function FormCierre(datos: DatosCierre) {
   const [estado, accion, guardando] = useActionState(cerrarCaja, {});
+  // Al cerrar, la página ya trae el turno nuevo: el aviso queda hasta que lo cierren.
+  const [visto, setVisto] = useState<typeof estado | null>(null);
+  if (estado.ok && visto !== estado) {
+    return (
+      <div className="space-y-2">
+        <p role="status" className="rounded-xl bg-[#15803d]/12 px-3 py-2 text-sm font-semibold text-[#15803d]">
+          {estado.ok}
+        </p>
+        <button type="button" onClick={() => setVisto(estado)} className="rounded-lg border border-marino/20 px-3 py-1.5 text-xs font-semibold hover:bg-marino/5">
+          Listo, empezar el turno nuevo
+        </button>
+      </div>
+    );
+  }
+  return <CamposCierre key={datos.desde} {...datos} accion={accion} guardando={guardando} error={estado.error} />;
+}
+
+function CamposCierre({
+  desde,
+  efectivoTurno,
+  fondo,
+  total,
+  detalle,
+  accion,
+  guardando,
+  error,
+}: DatosCierre & { accion: (d: FormData) => void; guardando: boolean; error?: string }) {
   const [fondoTxt, setFondo] = useState(String(fondo));
   const [contado, setContado] = useState("");
   const esperado = efectivoTurno + (Number(fondoTxt) || 0);
   const nContado = contado === "" ? null : Number(contado);
   const dif = nContado == null || Number.isNaN(nContado) ? null : nContado - esperado;
-  if (estado.ok) {
-    return <p className="rounded-xl bg-[#15803d]/12 px-3 py-2 text-sm font-semibold text-[#15803d]">{estado.ok}</p>;
-  }
   return (
     <form action={accion} className="space-y-2 text-xs">
       <input type="hidden" name="desde" value={desde} />
       <input type="hidden" name="esperado" value={esperado} />
       <input type="hidden" name="total" value={total} />
       <input type="hidden" name="detalle" value={detalle} />
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 items-end gap-2">
         <label>
           Fondo con el que abriste
           <input name="fondo" type="number" min={0} value={fondoTxt} onChange={(e) => setFondo(e.target.value)} className="campo mt-1 py-1.5" />
@@ -103,7 +129,7 @@ export function FormCierre({ desde, efectivoTurno, fondo, total, detalle }: { de
         <button disabled={guardando} className="boton rounded-lg px-4 py-2 text-sm font-bold">
           {guardando ? "Guardando…" : "Cerrar la caja"}
         </button>
-        {estado.error ? <span className="text-[#c92a2a]">{estado.error}</span> : null}
+        {error ? <span className="text-[#c92a2a]">{error}</span> : null}
       </div>
     </form>
   );

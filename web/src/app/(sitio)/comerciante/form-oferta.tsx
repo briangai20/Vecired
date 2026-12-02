@@ -26,6 +26,17 @@ export function FormOferta({ comercioId, productos, hoy, maximo }: { comercioId:
   // Rebajar por porcentaje (lo más común) o poniendo el precio final.
   const [rebaja, setRebaja] = useState<"porcentaje" | "precio">("porcentaje");
   const [pct, setPct] = useState("20");
+  // Después de publicar, el formulario vuelve a quedar vacío para cargar otra.
+  const [okPrevio, setOkPrevio] = useState(estado.ok);
+  if (estado.ok !== okPrevio) {
+    setOkPrevio(estado.ok);
+    setProductoId("");
+    setPct("20");
+    setImagen("");
+  }
+  // Un error deja de mostrarse en cuanto se cambia lo que lo causó.
+  const [errorVisto, setErrorVisto] = useState<EstadoOferta | null>(null);
+  const error = errorVisto === estado ? undefined : estado.error;
   const nPct = Number(pct);
   const precioPorPct =
     elegido?.precio != null && nPct >= 1 && nPct <= 90 ? Math.max(1, Math.min(Math.round(elegido.precio * (1 - nPct / 100)), Math.floor(elegido.precio - 0.01))) : null;
@@ -85,7 +96,11 @@ export function FormOferta({ comercioId, productos, hoy, maximo }: { comercioId:
           <div className="block text-xs">
             Producto
             {/* Se escribe el nombre, la marca o el código (con corrector) en vez de buscarlo en una lista. */}
-            <ElegirProducto productos={productos} valor={productoId ? Number(productoId) : null} alElegir={(id) => setProductoId(id ? String(id) : "")} />
+            <ElegirProducto productos={productos} valor={productoId ? Number(productoId) : null} alElegir={(id) => {
+                setProductoId(id ? String(id) : "");
+                setErrorVisto(estado);
+              }}
+            />
             <input type="hidden" name="producto" value={productoId} />
             {elegido?.precio != null ? <p className="mt-1 text-(--t-tenue)">Precio normal: {plata(elegido.precio)}</p> : null}
           </div>
@@ -196,9 +211,9 @@ export function FormOferta({ comercioId, productos, hoy, maximo }: { comercioId:
         <input name="hasta" type="date" min={hoy} max={maximo} defaultValue={enUnaSemana} required className="campo mt-1" />
       </label>
 
-      {estado.error ? (
+      {error ? (
         <p role="alert" className="text-sm font-semibold text-(--t-acento)">
-          {estado.error}
+          {error}
         </p>
       ) : estado.ok ? (
         <p role="status" className="text-sm">

@@ -231,7 +231,6 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
             <div className="border-t border-marino/10 pt-3">
               <p className="mb-2 text-sm font-bold">Cierre de caja</p>
               <FormCierre
-                key={desde}
                 desde={desde}
                 efectivoTurno={efectivoTurno}
                 fondo={fondo}
