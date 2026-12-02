@@ -29,6 +29,11 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
   // Al agregarla a la pantalla de inicio del iPhone, se abre como app.
   appleWebApp: { capable: true, title: "VeciRed", statusBarStyle: "black-translucent" },
+  // Que el iPhone no convierta solo en enlaces las direcciones, fechas, teléfonos
+  // y mails de la página: cambia el HTML antes de que cargue VeciRed y provoca
+  // un error de React (#418) en el navegador. Los enlaces útiles (WhatsApp,
+  // llamar, cómo llegar) ya los pone VeciRed.
+  formatDetection: { telephone: false, date: false, address: false, email: false, url: false },
 };
 
 export const viewport: Viewport = {
