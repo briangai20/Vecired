@@ -678,14 +678,16 @@ export async function darDeBajaComercio(d: FormData) {
 // ---------------------------------------------------------------------
 // Venta de mostrador (supabase/30_stock_historial_y_mostrador.sql)
 // ---------------------------------------------------------------------
-export type MedioPago = "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro";
+export type MedioPago = "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro" | "fiado";
 export type ItemVenta = { producto?: number; nombre?: string; cantidad: number; precio: number | null };
 
 // Registra una venta del local: baja el mismo stock que usan las reservas.
+// Si es fiada, se anota en la cuenta del cliente (supabase/32_gestion_completa.sql).
 export async function registrarVenta(
   comercioId: number,
   items: ItemVenta[],
   medio: MedioPago,
+  cliente?: number | null, // obligatorio si es fiado: va a la cuenta del cliente
 ): Promise<{ numero?: number; total?: number; faltantes?: number; error?: string }> {
   const supabase = await comerciante();
   if (!items.length) return { error: "Agregá al menos un producto." };
@@ -694,7 +696,7 @@ export async function registrarVenta(
     cantidad: Math.max(1, Math.min(9999, Math.round(i.cantidad))),
     precio: i.precio == null || !Number.isFinite(i.precio) ? null : Math.max(0, i.precio),
   }));
-  const { data, error } = await supabase.rpc("registrar_venta", { p_comercio: comercioId, p_items: limpios, p_medio: medio });
+  const { data, error } = await supabase.rpc("registrar_venta", { p_comercio: comercioId, p_items: limpios, p_medio: medio, p_cliente: cliente ?? null });
   if (error) return { error: explicarError(error, "la venta") };
   refresh();
   const r = data?.[0];

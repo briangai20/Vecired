@@ -23,6 +23,12 @@ export function FormOferta({ comercioId, productos, hoy, maximo }: { comercioId:
   const [subiendo, setSubiendo] = useState(false);
   const entrada = useRef<HTMLInputElement>(null);
   const elegido = productos.find((p) => String(p.id) === productoId);
+  // Rebajar por porcentaje (lo más común) o poniendo el precio final.
+  const [rebaja, setRebaja] = useState<"porcentaje" | "precio">("porcentaje");
+  const [pct, setPct] = useState("20");
+  const nPct = Number(pct);
+  const precioPorPct =
+    elegido?.precio != null && nPct >= 1 && nPct <= 90 ? Math.max(1, Math.min(Math.round(elegido.precio * (1 - nPct / 100)), Math.floor(elegido.precio - 0.01))) : null;
   const enUnaSemana = new Date(new Date(`${hoy}T12:00:00`).getTime() + 7 * 86_400_000).toISOString().slice(0, 10);
 
   async function subir(archivo: File) {
@@ -83,10 +89,70 @@ export function FormOferta({ comercioId, productos, hoy, maximo }: { comercioId:
             <input type="hidden" name="producto" value={productoId} />
             {elegido?.precio != null ? <p className="mt-1 text-(--t-tenue)">Precio normal: {plata(elegido.precio)}</p> : null}
           </div>
-          <label className="block text-xs">
-            Precio de oferta {elegido?.precio != null ? <span className="text-(--t-tenue)">(normal {plata(elegido.precio)})</span> : null}
-            <input name="precio" type="number" min="1" step="0.01" max={elegido?.precio != null ? elegido.precio - 0.01 : undefined} required className="campo mt-1" />
-          </label>
+          <div className="text-xs">
+            <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label="Cómo rebajarlo">
+              {(
+                [
+                  ["porcentaje", "% de descuento"],
+                  ["precio", "Precio final"],
+                ] as const
+              ).map(([m, t]) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={rebaja === m}
+                  onClick={() => setRebaja(m)}
+                  className={`rounded-lg px-2.5 py-1 font-semibold transition ${rebaja === m ? "bg-naranja/25 text-(--t-texto)" : "text-(--t-suave) hover:bg-(--t-capa-2)"}`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+            {rebaja === "porcentaje" ? (
+              <>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {[10, 15, 20, 25, 30, 50].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setPct(String(n))}
+                      className={`rounded-lg border px-2.5 py-1.5 font-semibold ${pct === String(n) ? "border-naranja-vivo bg-naranja/25" : "border-(--t-borde) hover:bg-(--t-capa-2)"}`}
+                    >
+                      {n}%
+                    </button>
+                  ))}
+                  <label className="flex items-center gap-1">
+                    <input
+                      value={pct}
+                      onChange={(e) => setPct(e.target.value.replace(/\D/g, "").slice(0, 2))}
+                      inputMode="numeric"
+                      aria-label="Otro porcentaje"
+                      className="campo w-16 px-2 py-1.5 text-center"
+                    />
+                    %
+                  </label>
+                </div>
+                {/* El precio de oferta sale del porcentaje (redondeado a pesos). */}
+                <input type="hidden" name="precio" value={precioPorPct ?? ""} />
+                <p className="mt-1 text-(--t-tenue)">
+                  {!elegido
+                    ? "Elegí el producto para ver cómo queda."
+                    : elegido.precio == null
+                      ? "Este producto no tiene precio: cargale uno o usá “Precio final”."
+                      : precioPorPct
+                        ? `Queda en ${plata(precioPorPct)} (antes ${plata(elegido.precio)}).`
+                        : "Poné un porcentaje entre 1 y 90."}
+                </p>
+              </>
+            ) : (
+              <label className="mt-1 block">
+                <span className="sr-only">Precio de oferta</span>
+                <input name="precio" type="number" min="1" step="0.01" max={elegido?.precio != null ? elegido.precio - 0.01 : undefined} required placeholder="Precio con la rebaja" className="campo" />
+                {elegido?.precio != null ? <span className="mt-1 block text-(--t-tenue)">Precio normal: {plata(elegido.precio)}</span> : null}
+              </label>
+            )}
+          </div>
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">

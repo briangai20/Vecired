@@ -1,0 +1,299 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { BotonEnviar } from "@/components/boton-enviar";
+import { Bloqueado, Dato, Encabezado } from "@/components/panel/partes";
+import { fechaAR, plata } from "@/lib/formato";
+import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
+import { MEDIOS, nombreMedio } from "@/lib/panel/gestion";
+import { SECCIONES } from "@/lib/panel/secciones";
+import { supabaseServidor } from "@/lib/supabase/servidor";
+import { borrarMovimientoCaja } from "../gestion-acciones";
+import { FormCierre, FormMovimiento } from "./formularios";
+
+export const metadata: Metadata = { title: "Ventas y caja" };
+
+const DIA = 86_400_000;
+
+// Ventas del local día por día, la caja del turno (por medio de pago, con
+// fiados, cobros, gastos y retiros) y el cierre de caja.
+export default async function PaginaCaja({ searchParams }: { searchParams: Promise<{ dia?: string }> }) {
+  const r = await accesoPanel();
+  if ("falta" in r) redirect("/panel");
+  const a = r.acceso;
+  const estado = estadoSeccion(a, SECCIONES.find((s) => s.id === "caja")!);
+  if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
+  const { dia: diaTxt } = await searchParams;
+  const ahora = new Date();
+  const hoy = fechaAR(ahora);
+  const dia = diaTxt && /^\d{4}-\d{2}-\d{2}$/.test(diaTxt) && diaTxt <= hoy ? diaTxt : hoy;
+  const inicioDia = `${dia}T00:00:00-03:00`;
+  const finDia = new Date(new Date(inicioDia).getTime() + DIA).toISOString();
+  const hace7 = new Date(new Date(`${hoy}T00:00:00-03:00`).getTime() - 6 * DIA).toISOString();
+  const c = a.comercio.id;
+  const supabase = await supabaseServidor();
+
+  const { data: ultimo } = await supabase.from("caja_cierres").select("*").eq("comercio_id", c).order("hasta", { ascending: false }).limit(1).maybeSingle();
+  // El turno arranca en el último cierre (o hoy a las 0 h si nunca se cerró).
+  const desde = ultimo ? ultimo.hasta : new Date(`${hoy}T00:00:00-03:00`).toISOString();
+
+  const [{ data: ventasDia }, { data: ventasTurno }, { data: cobros }, { data: movsCaja }, { data: semana }, { data: cierres }] = await Promise.all([
+    supabase
+      .from("ventas")
+      .select("id, numero, total, medio_pago, creada_en, anulada_en, cliente:clientes(nombre), venta_items(nombre, cantidad)")
+      .eq("comercio_id", c)
+      .gte("creada_en", inicioDia)
+      .lt("creada_en", finDia)
+      .order("creada_en", { ascending: false })
+      .limit(1000),
+    supabase.from("ventas").select("total, medio_pago, cliente:clientes(nombre)").eq("comercio_id", c).gte("creada_en", desde).is("anulada_en", null).limit(5000),
+    supabase.from("cuenta_movimientos").select("monto, medio_pago, cliente:clientes(nombre)").eq("comercio_id", c).eq("tipo", "pago").gte("creado_en", desde).limit(2000),
+    supabase.from("caja_movimientos").select("id, tipo, monto, medio_pago, concepto, creado_en").eq("comercio_id", c).gte("creado_en", desde).order("creado_en", { ascending: false }),
+    supabase.from("ventas").select("total, creada_en").eq("comercio_id", c).gte("creada_en", hace7).is("anulada_en", null).limit(10000),
+    supabase.from("caja_cierres").select("id, hasta, total_ventas, efectivo_esperado, efectivo_contado, nota").eq("comercio_id", c).order("hasta", { ascending: false }).limit(10),
+  ]);
+
+  // Caja del turno
+  const porMedio: Record<string, number> = {};
+  const suma = (m: string, n: number) => (porMedio[m] = (porMedio[m] ?? 0) + n);
+  let vendido = 0;
+  let fiado = 0;
+  for (const v of ventasTurno ?? []) {
+    vendido += Number(v.total);
+    if (v.medio_pago === "fiado") fiado += Number(v.total);
+    else suma(v.medio_pago, Number(v.total));
+  }
+  let cobrado = 0;
+  for (const m of cobros ?? []) {
+    cobrado += -Number(m.monto);
+    suma(m.medio_pago ?? "efectivo", -Number(m.monto));
+  }
+  let salidas = 0;
+  let entradas = 0;
+  for (const m of movsCaja ?? []) {
+    const n = Number(m.monto);
+    if (m.tipo === "ingreso") {
+      entradas += n;
+      suma(m.medio_pago, n);
+    } else {
+      salidas += n;
+      suma(m.medio_pago, -n);
+    }
+  }
+  const efectivoTurno = porMedio.efectivo ?? 0;
+  const entro = vendido - fiado + cobrado + entradas - salidas;
+  const fondo = ultimo ? Number(ultimo.deja_en_caja) : 0;
+
+  // Ventas del día elegido
+  const validasDia = (ventasDia ?? []).filter((v) => !v.anulada_en);
+  const totalDia = validasDia.reduce((t, v) => t + Number(v.total), 0);
+  const ticket = validasDia.length ? totalDia / validasDia.length : 0;
+
+  // Últimos 7 días
+  const dias = Array.from({ length: 7 }, (_, i) => fechaAR(new Date(new Date(`${hoy}T12:00:00-03:00`).getTime() - (6 - i) * DIA)));
+  const porDia = new Map(dias.map((d) => [d, 0]));
+  for (const v of semana ?? []) {
+    const d = fechaAR(new Date(v.creada_en));
+    if (porDia.has(d)) porDia.set(d, (porDia.get(d) ?? 0) + Number(v.total));
+  }
+  const maxDia = Math.max(1, ...porDia.values());
+
+  const hora = (f: string) => new Date(f).toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit" });
+  const fechaLarga = (d: string) => new Date(`${d}T12:00:00-03:00`).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
+  const fechaCorta = (f: string) => new Date(f).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const diaSem = (d: string) => new Date(`${d}T12:00:00-03:00`).toLocaleDateString("es-AR", { weekday: "short" }).replace(".", "");
+  const otroDia = (n: number) => fechaAR(new Date(new Date(`${dia}T12:00:00-03:00`).getTime() + n * DIA));
+
+  return (
+    <>
+      <Encabezado titulo="Ventas y caja" detalle="Lo que vendiste en el local, cómo te pagaron y el cierre de caja. Las reservas de VeciRed se cobran aparte, al retirar." />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Dato titulo={dia === hoy ? "Vendido hoy" : `Vendido el ${dia.slice(8)}/${dia.slice(5, 7)}`} valor={plata(totalDia)} detalle={`${validasDia.length} ${validasDia.length === 1 ? "venta" : "ventas"}`} />
+        <Dato titulo="Ticket promedio" valor={plata(Math.round(ticket))} detalle="por venta" />
+        <Dato titulo="Entró a la caja en este turno" valor={plata(entro)} detalle={`desde ${fechaCorta(desde)}`} />
+        <Dato titulo="Fiado en este turno" valor={plata(fiado)} detalle="no entró a la caja" href="/panel/clientes?ver=deben" alerta={fiado > 0} />
+      </div>
+
+      <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_26rem]">
+        <div className="space-y-5">
+          <section className="caja p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-bold first-letter:uppercase">{fechaLarga(dia)}</h2>
+              <div className="flex items-center gap-1 text-sm">
+                <Link href={`/panel/caja?dia=${otroDia(-1)}`} className="rounded-lg border border-marino/15 px-2.5 py-1 hover:bg-marino/5" aria-label="Día anterior">
+                  ←
+                </Link>
+                <form action="/panel/caja">
+                  <input type="date" name="dia" defaultValue={dia} max={hoy} aria-label="Elegir día" className="campo py-1 text-sm" />
+                </form>
+                {dia < hoy ? (
+                  <Link href={`/panel/caja?dia=${otroDia(1)}`} className="rounded-lg border border-marino/15 px-2.5 py-1 hover:bg-marino/5" aria-label="Día siguiente">
+                    →
+                  </Link>
+                ) : null}
+              </div>
+            </div>
+            {ventasDia?.length ? (
+              <ul className="mt-3 divide-y divide-marino/10">
+                {ventasDia.map((v) => (
+                  <li key={v.id} className={`py-2 text-sm ${v.anulada_en ? "opacity-55" : ""}`}>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-semibold">
+                        N.º {String(v.numero).padStart(5, "0")} · {hora(v.creada_en)}
+                      </span>
+                      <span className={`font-bold ${v.anulada_en ? "line-through" : ""}`}>{plata(Number(v.total))}</span>
+                    </div>
+                    <p className="line-clamp-2 text-xs text-marino/60">{v.venta_items.map((i) => `${i.cantidad} × ${i.nombre}`).join(", ")}</p>
+                    <p className="text-xs text-marino/50">
+                      {v.anulada_en ? "Anulada" : nombreMedio(v.medio_pago)}
+                      {v.cliente ? ` · ${v.cliente.nombre}` : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 text-sm text-marino/65">No hubo ventas en el local ese día.</p>
+            )}
+          </section>
+
+          <section className="caja p-4 sm:p-5">
+            <h2 className="text-base font-bold">Últimos 7 días</h2>
+            <div className="mt-3 flex h-36 items-end gap-2">
+              {dias.map((d) => {
+                const t = porDia.get(d) ?? 0;
+                return (
+                  <Link key={d} href={`/panel/caja?dia=${d}`} className="group flex h-full flex-1 flex-col items-center justify-end gap-1" title={plata(t)}>
+                    <span className="text-[10px] text-marino/60">{t ? `$${Math.round(t / 1000)}k` : ""}</span>
+                    <span className={`w-full rounded-t-md ${d === dia ? "bg-naranja-vivo" : "bg-marino/25 group-hover:bg-marino/40"}`} style={{ height: `${Math.max(2, (t / maxDia) * 100)}%` }} />
+                    <span className={`text-[11px] ${d === dia ? "font-bold" : "text-marino/60"}`}>{d === hoy ? "Hoy" : diaSem(d)}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+
+        <div className="space-y-5">
+          <section className="caja space-y-3 p-4 sm:p-5">
+            <div>
+              <h2 className="text-base font-bold">Caja del turno</h2>
+              <p className="text-xs text-marino/60">Desde {ultimo ? "el último cierre" : "hoy a las 0 h"} ({fechaCorta(desde)}).</p>
+            </div>
+            <dl className="space-y-1 text-sm">
+              <div className="flex justify-between">
+                <dt>Vendido en el local</dt>
+                <dd className="font-semibold">{plata(vendido)}</dd>
+              </div>
+              {fiado ? (
+                <div className="flex justify-between text-[#b45309]">
+                  <dt>Fiado (no entró)</dt>
+                  <dd className="font-semibold">−{plata(fiado)}</dd>
+                </div>
+              ) : null}
+              {cobrado ? (
+                <div className="flex justify-between text-[#15803d]">
+                  <dt>Cobros de fiados</dt>
+                  <dd className="font-semibold">+{plata(cobrado)}</dd>
+                </div>
+              ) : null}
+              {entradas ? (
+                <div className="flex justify-between text-[#15803d]">
+                  <dt>Ingresos de plata</dt>
+                  <dd className="font-semibold">+{plata(entradas)}</dd>
+                </div>
+              ) : null}
+              {salidas ? (
+                <div className="flex justify-between text-[#c92a2a]">
+                  <dt>Gastos y retiros</dt>
+                  <dd className="font-semibold">−{plata(salidas)}</dd>
+                </div>
+              ) : null}
+              <div className="flex justify-between border-t border-marino/10 pt-1 text-base">
+                <dt className="font-bold">Entró a la caja</dt>
+                <dd className="font-black">{plata(entro)}</dd>
+              </div>
+            </dl>
+            <div>
+              <p className="text-xs font-semibold text-marino/70">Por medio de pago</p>
+              <ul className="mt-1 space-y-0.5 text-sm">
+                {MEDIOS.filter((m) => porMedio[m.v]).map((m) => (
+                  <li key={m.v} className="flex justify-between">
+                    <span>
+                      {m.icono} {m.t}
+                    </span>
+                    <span className="font-semibold">{plata(porMedio[m.v])}</span>
+                  </li>
+                ))}
+                {!MEDIOS.some((m) => porMedio[m.v]) ? <li className="text-marino/60">Todavía no entró plata en este turno.</li> : null}
+              </ul>
+            </div>
+            <div className="border-t border-marino/10 pt-3">
+              <p className="mb-2 text-sm font-bold">Cierre de caja</p>
+              <FormCierre
+                key={desde}
+                desde={desde}
+                efectivoTurno={efectivoTurno}
+                fondo={fondo}
+                total={vendido}
+                detalle={JSON.stringify({ porMedio, vendido, fiado, cobrado, entradas, salidas })}
+              />
+            </div>
+          </section>
+
+          <section className="caja space-y-3 p-4 sm:p-5">
+            <h2 className="text-base font-bold">Gastos, retiros e ingresos</h2>
+            <FormMovimiento />
+            {movsCaja?.length ? (
+              <ul className="divide-y divide-marino/10">
+                {movsCaja.map((m) => (
+                  <li key={m.id} className="flex items-center gap-2 py-1.5 text-xs">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{m.concepto}</span>
+                      <span className="text-marino/55">
+                        {m.tipo === "ingreso" ? "Ingreso" : m.tipo === "retiro" ? "Retiro" : "Gasto"} · {nombreMedio(m.medio_pago)} · {hora(m.creado_en)}
+                      </span>
+                    </span>
+                    <span className={`font-bold ${m.tipo === "ingreso" ? "text-[#15803d]" : "text-[#c92a2a]"}`}>
+                      {m.tipo === "ingreso" ? "+" : "−"}
+                      {plata(Number(m.monto))}
+                    </span>
+                    <form action={borrarMovimientoCaja}>
+                      <input type="hidden" name="id" value={m.id} />
+                      <BotonEnviar enviando="…" aria-label={`Borrar ${m.concepto}`} className="grid h-7 w-7 place-items-center rounded-lg text-marino/45 hover:bg-marino/5">
+                        ✕
+                      </BotonEnviar>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </section>
+
+          {cierres?.length ? (
+            <section className="caja p-4 sm:p-5">
+              <h2 className="text-base font-bold">Cierres anteriores</h2>
+              <ul className="mt-2 divide-y divide-marino/10">
+                {cierres.map((ci) => {
+                  const d = Number(ci.efectivo_contado) - Number(ci.efectivo_esperado);
+                  return (
+                    <li key={ci.id} className="py-1.5 text-xs">
+                      <div className="flex justify-between gap-2">
+                        <span className="font-semibold">{fechaCorta(ci.hasta)}</span>
+                        <span>Vendido {plata(Number(ci.total_ventas))}</span>
+                      </div>
+                      <p className={d === 0 ? "text-[#15803d]" : d > 0 ? "text-[#b45309]" : "text-[#c92a2a]"}>
+                        {d === 0 ? "Cerró justo" : d > 0 ? `Sobraron ${plata(d)}` : `Faltaron ${plata(-d)}`}
+                        {ci.nota ? ` · ${ci.nota}` : ""}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+      </div>
+    </>
+  );
+}

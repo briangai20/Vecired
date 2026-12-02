@@ -212,22 +212,76 @@ export type Database = {
         Relationships: []
       }
       stock_movimientos: {
-        Row: { id: number; comercio_id: number; producto_id: number | null; producto_nombre: string; cantidad: number; stock_resultante: number | null; motivo: "venta" | "venta_anulada" | "reserva" | "devolucion" | "ajuste" | "inicial"; venta_id: number | null; autor_id: string | null; nota: string | null; creado_en: string }
+        Row: { id: number; comercio_id: number; producto_id: number | null; producto_nombre: string; cantidad: number; stock_resultante: number | null; motivo: "venta" | "venta_anulada" | "reserva" | "devolucion" | "ajuste" | "inicial" | "compra"; venta_id: number | null; autor_id: string | null; nota: string | null; creado_en: string }
         Insert: never
         Update: never
         Relationships: []
       }
       ventas: {
-        Row: { id: number; comercio_id: number; numero: number; total: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro"; autor_id: string | null; creada_en: string; anulada_en: string | null; anulada_por: string | null }
+        Row: { id: number; comercio_id: number; numero: number; total: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro" | "fiado"; autor_id: string | null; creada_en: string; anulada_en: string | null; anulada_por: string | null; cliente_id: number | null }
         Insert: never
         Update: never
-        Relationships: []
+        Relationships: [{ foreignKeyName: "ventas_cliente_id_fkey"; columns: ["cliente_id"]; isOneToOne: false; referencedRelation: "clientes"; referencedColumns: ["id"] }]
       }
       venta_items: {
         Row: { id: number; venta_id: number; producto_id: number | null; nombre: string; cantidad: number; precio_unitario: number; sin_stock: number }
         Insert: never
         Update: never
         Relationships: [{ foreignKeyName: "venta_items_venta_id_fkey"; columns: ["venta_id"]; isOneToOne: false; referencedRelation: "ventas"; referencedColumns: ["id"] }]
+      }
+      proveedores: {
+        Row: { id: number; comercio_id: number; nombre: string; contacto: string | null; whatsapp: string | null; dias: number[]; nota: string | null; creado_en: string }
+        Insert: { comercio_id: number; nombre: string; contacto?: string | null; whatsapp?: string | null; dias?: number[]; nota?: string | null }
+        Update: { nombre?: string; contacto?: string | null; whatsapp?: string | null; dias?: number[]; nota?: string | null }
+        Relationships: []
+      }
+      compras: {
+        Row: { id: number; comercio_id: number; proveedor_id: number | null; remito: string | null; total: number; autor_id: string | null; creada_en: string }
+        Insert: never
+        Update: never
+        Relationships: [{ foreignKeyName: "compras_proveedor_id_fkey"; columns: ["proveedor_id"]; isOneToOne: false; referencedRelation: "proveedores"; referencedColumns: ["id"] }]
+      }
+      compra_items: {
+        Row: { id: number; compra_id: number; producto_id: number | null; nombre: string; cantidad: number; costo_unitario: number }
+        Insert: never
+        Update: never
+        Relationships: [{ foreignKeyName: "compra_items_compra_id_fkey"; columns: ["compra_id"]; isOneToOne: false; referencedRelation: "compras"; referencedColumns: ["id"] }]
+      }
+      clientes: {
+        Row: { id: number; comercio_id: number; nombre: string; telefono: string | null; documento: string | null; limite: number | null; nota: string | null; creado_en: string }
+        Insert: { comercio_id: number; nombre: string; telefono?: string | null; documento?: string | null; limite?: number | null; nota?: string | null }
+        Update: { nombre?: string; telefono?: string | null; documento?: string | null; limite?: number | null; nota?: string | null }
+        Relationships: []
+      }
+      cuenta_movimientos: {
+        Row: { id: number; comercio_id: number; cliente_id: number; tipo: "fiado" | "pago" | "anulacion"; monto: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro" | null; venta_id: number | null; nota: string | null; autor_id: string | null; creado_en: string }
+        Insert: never
+        Update: never
+        Relationships: [{ foreignKeyName: "cuenta_movimientos_cliente_id_fkey"; columns: ["cliente_id"]; isOneToOne: false; referencedRelation: "clientes"; referencedColumns: ["id"] }]
+      }
+      caja_movimientos: {
+        Row: { id: number; comercio_id: number; tipo: "gasto" | "retiro" | "ingreso"; monto: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro"; concepto: string; autor_id: string | null; creado_en: string }
+        Insert: { comercio_id: number; tipo: "gasto" | "retiro" | "ingreso"; monto: number; medio_pago?: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro"; concepto: string; autor_id?: string }
+        Update: never
+        Relationships: []
+      }
+      caja_cierres: {
+        Row: { id: number; comercio_id: number; desde: string; hasta: string; total_ventas: number; fondo_inicial: number; efectivo_esperado: number; efectivo_contado: number; deja_en_caja: number; detalle: Json; nota: string | null; autor_id: string | null }
+        Insert: { comercio_id: number; desde: string; total_ventas?: number; fondo_inicial?: number; efectivo_esperado?: number; efectivo_contado: number; deja_en_caja?: number; detalle?: Json; nota?: string | null; autor_id?: string }
+        Update: never
+        Relationships: []
+      }
+      tareas: {
+        Row: { id: number; comercio_id: number; texto: string; momento: "abrir" | "dia" | "cerrar"; dias: number[] | null; dia_mes: number | null; rol: "dueno" | "encargado" | "empleado" | null; activa: boolean; creada_en: string }
+        Insert: { comercio_id: number; texto: string; momento?: "abrir" | "dia" | "cerrar"; dias?: number[] | null; dia_mes?: number | null; rol?: "dueno" | "encargado" | "empleado" | null; activa?: boolean }
+        Update: { texto?: string; momento?: "abrir" | "dia" | "cerrar"; dias?: number[] | null; dia_mes?: number | null; rol?: "dueno" | "encargado" | "empleado" | null; activa?: boolean }
+        Relationships: []
+      }
+      tareas_hechas: {
+        Row: { id: number; comercio_id: number; tarea_id: number; dia: string; hecha_por: string | null; quien: string | null; hecha_en: string }
+        Insert: { comercio_id: number; tarea_id: number; dia: string; hecha_por?: string; quien?: string | null }
+        Update: never
+        Relationships: []
       }
       suscripciones_push: {
         Row: { auth: string; creada_en: string; endpoint: string; id: number; p256dh: string; usuario_id: string }
@@ -284,6 +338,8 @@ export type Database = {
           precio: number | null
           semaforo: Database["public"]["Enums"]["semaforo"] | null
           stock: number | null
+          stock_minimo: number | null
+          proveedor_id: number | null
         }
         Insert: {
           activo?: boolean
@@ -303,6 +359,8 @@ export type Database = {
           precio?: number | null
           semaforo?: Database["public"]["Enums"]["semaforo"] | null
           stock?: number | null
+          stock_minimo?: number | null
+          proveedor_id?: number | null
         }
         Update: {
           activo?: boolean
@@ -322,6 +380,8 @@ export type Database = {
           precio?: number | null
           semaforo?: Database["public"]["Enums"]["semaforo"] | null
           stock?: number | null
+          stock_minimo?: number | null
+          proveedor_id?: number | null
         }
         Relationships: [
           {
@@ -613,7 +673,10 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      saldos_clientes: {
+        Row: { cliente_id: number; comercio_id: number; saldo: number; ultimo_movimiento: string | null }
+        Relationships: []
+      }
     }
     Functions: {
       responder_resena: { Args: { p_resena: number; p_texto: string }; Returns: undefined }
@@ -740,10 +803,12 @@ export type Database = {
       }
       puede_en: { Args: { p_comercio: number; p_permiso: string }; Returns: boolean }
       registrar_venta: {
-        Args: { p_comercio: number; p_items: Json; p_medio: string }
+        Args: { p_comercio: number; p_items: Json; p_medio: string; p_cliente?: number | null }
         Returns: { venta_id: number; numero: number; total: number; faltantes: number }[]
       }
       anular_venta: { Args: { p_venta: number }; Returns: undefined }
+      registrar_compra: { Args: { p_comercio: number; p_proveedor: number | null; p_remito: string; p_items: Json }; Returns: number }
+      cobrar_cliente: { Args: { p_cliente: number; p_monto: number; p_medio: string; p_nota?: string | null }; Returns: undefined }
       buscar_productos: {
         Args: { p_comercios: number[]; p_palabras: string[]; p_aprox?: boolean; p_limite?: number }
         Returns: Database["public"]["Tables"]["productos"]["Row"][]

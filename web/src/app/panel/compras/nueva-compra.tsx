@@ -1,0 +1,198 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { coincideExacto, normalizar, palabrasBuscadas } from "@/lib/busqueda";
+import { plata } from "@/lib/formato";
+import { registrarCompra } from "../gestion-acciones";
+
+type Producto = { id: number; nombre: string; codigo: string | null; stock: number | null; exacto: boolean; proveedor: number | null; ultimoCosto: number | null };
+type Linea = { producto: Producto; cantidad: number; costo: number };
+
+// Cargar lo que trajo el proveedor: el stock sube solo (también en la web).
+export function NuevaCompra({ productos, proveedores, inicial }: { productos: Producto[]; proveedores: { id: number; nombre: string }[]; inicial?: number | null }) {
+  const [proveedor, setProveedor] = useState<number | null>(inicial ?? proveedores[0]?.id ?? null);
+  const [remito, setRemito] = useState("");
+  const [busca, setBusca] = useState("");
+  const [lineas, setLineas] = useState<Linea[]>([]);
+  const [aviso, setAviso] = useState<{ tono: "bien" | "mal"; texto: string } | null>(null);
+  const [guardando, empezar] = useTransition();
+
+  const sugeridos = useMemo(() => {
+    const palabras = palabrasBuscadas(busca);
+    if (!palabras.length) return [];
+    const t = normalizar(busca).replace(/\s/g, "");
+    const exacto = productos.filter((p) => p.codigo && normalizar(p.codigo).replace(/\s/g, "") === t);
+    if (exacto.length) return exacto;
+    return productos
+      .filter((p) => coincideExacto(`${p.nombre} ${p.codigo ?? ""}`, palabras))
+      .sort((a, b) => Number(b.proveedor === proveedor) - Number(a.proveedor === proveedor))
+      .slice(0, 10);
+  }, [busca, productos, proveedor]);
+
+  // Los productos de este proveedor, para sumarlos de un toque.
+  const delProveedor = productos.filter((p) => proveedor && p.proveedor === proveedor && !lineas.some((l) => l.producto.id === p.id)).slice(0, 30);
+
+  function sumar(p: Producto) {
+    setAviso(null);
+    setLineas((ls) => (ls.some((l) => l.producto.id === p.id) ? ls.map((l) => (l.producto.id === p.id ? { ...l, cantidad: l.cantidad + 1 } : l)) : [...ls, { producto: p, cantidad: 1, costo: p.ultimoCosto ?? 0 }]));
+    setBusca("");
+  }
+  const cambiar = (id: number, c: Partial<Linea>) => setLineas((ls) => ls.map((l) => (l.producto.id === id ? { ...l, ...c } : l)));
+  const total = lineas.reduce((t, l) => t + l.cantidad * l.costo, 0);
+
+  function guardar() {
+    empezar(async () => {
+      const r = await registrarCompra(
+        proveedor,
+        remito,
+        lineas.map((l) => ({ producto: l.producto.id, cantidad: l.cantidad, costo: l.costo })),
+      );
+      if (r.error) return setAviso({ tono: "mal", texto: r.error });
+      setLineas([]);
+      setRemito("");
+      setAviso({ tono: "bien", texto: r.ok ?? "Compra registrada." });
+    });
+  }
+
+  return (
+    <div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-xs">
+          Proveedor
+          <select value={proveedor ?? ""} onChange={(e) => setProveedor(Number(e.target.value) || null)} className="campo mt-1">
+            <option value="">Sin proveedor</option>
+            {proveedores.map((pv) => (
+              <option key={pv.id} value={pv.id}>
+                {pv.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs">
+          N.º de remito o factura (opcional)
+          <input value={remito} onChange={(e) => setRemito(e.target.value)} maxLength={40} placeholder="0003-00001290" className="campo mt-1" />
+        </label>
+      </div>
+
+      <label className="mt-3 block text-xs" htmlFor="buscar-compra">
+        Producto: escribí el nombre o el código, o leelo con la pistola
+      </label>
+      <div className="relative mt-1">
+        <input
+          id="buscar-compra"
+          type="search"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              if (sugeridos.length === 1) sumar(sugeridos[0]);
+            }
+          }}
+          autoComplete="off"
+          placeholder="Ej.: yerba o 7790…"
+          className="campo"
+        />
+        {sugeridos.length ? (
+          <ul className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-xl border border-marino/15 bg-white py-1 text-sm text-marino shadow-xl">
+            {sugeridos.map((p) => (
+              <li key={p.id}>
+                <button type="button" onClick={() => sumar(p)} className="flex w-full justify-between gap-3 px-3 py-2 text-left hover:bg-naranja/10">
+                  <span className="min-w-0 truncate font-semibold">{p.nombre}</span>
+                  <span className="shrink-0 text-xs text-marino/60">hay {p.exacto ? (p.stock ?? 0) : "s/cant."}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : busca.trim() ? (
+          <p className="mt-1 text-xs text-marino/60">No hay productos con eso. Cargalo primero en Productos y stock.</p>
+        ) : null}
+      </div>
+
+      {delProveedor.length ? (
+        <div className="mt-2">
+          <p className="text-xs text-marino/60">Lo que te trae este proveedor:</p>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {delProveedor.map((p) => (
+              <button key={p.id} type="button" onClick={() => sumar(p)} className="rounded-full border border-marino/15 px-2.5 py-1 text-xs hover:bg-marino/5">
+                + {p.nombre}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="mt-4 overflow-x-auto rounded-xl border border-marino/10">
+        <table className="w-full text-sm">
+          <thead className="bg-marino/5 text-left text-xs text-marino/70">
+            <tr>
+              <th className="px-3 py-2 font-medium">Producto</th>
+              <th className="px-2 py-2 font-medium">Cantidad</th>
+              <th className="px-2 py-2 font-medium">Costo c/u</th>
+              <th className="px-3 py-2 text-right font-medium">Subtotal</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-marino/10">
+            {lineas.length ? (
+              lineas.map((l) => (
+                <tr key={l.producto.id}>
+                  <td className="px-3 py-2">
+                    <p className="font-semibold">{l.producto.nombre}</p>
+                    <p className="text-xs text-marino/60">
+                      Stock {l.producto.exacto ? (l.producto.stock ?? 0) : 0} → {(l.producto.exacto ? (l.producto.stock ?? 0) : 0) + l.cantidad}
+                    </p>
+                  </td>
+                  <td className="px-2 py-2">
+                    <input
+                      value={l.cantidad}
+                      onChange={(e) => cambiar(l.producto.id, { cantidad: Math.max(1, Math.min(99999, Number(e.target.value.replace(/\D/g, "")) || 1)) })}
+                      inputMode="numeric"
+                      aria-label={`Cantidad de ${l.producto.nombre}`}
+                      className="campo w-20 py-1.5"
+                    />
+                  </td>
+                  <td className="px-2 py-2">
+                    <input
+                      value={l.costo}
+                      onChange={(e) => cambiar(l.producto.id, { costo: Math.max(0, Number(e.target.value.replace(",", ".")) || 0) })}
+                      inputMode="decimal"
+                      aria-label={`Costo de ${l.producto.nombre}`}
+                      className="campo w-24 py-1.5"
+                    />
+                  </td>
+                  <td className="px-3 py-2 text-right font-semibold">{plata(l.cantidad * l.costo)}</td>
+                  <td className="pr-2">
+                    <button type="button" onClick={() => setLineas((ls) => ls.filter((x) => x !== l))} aria-label={`Sacar ${l.producto.nombre}`} className="grid h-8 w-8 place-items-center rounded-lg text-marino/50 hover:bg-marino/5">
+                      ✕
+                    </button>
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={5} className="px-3 py-6 text-center text-marino/55">
+                  Sumá los productos del remito.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm">
+          Total de la compra: <b className="text-lg">{plata(total)}</b>
+        </p>
+        <button type="button" onClick={guardar} disabled={!lineas.length || guardando} className="boton rounded-xl px-5 py-2.5 text-sm font-bold">
+          {guardando ? "Registrando…" : "Registrar compra"}
+        </button>
+      </div>
+      <p className="mt-1 text-xs text-marino/60">Al registrarla, el stock sube y queda en el historial. El costo es solo para vos: no se muestra en la web.</p>
+      {aviso ? (
+        <p role={aviso.tono === "mal" ? "alert" : "status"} className={`mt-3 rounded-xl px-3 py-2 text-sm ${aviso.tono === "bien" ? "bg-[#15803d]/12 text-[#15803d]" : "bg-[#c92a2a]/12 text-[#c92a2a]"}`}>
+          {aviso.texto}
+        </p>
+      ) : null}
+    </div>
+  );
+}

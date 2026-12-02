@@ -6,7 +6,8 @@ import { LogoVeciRed } from "@/components/logo";
 import { AvisosComercio } from "@/components/panel/avisos-comercio";
 import { MarcoPanel } from "@/components/panel/marco";
 import type { SeccionMenu } from "@/components/panel/menu-panel";
-import { accesoPanel, estadoSeccion, NOMBRE_ROL } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion, NOMBRE_ROL, puede } from "@/lib/panel/acceso";
+import { hayQueReponer } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 
@@ -31,15 +32,20 @@ async function Marco({ children }: { children: React.ReactNode }) {
   }
   const { acceso } = r;
   const supabase = await supabaseServidor();
-  const [{ count: pendientes }, { count: preguntas }, { count: resenas }] = await Promise.all([
+  const [{ count: pendientes }, { count: preguntas }, { count: resenas }, { data: conStock }] = await Promise.all([
     supabase.from("reservas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).eq("estado", "pendiente"),
     supabase.from("preguntas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).is("respuesta", null).is("respuesta_borrada_en", null),
     supabase.from("resenas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).is("respuesta", null).is("respuesta_borrada_en", null),
+    // Para el número de "Qué reponer" (solo stock y mínimo: es liviano).
+    puede(acceso, "productos")
+      ? supabase.from("productos").select("stock, stock_minimo, modo").eq("comercio_id", acceso.comercio.id).eq("modo", "exacto").limit(5000)
+      : Promise.resolve({ data: [] }),
   ]);
+  const reponer = (conStock ?? []).filter(hayQueReponer).length;
   const secciones: SeccionMenu[] = SECCIONES.map((s) => ({
     ...s,
     disponible: estadoSeccion(acceso, s),
-    aviso: s.id === "reservas" ? pendientes ?? 0 : s.id === "preguntas" ? preguntas ?? 0 : s.id === "resenas" ? resenas ?? 0 : 0,
+    aviso: s.id === "reservas" ? pendientes ?? 0 : s.id === "preguntas" ? preguntas ?? 0 : s.id === "resenas" ? resenas ?? 0 : s.id === "reponer" ? reponer : 0,
   }));
   return (
     <MarcoPanel comercio={acceso.comercio} rolNombre={NOMBRE_ROL[acceso.rol]} secciones={secciones}>

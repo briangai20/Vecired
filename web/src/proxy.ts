@@ -21,7 +21,9 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  await supabase.auth.getUser();
+  // Renueva la sesión si venció y verifica la firma localmente (sin viajar al
+  // servidor de Auth en cada clic, como hacía getUser).
+  await supabase.auth.getClaims();
   return respuesta;
 }
 

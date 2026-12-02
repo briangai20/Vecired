@@ -24,7 +24,7 @@ export const PLANES: Record<Plan, { nombre: string; precio: number; funciones: F
   },
 };
 
-export type Icono = "inicio" | "reservas" | "mostrador" | "preguntas" | "resenas" | "caja" | "historial" | "ofertas" | "camion" | "grafico" | "ajustes" | "gente" | "estrella";
+export type Icono = "inicio" | "reservas" | "mostrador" | "preguntas" | "resenas" | "caja" | "historial" | "ofertas" | "camion" | "grafico" | "ajustes" | "gente" | "estrella" | "tilde" | "fiado" | "alerta" | "plata";
 
 export type Seccion = {
   id: string;
@@ -44,14 +44,17 @@ export const SECCIONES: Seccion[] = [
   { id: "resumen", nombre: "Resumen", icono: "inicio", grupo: "Vender", href: "/panel", estado: "nuevo" },
   { id: "reservas", nombre: "Reservas", icono: "reservas", grupo: "Vender", href: "/panel/reservas", permiso: "vender", estado: "nuevo" },
   { id: "mostrador", nombre: "Venta de mostrador", corto: "Mostrador", icono: "mostrador", grupo: "Vender", href: "/panel/mostrador", permiso: "vender", funcion: "stock", estado: "nuevo" },
+  { id: "tareas", nombre: "Tareas del día", corto: "Tareas", icono: "tilde", grupo: "Vender", href: "/panel/tareas", permiso: "vender", estado: "nuevo" },
+  { id: "clientes", nombre: "Clientes y fiado", corto: "Clientes", icono: "fiado", grupo: "Vender", href: "/panel/clientes", permiso: "vender", funcion: "gestion", estado: "nuevo" },
   { id: "preguntas", nombre: "Preguntas", icono: "preguntas", grupo: "Vender", href: "/panel/preguntas", permiso: "vender", estado: "nuevo" },
   { id: "resenas", nombre: "Reseñas", icono: "resenas", grupo: "Vender", href: "/panel/resenas", permiso: "vender", estado: "nuevo" },
   { id: "productos", nombre: "Productos y stock", corto: "Productos", icono: "caja", grupo: "Mercadería", href: "/panel/productos", permiso: "productos", estado: "nuevo" },
   { id: "historial", nombre: "Historial de stock", corto: "Historial", icono: "historial", grupo: "Mercadería", href: "/panel/historial", permiso: "productos", funcion: "stock", estado: "nuevo" },
   { id: "ofertas", nombre: "Ofertas", icono: "ofertas", grupo: "Mercadería", href: "/panel/ofertas", permiso: "productos", estado: "nuevo" },
-  { id: "compras", nombre: "Compras y proveedores", corto: "Compras", icono: "camion", grupo: "Mercadería", href: "/panel/pronto?que=compras", permiso: "productos", funcion: "gestion", estado: "pronto" },
+  { id: "reponer", nombre: "Qué reponer", corto: "Reponer", icono: "alerta", grupo: "Mercadería", href: "/panel/reponer", permiso: "productos", funcion: "stock", estado: "nuevo" },
+  { id: "compras", nombre: "Compras y proveedores", corto: "Compras", icono: "camion", grupo: "Mercadería", href: "/panel/compras", permiso: "productos", funcion: "gestion", estado: "nuevo" },
   { id: "estadisticas", nombre: "Estadísticas", icono: "grafico", grupo: "Números", href: "/panel/estadisticas", permiso: "numeros", estado: "nuevo" },
-  { id: "caja", nombre: "Ventas y caja", corto: "Caja", icono: "grafico", grupo: "Números", href: "/panel/pronto?que=caja", permiso: "numeros", funcion: "reportes", estado: "pronto" },
+  { id: "caja", nombre: "Ventas y caja", corto: "Caja", icono: "plata", grupo: "Números", href: "/panel/caja", permiso: "numeros", funcion: "reportes", estado: "nuevo" },
   { id: "comercio", nombre: "Mi comercio", icono: "ajustes", grupo: "Cuenta", href: "/panel/comercio", permiso: "comercio", estado: "nuevo" },
   { id: "equipo", nombre: "Equipo", icono: "gente", grupo: "Cuenta", href: "/panel/equipo", permiso: "equipo", funcion: "equipo", estado: "nuevo" },
   { id: "plan", nombre: "Plan", icono: "estrella", grupo: "Cuenta", href: "/panel/plan", permiso: "plan", estado: "nuevo" },

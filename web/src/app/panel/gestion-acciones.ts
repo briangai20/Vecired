@@ -1,0 +1,268 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { accesoPanel, puede } from "@/lib/panel/acceso";
+import type { Medio, Momento, RolTarea } from "@/lib/panel/gestion";
+import type { Permiso } from "@/lib/panel/secciones";
+import { supabaseServidor } from "@/lib/supabase/servidor";
+
+// Acciones de la gestión del comercio: proveedores, compras, reponer,
+// clientes y fiado, caja y tareas. Además de controlar acá el permiso, la base
+// lo vuelve a controlar con sus reglas (supabase/32_gestion_completa.sql).
+
+export type Resultado = { error?: string; ok?: string };
+
+async function con(permiso: Permiso) {
+  const r = await accesoPanel();
+  if ("falta" in r) throw new Error("Tu sesión venció. Volvé a ingresar.");
+  if (!puede(r.acceso, permiso)) throw new Error("No tenés permiso para hacer esto. Pedíselo al dueño del comercio.");
+  return { a: r.acceso, supabase: await supabaseServidor() };
+}
+
+function motivo(e: { message: string; code?: string }, que: string) {
+  console.error(`[gestión: ${que}]`, e.code, e.message);
+  if (e.code === "P0001") return e.message;
+  if (e.code === "42501" || e.message.includes("row-level security")) return `No tenés permiso para ${que}.`;
+  if (e.code === "23514") return `Algún dato de ${que} no es válido. Revisalo.`;
+  return `No pudimos ${que}. Probá de nuevo en un rato.`;
+}
+
+const txt = (d: FormData, k: string, max = 200) => String(d.get(k) ?? "").trim().slice(0, max);
+const opc = (d: FormData, k: string, max = 200) => txt(d, k, max) || null;
+function num(d: FormData, k: string) {
+  const v = txt(d, k).replace(",", ".");
+  if (!v) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : NaN;
+}
+const MEDIOS_OK: Medio[] = ["efectivo", "transferencia", "debito", "credito", "qr", "otro"];
+const medio = (d: FormData): Medio => (MEDIOS_OK.includes(d.get("medio") as Medio) ? (d.get("medio") as Medio) : "efectivo");
+const dias = (d: FormData) => [...new Set(d.getAll("dias").map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 6))];
+
+// ---------------------------------------------------------------------
+// Proveedores
+// ---------------------------------------------------------------------
+export async function guardarProveedor(_: Resultado, d: FormData): Promise<Resultado> {
+  const { a, supabase } = await con("productos");
+  const nombre = txt(d, "nombre", 80);
+  if (!nombre) return { error: "Poné el nombre del proveedor." };
+  const datos = { nombre, contacto: opc(d, "contacto", 60), whatsapp: opc(d, "whatsapp", 30), dias: dias(d), nota: opc(d, "nota", 200) };
+  const id = Number(d.get("id")) || null;
+  const { error } = id
+    ? await supabase.from("proveedores").update(datos).eq("id", id).eq("comercio_id", a.comercio.id)
+    : await supabase.from("proveedores").insert({ ...datos, comercio_id: a.comercio.id });
+  if (error) return { error: motivo(error, "guardar el proveedor") };
+  refresh();
+  return { ok: id ? "Proveedor guardado." : `Listo: sumaste a ${nombre}.` };
+}
+
+export async function borrarProveedor(d: FormData) {
+  const { a, supabase } = await con("productos");
+  const { error } = await supabase.from("proveedores").delete().eq("id", Number(d.get("id"))).eq("comercio_id", a.comercio.id);
+  if (error) throw new Error(motivo(error, "borrar el proveedor"));
+  refresh();
+}
+
+// ---------------------------------------------------------------------
+// Compras: lo que trajo el proveedor suma al stock
+// ---------------------------------------------------------------------
+export type ItemCompra = { producto: number; cantidad: number; costo: number };
+export async function registrarCompra(proveedor: number | null, remito: string, items: ItemCompra[]): Promise<Resultado> {
+  const { a, supabase } = await con("productos");
+  if (!items.length) return { error: "Sumá al menos un producto." };
+  const limpios = items.map((i) => ({
+    producto: Math.round(i.producto),
+    cantidad: Math.max(1, Math.min(99999, Math.round(i.cantidad))),
+    costo: Number.isFinite(i.costo) ? Math.max(0, i.costo) : 0,
+  }));
+  const { error } = await supabase.rpc("registrar_compra", { p_comercio: a.comercio.id, p_proveedor: proveedor, p_remito: remito.slice(0, 40), p_items: limpios });
+  if (error) return { error: motivo(error, "registrar la compra") };
+  refresh();
+  const unidades = limpios.reduce((t, i) => t + i.cantidad, 0);
+  return { ok: `Compra registrada: sumaste ${unidades} ${unidades === 1 ? "unidad" : "unidades"} al stock. La web ya muestra el stock nuevo.` };
+}
+
+// ---------------------------------------------------------------------
+// Reponer: stock mínimo y proveedor de cada producto
+// ---------------------------------------------------------------------
+export async function guardarMinimo(d: FormData) {
+  const { a, supabase } = await con("productos");
+  const minimo = num(d, "minimo");
+  const proveedor = d.has("proveedor") ? Number(d.get("proveedor")) || null : undefined;
+  const cambio: { stock_minimo: number | null; proveedor_id?: number | null } = {
+    stock_minimo: minimo == null || Number.isNaN(minimo) ? null : Math.max(0, Math.min(99999, Math.round(minimo))),
+  };
+  if (proveedor !== undefined) cambio.proveedor_id = proveedor;
+  const { error } = await supabase.from("productos").update(cambio).eq("id", Number(d.get("producto"))).eq("comercio_id", a.comercio.id);
+  if (error) throw new Error(motivo(error, "guardar el mínimo"));
+  refresh();
+}
+
+// Pone el mismo mínimo a todos los que todavía no tienen.
+export async function minimoParaTodos(d: FormData) {
+  const { a, supabase } = await con("productos");
+  const minimo = Math.max(1, Math.min(99999, Math.round(num(d, "minimo") || 0)));
+  const { error } = await supabase.from("productos").update({ stock_minimo: minimo }).eq("comercio_id", a.comercio.id).eq("modo", "exacto").is("stock_minimo", null);
+  if (error) throw new Error(motivo(error, "guardar los mínimos"));
+  refresh();
+}
+
+// ---------------------------------------------------------------------
+// Clientes y fiado
+// ---------------------------------------------------------------------
+export async function guardarCliente(_: Resultado, d: FormData): Promise<Resultado & { id?: number; nombre?: string }> {
+  const { a, supabase } = await con("vender");
+  const nombre = txt(d, "nombre", 80);
+  if (!nombre) return { error: "Poné el nombre del cliente." };
+  const limite = num(d, "limite");
+  if (Number.isNaN(limite)) return { error: "El límite de fiado tiene que ser un número." };
+  const datos = { nombre, telefono: opc(d, "telefono", 30), documento: opc(d, "documento", 13), limite: limite ? Math.max(0, limite) : null, nota: opc(d, "nota", 200) };
+  const id = Number(d.get("id")) || null;
+  if (id) {
+    const { error } = await supabase.from("clientes").update(datos).eq("id", id).eq("comercio_id", a.comercio.id);
+    if (error) return { error: motivo(error, "guardar el cliente") };
+    refresh();
+    return { ok: "Cliente guardado.", id, nombre };
+  }
+  const { data, error } = await supabase.from("clientes").insert({ ...datos, comercio_id: a.comercio.id }).select("id").single();
+  if (error) return { error: motivo(error, "guardar el cliente") };
+  refresh();
+  return { ok: `Listo: sumaste a ${nombre}.`, id: data.id, nombre };
+}
+
+export async function borrarCliente(d: FormData) {
+  const { a, supabase } = await con("productos");
+  const id = Number(d.get("id"));
+  const { data: s } = await supabase.from("saldos_clientes").select("saldo").eq("cliente_id", id).maybeSingle();
+  if (s && Number(s.saldo) !== 0) throw new Error("No se puede borrar un cliente con saldo: primero dejá la cuenta en cero.");
+  const { error } = await supabase.from("clientes").delete().eq("id", id).eq("comercio_id", a.comercio.id);
+  if (error) throw new Error(motivo(error, "borrar el cliente"));
+  refresh();
+}
+
+export async function cobrarCliente(_: Resultado, d: FormData): Promise<Resultado> {
+  const { supabase } = await con("vender");
+  const monto = num(d, "monto");
+  if (!monto || Number.isNaN(monto) || monto <= 0) return { error: "Poné cuánto pagó." };
+  const { error } = await supabase.rpc("cobrar_cliente", { p_cliente: Number(d.get("cliente")), p_monto: monto, p_medio: medio(d), p_nota: opc(d, "nota", 120) });
+  if (error) return { error: motivo(error, "registrar el pago") };
+  refresh();
+  return { ok: "Pago registrado." };
+}
+
+// ---------------------------------------------------------------------
+// Caja
+// ---------------------------------------------------------------------
+export async function movimientoCaja(_: Resultado, d: FormData): Promise<Resultado> {
+  const { a, supabase } = await con("numeros");
+  const tipo = d.get("tipo") === "ingreso" ? "ingreso" : d.get("tipo") === "retiro" ? "retiro" : "gasto";
+  const monto = num(d, "monto");
+  const concepto = txt(d, "concepto", 120);
+  if (!monto || Number.isNaN(monto) || monto <= 0) return { error: "Poné el monto." };
+  if (!concepto) return { error: "Contá en pocas palabras qué fue." };
+  const { error } = await supabase.from("caja_movimientos").insert({ comercio_id: a.comercio.id, tipo, monto, medio_pago: medio(d), concepto, autor_id: a.usuario.id });
+  if (error) return { error: motivo(error, "anotar el movimiento") };
+  refresh();
+  return { ok: tipo === "ingreso" ? "Ingreso anotado." : tipo === "retiro" ? "Retiro anotado." : "Gasto anotado." };
+}
+
+export async function borrarMovimientoCaja(d: FormData) {
+  const { a, supabase } = await con("numeros");
+  const { error } = await supabase.from("caja_movimientos").delete().eq("id", Number(d.get("id"))).eq("comercio_id", a.comercio.id);
+  if (error) throw new Error(motivo(error, "borrar el movimiento"));
+  refresh();
+}
+
+export async function cerrarCaja(_: Resultado, d: FormData): Promise<Resultado> {
+  const { a, supabase } = await con("numeros");
+  const contado = num(d, "contado");
+  if (contado == null || Number.isNaN(contado) || contado < 0) return { error: "Poné cuánto efectivo contaste." };
+  const fondo = Math.max(0, num(d, "fondo") || 0);
+  const deja = Math.max(0, num(d, "deja") || 0);
+  const esperado = Number(d.get("esperado")) || 0;
+  let detalle: Record<string, unknown> = {};
+  try {
+    detalle = JSON.parse(String(d.get("detalle") ?? "{}"));
+  } catch {}
+  const { error } = await supabase.from("caja_cierres").insert({
+    comercio_id: a.comercio.id,
+    desde: String(d.get("desde")),
+    total_ventas: Number(d.get("total")) || 0,
+    fondo_inicial: fondo,
+    efectivo_esperado: esperado,
+    efectivo_contado: contado,
+    deja_en_caja: deja,
+    detalle: detalle as never,
+    nota: opc(d, "nota", 200),
+    autor_id: a.usuario.id,
+  });
+  if (error) return { error: motivo(error, "guardar el cierre") };
+  refresh();
+  const dif = contado - esperado;
+  return { ok: dif === 0 ? "Caja cerrada: cerró justo." : dif > 0 ? `Caja cerrada. Sobraron $${dif.toLocaleString("es-AR")}.` : `Caja cerrada. Faltaron $${(-dif).toLocaleString("es-AR")}.` };
+}
+
+// ---------------------------------------------------------------------
+// Tareas del día
+// ---------------------------------------------------------------------
+const MOMENTOS_OK: Momento[] = ["abrir", "dia", "cerrar"];
+const ROLES_OK: RolTarea[] = ["dueno", "encargado", "empleado"];
+
+export async function guardarTarea(_: Resultado, d: FormData): Promise<Resultado> {
+  const { a, supabase } = await con("productos");
+  const texto = txt(d, "texto", 90);
+  if (!texto) return { error: "Escribí qué hay que hacer." };
+  const porMes = d.get("frecuencia") === "mes";
+  const ds = dias(d);
+  if (!porMes && !ds.length) return { error: "Elegí al menos un día." };
+  const diaMes = Math.min(31, Math.max(1, Math.round(num(d, "dia_mes") || 1)));
+  const momento = MOMENTOS_OK.includes(d.get("momento") as Momento) ? (d.get("momento") as Momento) : "dia";
+  const rol = ROLES_OK.includes(d.get("rol") as RolTarea) ? (d.get("rol") as RolTarea) : null;
+  const datos = { texto, momento, rol, dias: porMes ? null : ds, dia_mes: porMes ? diaMes : null };
+  const id = Number(d.get("id")) || null;
+  const { error } = id
+    ? await supabase.from("tareas").update(datos).eq("id", id).eq("comercio_id", a.comercio.id)
+    : await supabase.from("tareas").insert({ ...datos, comercio_id: a.comercio.id });
+  if (error) return { error: motivo(error, "guardar la tarea") };
+  refresh();
+  return { ok: id ? "Tarea cambiada." : "Tarea guardada." };
+}
+
+export async function borrarTarea(d: FormData) {
+  const { a, supabase } = await con("productos");
+  const { error } = await supabase.from("tareas").delete().eq("id", Number(d.get("id"))).eq("comercio_id", a.comercio.id);
+  if (error) throw new Error(motivo(error, "borrar la tarea"));
+  refresh();
+}
+
+export async function sumarSugeridas(tareas: { texto: string; momento: Momento; dias?: number[]; dia_mes?: number; rol?: RolTarea }[]): Promise<Resultado> {
+  const { a, supabase } = await con("productos");
+  const filas = tareas.slice(0, 40).map((t) => ({
+    comercio_id: a.comercio.id,
+    texto: t.texto.slice(0, 90),
+    momento: MOMENTOS_OK.includes(t.momento) ? t.momento : ("dia" as Momento),
+    dias: t.dia_mes ? null : (t.dias ?? []).filter((x) => x >= 0 && x <= 6),
+    dia_mes: t.dia_mes ?? null,
+    rol: t.rol && ROLES_OK.includes(t.rol) ? t.rol : null,
+  }));
+  if (!filas.length) return { error: "Elegí al menos una." };
+  const { error } = await supabase.from("tareas").insert(filas);
+  if (error) return { error: motivo(error, "sumar las tareas") };
+  refresh();
+  return { ok: `Sumaste ${filas.length} ${filas.length === 1 ? "tarea" : "tareas"}.` };
+}
+
+export async function tildarTarea(tarea: number, dia: string, hecha: boolean): Promise<Resultado> {
+  const { a, supabase } = await con("vender");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return { error: "Fecha no válida." };
+  const { error } = hecha
+    ? await supabase.from("tareas_hechas").upsert(
+        { comercio_id: a.comercio.id, tarea_id: tarea, dia, hecha_por: a.usuario.id, quien: a.usuario.nombre.split(" ")[0] || null },
+        { onConflict: "tarea_id,dia", ignoreDuplicates: true },
+      )
+    : await supabase.from("tareas_hechas").delete().eq("tarea_id", tarea).eq("dia", dia).eq("comercio_id", a.comercio.id);
+  if (error) return { error: motivo(error, "anotar la tarea") };
+  refresh();
+  return {};
+}
+

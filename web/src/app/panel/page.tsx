@@ -5,6 +5,7 @@ import { Dato, Encabezado } from "@/components/panel/partes";
 import { IconoPanel } from "@/components/panel/iconos";
 import { disponibilidad, fechaAR, plata } from "@/lib/formato";
 import { accesoPanel, puede } from "@/lib/panel/acceso";
+import { hayQueReponer } from "@/lib/panel/gestion";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 
 export const metadata: Metadata = { title: "Resumen" };
@@ -16,6 +17,7 @@ const MOTIVO: Record<string, string> = {
   devolucion: "Volvió de una reserva",
   ajuste: "Cambio a mano",
   inicial: "Producto nuevo",
+  compra: "Compra al proveedor",
 };
 
 // Cómo viene el día, de un vistazo: lo que hay que atender y lo que falta.
@@ -48,6 +50,7 @@ export default async function Resumen() {
   const aRetirar = (reservas ?? []).filter((x) => x.estado === "aceptada").length;
   const estados = (productos ?? []).map((p) => disponibilidad(p, ahora));
   const sinStock = estados.filter((d) => d.tono === "no").length;
+  const reponer = (productos ?? []).filter(hayQueReponer).length;
   const sinConfirmar = estados.filter((d) => d.texto === "Stock sin confirmar").length;
   const nombre = a.usuario.nombre.split(" ")[0];
 
@@ -86,7 +89,7 @@ export default async function Resumen() {
           href="/panel/mostrador"
         />
         <Dato titulo="Reservas para responder" valor={String(pendientes)} detalle={`${aRetirar} para retirar`} href="/panel/reservas" alerta={pendientes > 0} />
-        <Dato titulo="Sin stock" valor={String(sinStock)} detalle="Los vecinos lo ven agotado" href="/panel/productos" alerta={sinStock > 0} />
+        <Dato titulo="Para reponer" valor={String(reponer)} detalle={`${sinStock} sin stock · bajo el mínimo`} href="/panel/reponer" alerta={reponer > 0} />
         <Dato titulo="Stock sin confirmar" valor={String(sinConfirmar)} detalle="Hace días que no se toca" href="/panel/productos" alerta={sinConfirmar > 0} />
       </div>
 

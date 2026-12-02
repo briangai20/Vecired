@@ -20,10 +20,13 @@ export const usuarioActual = cache(async (): Promise<Usuario | null> => {
   // La sesión siempre se lee en el pedido (Supabase compara su vencimiento con la hora actual).
   await connection();
   const supabase = await supabaseServidor();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  // getClaims verifica la firma de la sesión acá mismo (claves ES256 de
+  // Supabase), sin el viaje al servidor de Auth que hacía getUser en cada
+  // página: el panel responde más rápido.
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (!claims?.sub) return null;
+  const user = { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "" };
   const [{ data: perfil }, { data: admin }, { count: equipo }] = await Promise.all([
     supabase.from("perfiles").select("nombre, rol").eq("id", user.id).maybeSingle(),
     supabase.rpc("es_admin"),
@@ -31,7 +34,7 @@ export const usuarioActual = cache(async (): Promise<Usuario | null> => {
   ]);
   return {
     id: user.id,
-    email: user.email ?? "",
+    email: user.email,
     nombre: perfil?.nombre ?? "",
     rol: perfil?.rol ?? "comprador",
     admin: admin === true,
