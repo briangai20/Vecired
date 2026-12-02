@@ -1,5 +1,6 @@
 "use server";
 
+import { destinoSeguro } from "@/lib/destino-seguro";
 import { revisarAntibots } from "@/lib/antibots";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -31,10 +32,6 @@ function campoDelError(mensaje: string): Record<string, string> | undefined {
 }
 
 // Sólo rutas internas, para que nadie arme un link que mande a otro sitio.
-function destinoSeguro(v: FormDataEntryValue | null) {
-  const s = typeof v === "string" ? v : "";
-  return s.startsWith("/") && !s.startsWith("//") ? s : "/";
-}
 
 function traducir(mensaje: string) {
   const m = mensaje.toLowerCase();

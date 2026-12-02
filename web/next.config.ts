@@ -10,6 +10,38 @@ if (faltan.length) {
   );
 }
 
+// Protecciones del navegador para todas las páginas:
+// - no se puede meter VeciRed escondido dentro de otra página (engaños de clics);
+// - el navegador no interpreta archivos como algo que no son;
+// - no se pasan datos de la dirección a otros sitios;
+// - la página solo carga cosas de VeciRed y de los servicios que usa (Supabase,
+//   el mapa, la búsqueda de direcciones y el captcha de Cloudflare).
+const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const enDesarrollo = process.env.NODE_ENV !== "production";
+const CSP = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com${enDesarrollo ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  `img-src 'self' data: blob: ${supabase} https://images.unsplash.com`,
+  "font-src 'self' data:",
+  `connect-src 'self' ${supabase} ${supabase.replace("https://", "wss://")} https://tiles.openfreemap.org https://photon.komoot.io https://apis.datos.gob.ar https://challenges.cloudflare.com${enDesarrollo ? " ws://localhost:*" : ""}`,
+  "worker-src 'self' blob:",
+  "frame-src https://challenges.cloudflare.com",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+  ...(enDesarrollo ? [] : ["upgrade-insecure-requests"]),
+].join("; ");
+const SEGURIDAD = [
+  { key: "Content-Security-Policy", value: CSP },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // Ubicación y cámara (para leer códigos de barras) solo para VeciRed; nada de micrófono ni pagos.
+  { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=(), payment=(), usb=(), browsing-topics=()" },
+];
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
@@ -29,6 +61,7 @@ const nextConfig: NextConfig = {
   // así cada arreglo llega enseguida a los celulares.
   async headers() {
     return [
+      { source: "/:path*", headers: SEGURIDAD },
       {
         source: "/sw.js",
         headers: [
