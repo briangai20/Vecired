@@ -26,7 +26,8 @@ export function ListaMinimos({ productos, proveedores }: { productos: Fila[]; pr
       </div>
       <ul className="mt-2 divide-y divide-marino/10">
         {lista.slice(0, 300).map((p) => (
-          <li key={p.id}>
+          // La clave cambia con lo guardado, así la fila muestra lo nuevo (y no lo que tenía al abrir).
+          <li key={`${p.id}-${p.minimo}-${p.proveedor}`}>
             <form action={guardarMinimo} className="flex flex-wrap items-center gap-2 py-2 text-sm">
               <input type="hidden" name="producto" value={p.id} />
               <span className="min-w-0 flex-1 basis-48">

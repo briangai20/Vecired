@@ -4,11 +4,12 @@ import { redirect } from "next/navigation";
 import { BotonEnviar } from "@/components/boton-enviar";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
-import { cuantoPedir, enlaceWhatsapp, hayQueReponer, textoDias } from "@/lib/panel/gestion";
+import { cuantoPedir, hayQueReponer, hoyAR, textoDias } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { minimoParaTodos } from "../gestion-acciones";
 import { ListaMinimos } from "./lista-minimos";
+import { PedidoProveedor } from "./pedido";
 
 export const metadata: Metadata = { title: "Qué reponer" };
 
@@ -29,16 +30,16 @@ export default async function PaginaReponer() {
   const ps = productos ?? [];
   const provs = proveedores ?? [];
   const bajos = ps.filter(hayQueReponer);
+  const hoy = hoyAR().semana;
   const grupos = [
     ...provs.map((pv) => ({ pv, items: bajos.filter((p) => p.proveedor_id === pv.id) })),
     { pv: null, items: bajos.filter((p) => !provs.some((pv) => pv.id === p.proveedor_id)) },
-  ].filter((g) => g.items.length);
+  ]
+    .filter((g) => g.items.length)
+    // Primero el que pasa hoy.
+    .map((g) => ({ ...g, hoy: !!g.pv?.dias.includes(hoy) }))
+    .sort((x, y) => Number(y.hoy) - Number(x.hoy));
   const sinMinimo = ps.filter((p) => p.stock_minimo == null).length;
-
-  const pedido = (pv: (typeof provs)[number] | null, items: typeof bajos) =>
-    `Hola${pv?.contacto ? ` ${pv.contacto}` : ""}, te paso el pedido de ${a.comercio.nombre}:\n` +
-    items.map((p) => `• ${cuantoPedir(p)} × ${p.nombre}${p.codigo ? ` (${p.codigo})` : ""}`).join("\n") +
-    "\n¡Gracias!";
 
   return (
     <>
@@ -54,7 +55,7 @@ export default async function PaginaReponer() {
 
       {sinMinimo ? (
         <div className="caja mb-4 flex flex-wrap items-center gap-3 border-l-4 border-naranja p-4">
-          <p className="min-w-0 flex-1 text-sm">
+          <p className="min-w-0 flex-1 basis-64 text-sm">
             <b>{sinMinimo === 1 ? "1 producto no tiene" : `${sinMinimo} productos no tienen`} stock mínimo.</b> Sin mínimo, te avisamos recién cuando se termina; con mínimo,
             antes.
           </p>
@@ -72,11 +73,14 @@ export default async function PaginaReponer() {
 
       {grupos.length ? (
         <div className="grid items-start gap-4 lg:grid-cols-2">
-          {grupos.map(({ pv, items }) => (
-            <section key={pv?.id ?? "sin"} className="caja p-4 sm:p-5">
+          {grupos.map(({ pv, items, hoy: pasaHoy }) => (
+            <section key={pv?.id ?? "sin"} className={`caja p-4 sm:p-5 ${pasaHoy ? "ring-2 ring-[#25d366]/50" : ""}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h2 className="text-base font-bold">{pv ? pv.nombre : "Sin proveedor asignado"}</h2>
+                  <h2 className="flex flex-wrap items-center gap-2 text-base font-bold">
+                    {pv ? pv.nombre : "Sin proveedor asignado"}
+                    {pasaHoy ? <span className="rounded-full bg-[#15803d]/12 px-2 py-0.5 text-xs font-semibold text-[#15803d]">Pasa hoy</span> : null}
+                  </h2>
                   {pv ? (
                     <p className="text-xs text-marino/60">
                       {[pv.contacto, pv.whatsapp, pv.dias.length ? `pasa ${textoDias(pv.dias).toLowerCase()}` : null].filter(Boolean).join(" · ")}
@@ -87,30 +91,11 @@ export default async function PaginaReponer() {
                 </div>
                 <span className="shrink-0 rounded-full bg-[#c2410c]/10 px-2 py-0.5 text-xs font-bold text-[#c2410c]">{items.length}</span>
               </div>
-              <ul className="mt-3 divide-y divide-marino/10">
-                {items.map((p) => (
-                  <li key={p.id} className="flex items-center gap-3 py-2 text-sm">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">{p.nombre}</p>
-                      <p className="text-xs text-marino/60">
-                        {(p.stock ?? 0) <= 0 ? <b className="text-[#c92a2a]">Sin stock</b> : `Quedan ${p.stock}`} · {p.stock_minimo != null ? `mínimo ${p.stock_minimo}` : "sin mínimo"}
-                        {p.activo ? "" : " · oculto en la web"}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-right text-xs">
-                      Pedir <b className="text-base">{cuantoPedir(p)}</b>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <a
-                href={enlaceWhatsapp(pv?.whatsapp, pedido(pv, items))}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#25d366] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1ebe5a]"
-              >
-                Mandar pedido por WhatsApp
-              </a>
+              <PedidoProveedor
+                comercio={a.comercio.nombre}
+                proveedor={pv ? { id: pv.id, contacto: pv.contacto, whatsapp: pv.whatsapp } : null}
+                items={items.map((p) => ({ id: p.id, nombre: p.nombre, codigo: p.codigo, stock: p.stock ?? 0, minimo: p.stock_minimo, activo: p.activo, sugerido: cuantoPedir(p) }))}
+              />
             </section>
           ))}
         </div>

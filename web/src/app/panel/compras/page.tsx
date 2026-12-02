@@ -14,13 +14,20 @@ import { NuevaCompra } from "./nueva-compra";
 export const metadata: Metadata = { title: "Compras y proveedores" };
 
 // Cargar lo que trae el proveedor (el stock sube solo) y la lista de proveedores.
-export default async function PaginaCompras({ searchParams }: { searchParams: Promise<{ proveedor?: string }> }) {
+export default async function PaginaCompras({ searchParams }: { searchParams: Promise<{ proveedor?: string; pedido?: string }> }) {
   const r = await accesoPanel();
   if ("falta" in r) redirect("/panel");
   const a = r.acceso;
   const estado = estadoSeccion(a, SECCIONES.find((s) => s.id === "compras")!);
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
-  const { proveedor: elegido } = await searchParams;
+  const { proveedor: elegido, pedido: pedidoTxt } = await searchParams;
+  // Lo que se pidió desde "Qué reponer" (id x cantidad), para cargarlo de una.
+  const pedido = (pedidoTxt ?? "")
+    .split(",")
+    .map((x) => x.split("x").map(Number))
+    .filter(([id, n]) => id > 0 && n > 0 && n < 100000)
+    .slice(0, 200)
+    .map(([id, n]) => ({ id, cantidad: Math.round(n) }));
   const supabase = await supabaseServidor();
   const [{ data: productos }, { data: proveedores }, { data: compras }, { data: costos }] = await Promise.all([
     supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, modo, proveedor_id").eq("comercio_id", a.comercio.id).order("nombre").limit(5000),
@@ -49,7 +56,9 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
           <h2 className="mb-3 text-base font-bold">Nueva compra</h2>
           {ps.length ? (
             <NuevaCompra
+              key={pedidoTxt ?? "nueva"}
               inicial={Number(elegido) || null}
+              pedido={pedido}
               proveedores={provs.map((p) => ({ id: p.id, nombre: p.nombre }))}
               productos={ps.map((p) => ({
                 id: p.id,

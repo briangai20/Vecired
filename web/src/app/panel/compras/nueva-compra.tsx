@@ -9,11 +9,17 @@ type Producto = { id: number; nombre: string; codigo: string | null; stock: numb
 type Linea = { producto: Producto; cantidad: number; costo: number };
 
 // Cargar lo que trajo el proveedor: el stock sube solo (también en la web).
-export function NuevaCompra({ productos, proveedores, inicial }: { productos: Producto[]; proveedores: { id: number; nombre: string }[]; inicial?: number | null }) {
-  const [proveedor, setProveedor] = useState<number | null>(inicial ?? proveedores[0]?.id ?? null);
+export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { productos: Producto[]; proveedores: { id: number; nombre: string }[]; inicial?: number | null; pedido?: { id: number; cantidad: number }[] }) {
+  const [proveedor, setProveedor] = useState<number | null>(inicial ?? (pedido.length ? null : (proveedores[0]?.id ?? null)));
   const [remito, setRemito] = useState("");
   const [busca, setBusca] = useState("");
-  const [lineas, setLineas] = useState<Linea[]>([]);
+  // Si viene de un pedido, arranca con lo que se pidió (se corrige si trajo otra cosa).
+  const [lineas, setLineas] = useState<Linea[]>(() =>
+    pedido.flatMap(({ id, cantidad }) => {
+      const p = productos.find((x) => x.id === id);
+      return p ? [{ producto: p, cantidad, costo: p.ultimoCosto ?? 0 }] : [];
+    }),
+  );
   const [aviso, setAviso] = useState<{ tono: "bien" | "mal"; texto: string } | null>(null);
   const [guardando, empezar] = useTransition();
 
@@ -50,6 +56,8 @@ export function NuevaCompra({ productos, proveedores, inicial }: { productos: Pr
       if (r.error) return setAviso({ tono: "mal", texto: r.error });
       setLineas([]);
       setRemito("");
+      // Que al recargar no vuelva a aparecer el pedido ya cargado.
+      if (pedido.length) window.history.replaceState(null, "", "/panel/compras");
       setAviso({ tono: "bien", texto: r.ok ?? "Compra registrada." });
     });
   }
