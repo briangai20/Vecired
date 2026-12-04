@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { plata } from "@/lib/formato";
+import { precioNuevo } from "@/lib/panel/precios";
 import { cambiarPrecios } from "../../gestion-acciones";
 
 export type ProductoPrecio = {
@@ -23,15 +24,6 @@ const REDONDEOS = [
   { valor: 100, texto: "A $100" },
 ];
 const DE_A = 30; // filas que se ven al principio
-
-// Precio nuevo: el porcentaje y después el redondeo (para arriba si sube, al
-// más cercano si baja). Primero se corta en centavos, porque 1000 × 1,1 da
-// 1100,0000000000002 y redondear para arriba lo pasaría a 1101.
-function precioNuevo(precio: number, porcentaje: number, paso: number) {
-  const crudo = Math.round(precio * (1 + porcentaje / 100) * 100) / 100;
-  const n = porcentaje >= 0 ? Math.ceil(crudo / paso) * paso : Math.round(crudo / paso) * paso;
-  return Math.max(0, n);
-}
 
 export function SubirPrecios({ productos, proveedores, proveedorInicial }: { productos: ProductoPrecio[]; proveedores: { id: number; nombre: string }[]; proveedorInicial: string }) {
   const [proveedor, setProveedor] = useState(proveedorInicial);

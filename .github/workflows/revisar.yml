@@ -1,4 +1,4 @@
-# Revisa cada cambio que se sube a GitHub: errores de código, tipos y build.
+# Revisa cada cambio que se sube a GitHub: errores de código, tipos, pruebas y build.
 # Si algo falla, el cambio aparece con una ✗ roja en GitHub.
 name: Revisar la app
 
@@ -31,5 +31,7 @@ jobs:
         run: npx eslint src
       - name: Tipos (TypeScript)
         run: npx next typegen && npx tsc --noEmit
+      - name: Pruebas de las cuentas (Vitest)
+        run: npm test
       - name: Build de producción
         run: npx next build

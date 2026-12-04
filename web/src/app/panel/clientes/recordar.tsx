@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { plata } from "@/lib/formato";
-import { DIAS_FIADO_VIEJO } from "@/lib/panel/fiado";
+import { DIAS_FIADO_VIEJO, mensajeFiado, type Tono } from "@/lib/panel/fiado";
 import { enlaceWhatsapp } from "@/lib/panel/gestion";
 
 // Recordarle el fiado a un cliente por WhatsApp: el mensaje se arma solo
@@ -32,19 +31,6 @@ const useGuardado = (clave: string) =>
 function haceCuanto(fecha: string) {
   const dias = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(fecha).setHours(0, 0, 0, 0)) / DIA);
   return dias <= 0 ? "hoy" : dias === 1 ? "ayer" : `hace ${dias} días`;
-}
-
-const fechaLarga = (f: string) => new Date(f).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "long" });
-
-type Tono = "amable" | "firme";
-
-function mensajeFiado(d: { nombre: string; comercio: string; saldo: number; desde: string | null; dias: number; alias: string; tono: Tono }) {
-  const nombre = d.nombre.trim().split(/\s+/)[0] ?? "";
-  const desde = d.desde ? ` desde el ${fechaLarga(d.desde)}` : "";
-  const alias = d.alias.trim() ? `\nSi te queda más cómodo transferir, el alias es ${d.alias.trim()}.` : "";
-  if (d.tono === "firme")
-    return `Hola ${nombre}, te escribo de ${d.comercio}. Tenés un saldo pendiente de ${plata(d.saldo)}${desde}${d.dias > 1 ? ` (hace ${d.dias} días)` : ""}. ¿Me decís cuándo podés pasar a cancelarlo?${alias}\nGracias.`;
-  return `¡Hola ${nombre}! ¿Cómo andás? Te escribo de ${d.comercio}. Te paso el saldo de tu cuenta: son ${plata(d.saldo)}${desde}. Cuando puedas, pasá a abonarlo.${alias}\n¡Gracias!`;
 }
 
 export function RecordarFiado({

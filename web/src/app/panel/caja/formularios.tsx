@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { plata } from "@/lib/formato";
 import { MEDIOS } from "@/lib/panel/gestion";
+import { diferenciaCierre, efectivoEsperado } from "@/lib/panel/caja";
 import { cerrarCaja, movimientoCaja } from "../gestion-acciones";
 
 // Anotar un gasto, un retiro o un ingreso de plata a la caja.
@@ -96,9 +97,9 @@ function CamposCierre({
 }: DatosCierre & { accion: (d: FormData) => void; guardando: boolean; error?: string }) {
   const [fondoTxt, setFondo] = useState(String(fondo));
   const [contado, setContado] = useState("");
-  const esperado = efectivoTurno + (Number(fondoTxt) || 0);
+  const esperado = efectivoEsperado(efectivoTurno, Number(fondoTxt) || 0);
   const nContado = contado === "" ? null : Number(contado);
-  const dif = nContado == null || Number.isNaN(nContado) ? null : nContado - esperado;
+  const dif = nContado == null || Number.isNaN(nContado) ? null : diferenciaCierre(nContado, esperado);
   return (
     <form action={accion} className="space-y-2 text-xs">
       <input type="hidden" name="desde" value={desde} />

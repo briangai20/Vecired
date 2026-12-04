@@ -5,6 +5,7 @@ import { BotonEnviar } from "@/components/boton-enviar";
 import { Bloqueado, Dato, Encabezado } from "@/components/panel/partes";
 import { fechaAR, plata } from "@/lib/formato";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
+import { cuentaTurno } from "@/lib/panel/caja";
 import { MEDIOS, nombreMedio } from "@/lib/panel/gestion";
 import { nombreMes } from "@/lib/panel/planilla";
 import { SECCIONES } from "@/lib/panel/secciones";
@@ -56,34 +57,7 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
   ]);
 
   // Caja del turno
-  const porMedio: Record<string, number> = {};
-  const suma = (m: string, n: number) => (porMedio[m] = (porMedio[m] ?? 0) + n);
-  let vendido = 0;
-  let fiado = 0;
-  for (const v of ventasTurno ?? []) {
-    vendido += Number(v.total);
-    if (v.medio_pago === "fiado") fiado += Number(v.total);
-    else suma(v.medio_pago, Number(v.total));
-  }
-  let cobrado = 0;
-  for (const m of cobros ?? []) {
-    cobrado += -Number(m.monto);
-    suma(m.medio_pago ?? "efectivo", -Number(m.monto));
-  }
-  let salidas = 0;
-  let entradas = 0;
-  for (const m of movsCaja ?? []) {
-    const n = Number(m.monto);
-    if (m.tipo === "ingreso") {
-      entradas += n;
-      suma(m.medio_pago, n);
-    } else {
-      salidas += n;
-      suma(m.medio_pago, -n);
-    }
-  }
-  const efectivoTurno = porMedio.efectivo ?? 0;
-  const entro = vendido - fiado + cobrado + entradas - salidas;
+  const { porMedio, vendido, fiado, cobrado, entradas, salidas, entro, efectivo: efectivoTurno } = cuentaTurno({ ventas: ventasTurno ?? [], cobros: cobros ?? [], movimientos: movsCaja ?? [] });
   const fondo = ultimo ? Number(ultimo.deja_en_caja) : 0;
 
   // Ventas del día elegido

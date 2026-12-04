@@ -1,6 +1,8 @@
 // Piezas compartidas de la gestión del comercio (mostrador, caja, fiado,
 // reponer, tareas). Sin nada del servidor: lo usan páginas y componentes.
 
+import { numeroWhatsapp } from "@/lib/whatsapp";
+
 export type Medio = "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro";
 export const MEDIOS: { v: Medio; t: string; icono: string }[] = [
   { v: "efectivo", t: "Efectivo", icono: "💵" },
@@ -79,11 +81,11 @@ export const SUGERIDAS: { texto: string; momento: Momento; dias?: number[]; dia_
   { texto: "Pagar el monotributo o los impuestos del mes", momento: "dia", dia_mes: 18, rol: "dueno" },
 ];
 
-// Teléfono para wa.me (Argentina): solo números, con 549 adelante.
+// Chat de WhatsApp con el mensaje escrito. El número se arma como en el sitio
+// (lib/whatsapp.ts: 011 15 4444-5555 → 5491144445555). Sin teléfono, o si no
+// tiene las cifras de un celular argentino, WhatsApp abre para elegir el contacto
+// (mejor que mandarle el mensaje a un número equivocado).
 export function enlaceWhatsapp(tel: string | null | undefined, texto: string) {
-  let n = String(tel ?? "").replace(/\D/g, "");
-  if (!n) return `https://wa.me/?text=${encodeURIComponent(texto)}`;
-  if (n.startsWith("0")) n = n.slice(1);
-  if (!n.startsWith("54")) n = "549" + n.replace(/^15/, "");
-  return `https://wa.me/${n}?text=${encodeURIComponent(texto)}`;
+  const n = numeroWhatsapp(tel);
+  return `https://wa.me/${n ?? ""}?text=${encodeURIComponent(texto)}`;
 }

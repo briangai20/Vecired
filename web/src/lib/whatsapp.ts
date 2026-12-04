@@ -17,7 +17,8 @@ export function numeroWhatsapp(v: string | null | undefined): string | null {
       }
     }
   }
-  return d.length === 10 ? `549${d}` : null;
+  // Los códigos de área empiezan con 11, 2 o 3 ("15 4444-5555" no tiene código de área).
+  return d.length === 10 && /^(11|2|3)/.test(d) ? `549${d}` : null;
 }
 
 /** Link para abrir el chat, con un mensaje ya escrito. */

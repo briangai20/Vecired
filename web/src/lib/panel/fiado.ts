@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/tipos";
+import { plata } from "@/lib/formato";
 import { todas } from "@/lib/supabase/todas";
 
 // Sirve con el cliente del usuario o con el de administrador (resumen de los lunes).
@@ -58,4 +59,18 @@ export async function deudores(supabase: Cliente, comercio: number) {
       return [s.cliente_id, { saldo: Number(s.saldo), desde, dias: desde ? diasDesde(desde) : 0 }];
     }),
   );
+}
+
+// Mensaje para recordarle el fiado a un cliente por WhatsApp (clientes/recordar.tsx).
+const fechaLarga = (f: string) => new Date(f).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "long" });
+
+export type Tono = "amable" | "firme";
+
+export function mensajeFiado(d: { nombre: string; comercio: string; saldo: number; desde: string | null; dias: number; alias: string; tono: Tono }) {
+  const nombre = d.nombre.trim().split(/\s+/)[0] ?? "";
+  const desde = d.desde ? ` desde el ${fechaLarga(d.desde)}` : "";
+  const alias = d.alias.trim() ? `\nSi te queda más cómodo transferir, el alias es ${d.alias.trim()}.` : "";
+  if (d.tono === "firme")
+    return `Hola ${nombre}, te escribo de ${d.comercio}. Tenés un saldo pendiente de ${plata(d.saldo)}${desde}${d.dias > 1 ? ` (hace ${d.dias} días)` : ""}. ¿Me decís cuándo podés pasar a cancelarlo?${alias}\nGracias.`;
+  return `¡Hola ${nombre}! ¿Cómo andás? Te escribo de ${d.comercio}. Te paso el saldo de tu cuenta: son ${plata(d.saldo)}${desde}. Cuando puedas, pasá a abonarlo.${alias}\n¡Gracias!`;
 }
