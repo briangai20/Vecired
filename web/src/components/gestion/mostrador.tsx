@@ -7,6 +7,7 @@ import Link from "next/link";
 import { enlaceWhatsapp, MEDIOS, nombreMedio } from "@/lib/panel/gestion";
 import { anularVenta, registrarVenta, type ItemVenta, type MedioPago } from "@/app/(sitio)/comerciante/acciones";
 import { guardarCliente } from "@/app/panel/gestion-acciones";
+import { BotonLector } from "./lector-codigo";
 
 export type ProductoMostrador = {
   id: number;
@@ -116,6 +117,15 @@ export function Mostrador({
     if (filtrados.length === 1) return agregar(filtrados[0], true);
   }
 
+  // Con la cámara: suma el producto con ese código (devuelve su nombre para el aviso).
+  function porCamara(codigo: string) {
+    const t = normalizar(codigo).replace(/s/g, "");
+    const p = productos.find((x) => x.codigo && normalizar(x.codigo).replace(/s/g, "") === t);
+    if (!p) return null;
+    agregar(p);
+    return p.nombre;
+  }
+
   const cambiar = (clave: string, cambio: Partial<Linea>) => setLineas((ls) => ls.map((l) => (l.clave === clave ? { ...l, ...cambio } : l)));
   const sacar = (clave: string) => setLineas((ls) => ls.filter((l) => l.clave !== clave));
 
@@ -186,6 +196,7 @@ export function Mostrador({
         <label className="block text-xs text-(--t-suave)" htmlFor="buscar-mostrador">
           Tocá un producto para sumarlo, buscalo o leé el código de barras
         </label>
+        <div className="mt-1 flex gap-2">
         <input
           id="buscar-mostrador"
           ref={campo}
@@ -200,8 +211,10 @@ export function Mostrador({
           }}
           autoComplete="off"
           placeholder="Nombre, marca o código…"
-          className="campo mt-1 text-base"
+          className="campo min-w-0 flex-1 text-base"
         />
+        <BotonLector onCodigo={porCamara} className="flex shrink-0 items-center gap-1.5 rounded-xl border border-marino/20 bg-white px-3 text-sm font-semibold text-marino hover:bg-marino/5" />
+        </div>
         {rubros.length > 1 ? (
           <div className="sin-barra -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1" role="radiogroup" aria-label="Rubro">
             {[["", `Todos (${productos.length})`] as const, ...rubros.map(([r, n]) => [r, `${r} (${n})`] as const)].map(([r, t]) => (

@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { coincideExacto, normalizar, palabrasBuscadas } from "@/lib/busqueda";
 import { plata } from "@/lib/formato";
+import { BotonLector } from "@/components/gestion/lector-codigo";
 import { registrarCompra } from "../gestion-acciones";
 
 type Producto = { id: number; nombre: string; codigo: string | null; stock: number | null; exacto: boolean; proveedor: number | null; ultimoCosto: number | null };
@@ -42,6 +43,14 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
     setAviso(null);
     setLineas((ls) => (ls.some((l) => l.producto.id === p.id) ? ls.map((l) => (l.producto.id === p.id ? { ...l, cantidad: l.cantidad + 1 } : l)) : [...ls, { producto: p, cantidad: 1, costo: p.ultimoCosto ?? 0 }]));
     setBusca("");
+  }
+  // Con la cámara: suma una unidad del producto con ese código.
+  function porCamara(codigo: string) {
+    const t = normalizar(codigo).replace(/s/g, "");
+    const p = productos.find((x) => x.codigo && normalizar(x.codigo).replace(/s/g, "") === t);
+    if (!p) return null;
+    sumar(p);
+    return p.nombre;
   }
   const cambiar = (id: number, c: Partial<Linea>) => setLineas((ls) => ls.map((l) => (l.producto.id === id ? { ...l, ...c } : l)));
   const total = lineas.reduce((t, l) => t + l.cantidad * l.costo, 0);
@@ -83,9 +92,9 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
       </div>
 
       <label className="mt-3 block text-xs" htmlFor="buscar-compra">
-        Producto: escribí el nombre o el código, o leelo con la pistola
+        Producto: escribí el nombre o el código, o leelo con la pistola o la cámara
       </label>
-      <div className="relative mt-1">
+      <div className="relative mt-1 flex flex-wrap gap-2">
         <input
           id="buscar-compra"
           type="search"
@@ -99,8 +108,9 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
           }}
           autoComplete="off"
           placeholder="Ej.: yerba o 7790…"
-          className="campo"
+          className="campo min-w-0 flex-1"
         />
+        <BotonLector onCodigo={porCamara} className="flex shrink-0 items-center gap-1.5 rounded-xl border border-marino/20 bg-white px-3 text-sm font-semibold text-marino hover:bg-marino/5" />
         {sugeridos.length ? (
           <ul className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-xl border border-marino/15 bg-white py-1 text-sm text-marino shadow-xl">
             {sugeridos.map((p) => (
@@ -113,7 +123,7 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
             ))}
           </ul>
         ) : busca.trim() ? (
-          <p className="mt-1 text-xs text-marino/60">No hay productos con eso. Cargalo primero en Productos y stock.</p>
+          <p className="basis-full text-xs text-marino/60">No hay productos con eso. Cargalo primero en Productos y stock.</p>
         ) : null}
       </div>
 

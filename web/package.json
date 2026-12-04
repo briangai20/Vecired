@@ -7,12 +7,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "predev": "node scripts/copiar-worker-mapa.mjs",
-    "prebuild": "node scripts/copiar-worker-mapa.mjs"
+    "predev": "node scripts/copiar-worker-mapa.mjs && node scripts/copiar-lector.mjs",
+    "prebuild": "node scripts/copiar-worker-mapa.mjs && node scripts/copiar-lector.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.118.0",
+    "barcode-detector": "^3.2.5",
     "maplibre-gl": "^6.15.0",
     "next": "16.4.6",
     "papaparse": "^5.7.0",

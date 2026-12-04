@@ -43,3 +43,5 @@ next-env.d.ts
 
 # Se copia de node_modules en cada dev/build (scripts/copiar-worker-mapa.mjs)
 /public/maplibre/
+# Igual el lector de códigos (scripts/copiar-lector.mjs)
+/public/lector/
