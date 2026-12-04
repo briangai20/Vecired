@@ -229,6 +229,18 @@ export type Database = {
         Update: never
         Relationships: [{ foreignKeyName: "venta_items_venta_id_fkey"; columns: ["venta_id"]; isOneToOne: false; referencedRelation: "ventas"; referencedColumns: ["id"] }]
       }
+      devoluciones: {
+        Row: { id: number; comercio_id: number; venta_id: number; total: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro" | "cuenta"; motivo: string | null; autor_id: string | null; creada_en: string }
+        Insert: never
+        Update: never
+        Relationships: [{ foreignKeyName: "devoluciones_venta_id_fkey"; columns: ["venta_id"]; isOneToOne: false; referencedRelation: "ventas"; referencedColumns: ["id"] }]
+      }
+      devolucion_items: {
+        Row: { id: number; devolucion_id: number; venta_item_id: number; producto_id: number | null; nombre: string; cantidad: number; precio_unitario: number; al_stock: boolean }
+        Insert: never
+        Update: never
+        Relationships: [{ foreignKeyName: "devolucion_items_devolucion_id_fkey"; columns: ["devolucion_id"]; isOneToOne: false; referencedRelation: "devoluciones"; referencedColumns: ["id"] }]
+      }
       proveedores: {
         Row: { id: number; comercio_id: number; nombre: string; contacto: string | null; whatsapp: string | null; dias: number[]; nota: string | null; creado_en: string }
         Insert: { comercio_id: number; nombre: string; contacto?: string | null; whatsapp?: string | null; dias?: number[]; nota?: string | null }
@@ -254,7 +266,7 @@ export type Database = {
         Relationships: []
       }
       cuenta_movimientos: {
-        Row: { id: number; comercio_id: number; cliente_id: number; tipo: "fiado" | "pago" | "anulacion"; monto: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro" | null; venta_id: number | null; nota: string | null; autor_id: string | null; creado_en: string }
+        Row: { id: number; comercio_id: number; cliente_id: number; tipo: "fiado" | "pago" | "anulacion" | "devolucion"; monto: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro" | null; venta_id: number | null; nota: string | null; autor_id: string | null; creado_en: string }
         Insert: never
         Update: never
         Relationships: [{ foreignKeyName: "cuenta_movimientos_cliente_id_fkey"; columns: ["cliente_id"]; isOneToOne: false; referencedRelation: "clientes"; referencedColumns: ["id"] }]
@@ -807,6 +819,7 @@ export type Database = {
         Returns: { venta_id: number; numero: number; total: number; faltantes: number }[]
       }
       anular_venta: { Args: { p_venta: number }; Returns: undefined }
+      devolver_venta: { Args: { p_venta: number; p_items: Json; p_medio: string; p_motivo?: string | null }; Returns: { devolucion_id: number; total: number }[] }
       registrar_compra: { Args: { p_comercio: number; p_proveedor: number | null; p_remito: string; p_items: Json }; Returns: number }
       cobrar_cliente: { Args: { p_cliente: number; p_monto: number; p_medio: string; p_nota?: string | null }; Returns: undefined }
       // Consultas rápidas del panel (supabase/33_consultas_rapidas.sql).

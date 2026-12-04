@@ -44,7 +44,7 @@ const hoja = (sheet: string, encabezado: string[], filas: Row[], anchos: number[
 export async function armarPlanilla(supabase: Cliente, comercio: { id: number; nombre: string }, mes: string) {
   const { desde, hasta } = rangoMes(mes);
   const c = comercio.id;
-  const [ventas, reservas, compras, cuenta, caja, cierres] = await Promise.all([
+  const [ventas, reservas, compras, cuenta, caja, cierres, devoluciones] = await Promise.all([
     todas((d, h) =>
       supabase
         .from("ventas")
@@ -98,6 +98,16 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
         .order("hasta")
         .range(d, h),
     ),
+    todas((d, h) =>
+      supabase
+        .from("devoluciones")
+        .select("id, total, medio_pago, motivo, creada_en, venta:ventas(numero), devolucion_items(nombre, cantidad, precio_unitario, al_stock)")
+        .eq("comercio_id", c)
+        .gte("creada_en", desde)
+        .lt("creada_en", hasta)
+        .order("id")
+        .range(d, h),
+    ),
   ]);
 
   const validas = ventas.filter((v) => !v.anulada_en);
@@ -126,6 +136,8 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
     ...[...porMedio].sort((x, y) => y[1].total - x[1].total).map(([m, x]): Row => [txt(nombreMedio(m)), num(x.n), plata(x.total)]),
     [{ value: "Total vendido", fontWeight: "bold" }, num(validas.length), { value: suma(validas.map((v) => Number(v.total))), type: Number, format: PLATA, fontWeight: "bold" }],
     [txt("Anuladas (no suman)"), num(anuladas.length), plata(suma(anuladas.map((v) => Number(v.total))))],
+    [txt("Devoluciones en el mes (restan)"), num(devoluciones.length), plata(-suma(devoluciones.map((x) => Number(x.total))))],
+    [{ value: "Vendido menos devoluciones", fontWeight: "bold" }, null, { value: suma(validas.map((v) => Number(v.total))) - suma(devoluciones.map((x) => Number(x.total))), type: Number, format: PLATA, fontWeight: "bold" }],
     [],
     [titulo("Fiado"), titulo("Cantidad"), titulo("Total")],
     [txt("Fiado en el mes"), num(fiados.length), plata(suma(fiados.map((m) => Number(m.monto))))],
@@ -167,6 +179,24 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
       [8, 18, 36, 10, 15, 14, 10],
     ),
     hoja(
+      "Devoluciones",
+      ["Fecha", "Venta N.º", "Producto", "Cantidad", "Precio unitario", "Subtotal", "Volvió al stock", "Se devolvió por", "Motivo"],
+      devoluciones.flatMap((x) =>
+        x.devolucion_items.map((i): Row => [
+          fecha(x.creada_en),
+          num(x.venta?.numero ?? null),
+          txt(i.nombre),
+          num(i.cantidad),
+          plata(i.precio_unitario),
+          plata(Number(i.cantidad) * Number(i.precio_unitario)),
+          txt(i.al_stock ? "Sí" : "No"),
+          txt(x.medio_pago === "cuenta" ? "Cuenta del cliente" : nombreMedio(x.medio_pago)),
+          txt(x.motivo),
+        ]),
+      ),
+      [18, 10, 36, 10, 15, 14, 14, 18, 30],
+    ),
+    hoja(
       "Reservas VeciRed",
       ["Reserva", "Pedido", "Retirada", "Producto", "Cantidad", "Precio unitario", "Descuento", "Total", "Pago"],
       reservas.map((r) => [
@@ -205,7 +235,7 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
       cuenta.map((m) => [
         fecha(m.creado_en),
         txt(m.cliente?.nombre),
-        txt(m.tipo === "pago" ? "Pagó" : m.tipo === "anulacion" ? "Venta anulada" : "Fiado"),
+        txt(m.tipo === "pago" ? "Pagó" : m.tipo === "anulacion" ? "Venta anulada" : m.tipo === "devolucion" ? "Devolución" : "Fiado"),
         txt(m.medio_pago ? nombreMedio(m.medio_pago) : null),
         plata(m.monto),
         num(m.venta_id ? (numeroVenta.get(m.venta_id) ?? null) : null),

@@ -17,7 +17,7 @@ export function CamposPermisos({ rol: rolInicial = "empleado", permisos = [] }: 
       <div role="radiogroup" aria-label="Rol" className="grid gap-2 sm:grid-cols-2">
         {[
           { v: "empleado", t: "Empleado", d: "Vende en el mostrador y atiende reservas, preguntas y reseñas." },
-          { v: "encargado", t: "Encargado", d: "Lo del empleado, más productos, stock, ofertas y anular ventas." },
+          { v: "encargado", t: "Encargado", d: "Lo del empleado, más productos, stock, ofertas, anular ventas y hacer devoluciones." },
         ].map((o) => (
           <label key={o.v} className="flex cursor-pointer items-start gap-2 rounded-xl border border-marino/15 p-3 has-[:checked]:border-naranja has-[:checked]:bg-naranja/10">
             <input type="radio" name="rol" value={o.v} checked={rol === o.v} onChange={() => setRol(o.v as typeof rol)} className="mt-1 accent-[#d9480f]" />

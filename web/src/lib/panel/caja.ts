@@ -4,8 +4,9 @@
 type Venta = { total: number | string; medio_pago: string };
 type Cobro = { monto: number | string; medio_pago: string | null }; // pagos de fiado: el monto viene en negativo
 type Movimiento = { tipo: "gasto" | "retiro" | "ingreso"; monto: number | string; medio_pago: string };
+type Devolucion = { total: number | string; medio_pago: string }; // "cuenta": no sale plata de la caja
 
-export function cuentaTurno({ ventas, cobros, movimientos }: { ventas: Venta[]; cobros: Cobro[]; movimientos: Movimiento[] }) {
+export function cuentaTurno({ ventas, cobros, movimientos, devoluciones = [] }: { ventas: Venta[]; cobros: Cobro[]; movimientos: Movimiento[]; devoluciones?: Devolucion[] }) {
   const porMedio: Record<string, number> = {};
   const suma = (m: string, n: number) => (porMedio[m] = (porMedio[m] ?? 0) + n);
   let vendido = 0;
@@ -33,6 +34,13 @@ export function cuentaTurno({ ventas, cobros, movimientos }: { ventas: Venta[]; 
       suma(m.medio_pago, -n);
     }
   }
+  // Lo que se le devolvió al cliente (lo que fue a su cuenta no sale de la caja).
+  let devuelto = 0;
+  for (const d of devoluciones) {
+    if (d.medio_pago === "cuenta") continue;
+    devuelto += Number(d.total);
+    suma(d.medio_pago, -Number(d.total));
+  }
   return {
     porMedio,
     vendido,
@@ -40,8 +48,9 @@ export function cuentaTurno({ ventas, cobros, movimientos }: { ventas: Venta[]; 
     cobrado,
     entradas,
     salidas,
+    devuelto,
     // Lo que entró a la caja en el turno, por cualquier medio.
-    entro: vendido - fiado + cobrado + entradas - salidas,
+    entro: vendido - fiado + cobrado + entradas - salidas - devuelto,
     // El efectivo que se movió en el turno (sin el fondo con el que abrió).
     efectivo: porMedio.efectivo ?? 0,
   };

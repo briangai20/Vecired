@@ -34,7 +34,7 @@ describe("cuentaTurno", () => {
   });
 
   it("sin movimientos da todo en cero", () => {
-    expect(cuentaTurno({ ventas: [], cobros: [], movimientos: [] })).toEqual({ porMedio: {}, vendido: 0, fiado: 0, cobrado: 0, entradas: 0, salidas: 0, entro: 0, efectivo: 0 });
+    expect(cuentaTurno({ ventas: [], cobros: [], movimientos: [] })).toEqual({ porMedio: {}, vendido: 0, fiado: 0, cobrado: 0, entradas: 0, salidas: 0, devuelto: 0, entro: 0, efectivo: 0 });
   });
 });
 
@@ -46,5 +46,21 @@ describe("cierre de caja", () => {
     expect(diferenciaCierre(2700, 2750)).toBe(-50);
     expect(diferenciaCierre(2800, 2750)).toBe(50);
     expect(diferenciaCierre(2750, 2750)).toBe(0);
+  });
+});
+
+describe("cuentaTurno con devoluciones", () => {
+  it("lo devuelto sale de la caja por su medio; lo que va a la cuenta del cliente, no", () => {
+    const c = cuentaTurno({
+      ventas: [{ total: 1000, medio_pago: "efectivo" }],
+      cobros: [],
+      movimientos: [],
+      devoluciones: [
+        { total: 300, medio_pago: "efectivo" },
+        { total: "200", medio_pago: "cuenta" },
+      ],
+    });
+    expect(c.porMedio).toEqual({ efectivo: 700 });
+    expect(c).toMatchObject({ vendido: 1000, devuelto: 300, entro: 700, efectivo: 700 });
   });
 });

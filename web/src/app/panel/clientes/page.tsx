@@ -194,7 +194,7 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
                     <li key={m.id} className="flex items-center gap-2 py-1.5 text-xs">
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">
-                          {m.tipo === "pago" ? `Pagó en ${nombreMedio(m.medio_pago ?? "efectivo").toLowerCase()}` : m.tipo === "anulacion" ? "Venta anulada" : "Fiado"}
+                          {m.tipo === "pago" ? `Pagó en ${nombreMedio(m.medio_pago ?? "efectivo").toLowerCase()}` : m.tipo === "anulacion" ? "Venta anulada" : m.tipo === "devolucion" ? "Devolución" : "Fiado"}
                           {m.nota ? ` · ${m.nota}` : ""}
                         </span>
                         <span className="text-marino/55">

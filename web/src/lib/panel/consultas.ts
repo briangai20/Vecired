@@ -21,18 +21,21 @@ export async function ultimosCostos(supabase: Cliente, comercio: number) {
 
 export type VentasDelLapso = {
   cantidad: number;
-  total: number;
+  total: number; // ya descontado lo devuelto en el lapso
+  devuelto: number;
   porMedio: { medio: string; total: number }[]; // de mayor a menor
   productos: { productoId: number | null; nombre: string; unidades: number; vendido: number }[]; // sin orden
 };
 
-// Ventas del local (no anuladas) desde / hasta (sin incluir) un momento.
+// Ventas del local (no anuladas) desde / hasta (sin incluir) un momento, menos
+// las devoluciones hechas en ese lapso (supabase/35_devoluciones.sql).
 export async function resumenVentas(supabase: Cliente, comercio: number, desde: string, hasta?: string): Promise<VentasDelLapso> {
   const { data } = await supabase.rpc("resumen_ventas", { p_comercio: comercio, p_desde: desde, ...(hasta ? { p_hasta: hasta } : {}) });
-  const r = (data ?? {}) as { cantidad?: number; total?: number; por_medio?: { medio: string; total: number }[]; productos?: { producto_id: number | null; nombre: string; unidades: number; vendido: number }[] };
+  const r = (data ?? {}) as { cantidad?: number; total?: number; devuelto?: number; por_medio?: { medio: string; total: number }[]; productos?: { producto_id: number | null; nombre: string; unidades: number; vendido: number }[] };
   return {
     cantidad: Number(r.cantidad ?? 0),
     total: Number(r.total ?? 0),
+    devuelto: Number(r.devuelto ?? 0),
     porMedio: (r.por_medio ?? []).map((m) => ({ medio: m.medio, total: Number(m.total) })),
     productos: (r.productos ?? []).map((p) => ({ productoId: p.producto_id, nombre: p.nombre, unidades: Number(p.unidades), vendido: Number(p.vendido) })),
   };

@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { plata } from "@/lib/formato";
 import { accesoPanel, puede } from "@/lib/panel/acceso";
 import type { Medio, Momento, RolTarea } from "@/lib/panel/gestion";
 import type { Permiso } from "@/lib/panel/secciones";
@@ -314,3 +315,24 @@ export async function tildarTarea(tarea: number, dia: string, hecha: boolean): P
   return {};
 }
 
+// ---------------------------------------------------------------------
+// Devoluciones (supabase/35_devoluciones.sql)
+
+export type ItemDevolucion = { item: number; cantidad: number; stock: boolean };
+
+// Devuelve productos de una venta del mostrador: la base controla que no se
+// devuelva más de lo vendido, suma al stock lo que vuelve sano y, si va a la
+// cuenta del cliente, baja lo que debe.
+export async function devolverVenta(d: { venta: number; items: ItemDevolucion[]; medio: string; motivo: string }): Promise<Resultado> {
+  const { supabase } = await con("productos");
+  const items = d.items
+    .filter((i) => Number.isInteger(i.item) && Number.isInteger(i.cantidad) && i.cantidad > 0 && i.cantidad <= 9999)
+    .slice(0, 200)
+    .map((i) => ({ item: i.item, cantidad: i.cantidad, stock: !!i.stock }));
+  if (!Number.isInteger(d.venta) || !items.length) return { error: "Elegí qué productos te devuelven." };
+  const { data, error } = await supabase.rpc("devolver_venta", { p_venta: d.venta, p_items: items, p_medio: d.medio, p_motivo: d.motivo.trim().slice(0, 200) || null });
+  if (error) return { error: motivo(error, "registrar la devolución") };
+  refresh();
+  const total = Number(data?.[0]?.total ?? 0);
+  return { ok: total ? `Listo: anotamos la devolución de ${plata(total)}.` : "Listo: anotamos la devolución." };
+}

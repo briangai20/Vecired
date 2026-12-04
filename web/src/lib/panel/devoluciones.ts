@@ -1,0 +1,32 @@
+// Cuentas de las devoluciones de una venta del mostrador (la devolución la
+// hace la base: devolver_venta en supabase/35_devoluciones.sql). Están acá para
+// probarlas (devoluciones.test.ts).
+
+type ItemVendido = { id: number; cantidad: number; precio_unitario: number | string };
+type ItemDevuelto = { venta_item_id: number; cantidad: number };
+
+// Cuántas unidades de cada renglón de la venta quedan por devolver.
+export function quedanPorDevolver(items: ItemVendido[], devueltos: ItemDevuelto[]) {
+  const ya = new Map<number, number>();
+  for (const d of devueltos) ya.set(d.venta_item_id, (ya.get(d.venta_item_id) ?? 0) + d.cantidad);
+  return new Map(items.map((i) => [i.id, Math.max(0, i.cantidad - (ya.get(i.id) ?? 0))]));
+}
+
+// La plata a devolver por lo elegido (renglón → unidades), sin pasarse de lo que queda.
+export function totalADevolver(items: ItemVendido[], elegidos: Record<number, number>, quedan?: Map<number, number>) {
+  let t = 0;
+  for (const i of items) {
+    const n = Math.min(Math.max(0, Math.floor(elegidos[i.id] ?? 0)), quedan?.get(i.id) ?? i.cantidad);
+    t += n * Number(i.precio_unitario);
+  }
+  return Math.round(t * 100) / 100;
+}
+
+// Cómo se devuelve la plata. Lo fiado vuelve siempre a la cuenta del cliente;
+// si la venta no tiene cliente, no se puede mandar a la cuenta.
+export function mediosDevolucion(venta: { medio_pago: string; cliente: boolean }) {
+  if (venta.medio_pago === "fiado") return ["cuenta"];
+  const caja = ["efectivo", "transferencia", "debito", "credito", "qr", "otro"];
+  const primero = caja.includes(venta.medio_pago) ? [venta.medio_pago] : [];
+  return [...primero, ...caja.filter((m) => m !== venta.medio_pago), ...(venta.cliente ? ["cuenta"] : [])];
+}

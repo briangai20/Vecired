@@ -3,29 +3,32 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Bloqueado } from "@/components/panel/partes";
 import { plata } from "@/lib/formato";
-import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion, puede } from "@/lib/panel/acceso";
+import { quedanPorDevolver } from "@/lib/panel/devoluciones";
 import { nombreMedio } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { Devolver } from "./devolver";
 import { BotonImprimir } from "./imprimir";
 
 export const metadata: Metadata = { title: "Comprobante" };
 
 // Comprobante de una venta del mostrador, para imprimir o guardar en PDF.
-// No es factura: lo dice abajo.
-export default async function PaginaComprobante({ params, searchParams }: { params: Promise<{ numero: string }>; searchParams: Promise<{ imprimir?: string }> }) {
+// No es factura: lo dice abajo. Abajo del ticket, las devoluciones de esa
+// venta y (a quien puede) el formulario para devolver productos.
+export default async function PaginaComprobante({ params, searchParams }: { params: Promise<{ numero: string }>; searchParams: Promise<{ imprimir?: string; devolver?: string }> }) {
   const r = await accesoPanel();
   if ("falta" in r) redirect("/panel");
   const a = r.acceso;
   const estado = estadoSeccion(a, SECCIONES.find((s) => s.id === "mostrador")!);
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
-  const [{ numero: numTxt }, { imprimir }] = await Promise.all([params, searchParams]);
+  const [{ numero: numTxt }, { imprimir, devolver }] = await Promise.all([params, searchParams]);
   const numero = Number(numTxt);
   if (!Number.isInteger(numero) || numero < 1) notFound();
   const supabase = await supabaseServidor();
   const { data: v } = await supabase
     .from("ventas")
-    .select("id, numero, total, medio_pago, creada_en, anulada_en, cliente:clientes(nombre), venta_items(id, nombre, cantidad, precio_unitario)")
+    .select("id, numero, total, medio_pago, creada_en, anulada_en, cliente:clientes(nombre), venta_items(id, producto_id, nombre, cantidad, precio_unitario), devoluciones(id, total, medio_pago, motivo, creada_en, devolucion_items(id, venta_item_id, nombre, cantidad, precio_unitario, al_stock))")
     .eq("comercio_id", a.comercio.id)
     .eq("numero", numero)
     .maybeSingle();
@@ -41,6 +44,11 @@ export default async function PaginaComprobante({ params, searchParams }: { para
   });
   const items = [...(v.venta_items ?? [])].sort((x, y) => x.id - y.id);
   const unidades = items.reduce((t, i) => t + i.cantidad, 0);
+  const devoluciones = [...(v.devoluciones ?? [])].sort((x, y) => x.id - y.id);
+  const devuelto = devoluciones.reduce((t, d) => t + Number(d.total), 0);
+  const quedan = quedanPorDevolver(items, devoluciones.flatMap((d) => d.devolucion_items));
+  const puedeDevolver = !v.anulada_en && puede(a, "productos") && [...quedan.values()].some((n) => n > 0);
+  const fechaCorta = (f: string) => new Date(f).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
   return (
     <div className="mx-auto max-w-sm">
@@ -101,11 +109,48 @@ export default async function PaginaComprobante({ params, searchParams }: { para
           </p>
         </div>
 
+        {devoluciones.length ? (
+          <div className="mt-3 border-t border-dashed border-marino/30 pt-2">
+            <p className="text-center text-xs font-black tracking-widest text-[#c92a2a]">DEVOLUCIONES</p>
+            {devoluciones.map((d) => (
+              <div key={d.id} className="mt-1.5 text-xs">
+                <p className="text-marino/60">
+                  {fechaCorta(d.creada_en)} · {d.medio_pago === "cuenta" ? "a la cuenta del cliente" : `en ${nombreMedio(d.medio_pago).toLowerCase()}`}
+                </p>
+                {d.devolucion_items.map((i) => (
+                  <div key={i.id} className="flex justify-between gap-2">
+                    <span>
+                      −{i.cantidad} {i.nombre}
+                      {i.al_stock ? null : <span className="text-marino/55"> (no vuelve al stock)</span>}
+                    </span>
+                    <span className="whitespace-nowrap">−{plata(Number(i.precio_unitario) * i.cantidad)}</span>
+                  </div>
+                ))}
+                {d.motivo ? <p className="text-marino/60">Motivo: {d.motivo}</p> : null}
+              </div>
+            ))}
+            <div className="mt-2 flex items-baseline justify-between border-t border-dashed border-marino/30 pt-2">
+              <span className="text-xs">Devuelto {plata(devuelto)}</span>
+              <span className="text-base font-black">Queda {plata(Number(v.total) - devuelto)}</span>
+            </div>
+          </div>
+        ) : null}
+
         <footer className="mt-4 border-t border-dashed border-marino/30 pt-2 text-center text-[11px] text-marino/60">
           <p>¡Gracias por tu compra!</p>
           <p>Comprobante no válido como factura.</p>
         </footer>
       </article>
+
+      {puedeDevolver ? (
+        <div className="mt-4 print:hidden">
+          <Devolver
+            venta={{ id: v.id, medio_pago: v.medio_pago, cliente: v.cliente?.nombre ?? null }}
+            items={items.map((i) => ({ id: i.id, nombre: i.nombre, cantidad: i.cantidad, quedan: quedan.get(i.id) ?? 0, precio_unitario: Number(i.precio_unitario), producto: i.producto_id != null }))}
+            abierto={devolver === "1"}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

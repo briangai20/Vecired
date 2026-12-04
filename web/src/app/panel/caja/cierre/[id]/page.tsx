@@ -11,7 +11,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 
 export const metadata: Metadata = { title: "Resumen del cierre" };
 
-type Detalle = { porMedio?: Record<string, number>; vendido?: number; fiado?: number; cobrado?: number; entradas?: number; salidas?: number };
+type Detalle = { porMedio?: Record<string, number>; vendido?: number; fiado?: number; cobrado?: number; entradas?: number; salidas?: number; devuelto?: number };
 
 // Resumen de un cierre de caja: para imprimir, guardar en PDF o mandar por
 // WhatsApp (al socio, al dueño o a uno mismo).
@@ -35,7 +35,7 @@ export default async function PaginaCierre({ params }: { params: Promise<{ id: s
   const dif = contado - esperado;
   const textoDif = dif === 0 ? "Cerró justo" : dif > 0 ? `Sobraron ${plata(dif)}` : `Faltaron ${plata(-dif)}`;
   const medios = MEDIOS.filter((m) => d.porMedio?.[m.v]);
-  const entro = (d.vendido ?? 0) - (d.fiado ?? 0) + (d.cobrado ?? 0) + (d.entradas ?? 0) - (d.salidas ?? 0);
+  const entro = (d.vendido ?? 0) - (d.fiado ?? 0) + (d.cobrado ?? 0) + (d.entradas ?? 0) - (d.salidas ?? 0) - (d.devuelto ?? 0);
 
   const filas: [string, string, string?][] = [
     ["Vendido en el local", plata(Number(ci.total_ventas))],
@@ -43,6 +43,7 @@ export default async function PaginaCierre({ params }: { params: Promise<{ id: s
     ...(d.cobrado ? [["Cobros de fiados", `+${plata(d.cobrado)}`] as [string, string]] : []),
     ...(d.entradas ? [["Ingresos de plata", `+${plata(d.entradas)}`] as [string, string]] : []),
     ...(d.salidas ? [["Gastos y retiros", `−${plata(d.salidas)}`] as [string, string]] : []),
+    ...(d.devuelto ? [["Devoluciones", `−${plata(d.devuelto)}`] as [string, string]] : []),
   ];
 
   const texto =

@@ -491,9 +491,14 @@ export function Mostrador({
                         Comprobante
                       </Link>
                       {v.anulada || !puedeAnular ? null : (
-                        <button type="button" onClick={() => setAnulando(v)} className="text-(--t-suave) underline hover:text-(--t-texto)">
-                          Anular
-                        </button>
+                        <>
+                          <Link href={`/panel/comprobante/${v.numero}?devolver=1`} className="text-(--t-suave) underline hover:text-(--t-texto)">
+                            Devolver
+                          </Link>
+                          <button type="button" onClick={() => setAnulando(v)} className="text-(--t-suave) underline hover:text-(--t-texto)">
+                            Anular
+                          </button>
+                        </>
                       )}
                     </span>
                   </div>

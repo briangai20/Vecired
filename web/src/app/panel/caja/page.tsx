@@ -40,10 +40,10 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
   // El turno arranca en el último cierre (o hoy a las 0 h si nunca se cerró).
   const desde = ultimo ? ultimo.hasta : new Date(`${hoy}T00:00:00-03:00`).toISOString();
 
-  const [{ data: ventasDia }, { data: ventasTurno }, { data: cobros }, { data: movsCaja }, { data: semana }, { data: cierres }] = await Promise.all([
+  const [{ data: ventasDia }, { data: ventasTurno }, { data: cobros }, { data: movsCaja }, { data: semana }, { data: cierres }, { data: devolucionesTurno }] = await Promise.all([
     supabase
       .from("ventas")
-      .select("id, numero, total, medio_pago, creada_en, anulada_en, cliente:clientes(nombre), venta_items(nombre, cantidad)")
+      .select("id, numero, total, medio_pago, creada_en, anulada_en, cliente:clientes(nombre), venta_items(nombre, cantidad), devoluciones(total)")
       .eq("comercio_id", c)
       .gte("creada_en", inicioDia)
       .lt("creada_en", finDia)
@@ -54,10 +54,16 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
     supabase.from("caja_movimientos").select("id, tipo, monto, medio_pago, concepto, creado_en").eq("comercio_id", c).gte("creado_en", desde).order("creado_en", { ascending: false }),
     paginado((d, h) => supabase.from("ventas").select("total, creada_en").eq("comercio_id", c).gte("creada_en", hace7).is("anulada_en", null).order("id").range(d, h)),
     supabase.from("caja_cierres").select("id, hasta, total_ventas, efectivo_esperado, efectivo_contado, nota").eq("comercio_id", c).order("hasta", { ascending: false }).limit(10),
+    paginado((d, h) => supabase.from("devoluciones").select("total, medio_pago").eq("comercio_id", c).gte("creada_en", desde).order("id").range(d, h)),
   ]);
 
   // Caja del turno
-  const { porMedio, vendido, fiado, cobrado, entradas, salidas, entro, efectivo: efectivoTurno } = cuentaTurno({ ventas: ventasTurno ?? [], cobros: cobros ?? [], movimientos: movsCaja ?? [] });
+  const { porMedio, vendido, fiado, cobrado, entradas, salidas, devuelto, entro, efectivo: efectivoTurno } = cuentaTurno({
+    ventas: ventasTurno ?? [],
+    cobros: cobros ?? [],
+    movimientos: movsCaja ?? [],
+    devoluciones: devolucionesTurno ?? [],
+  });
   const fondo = ultimo ? Number(ultimo.deja_en_caja) : 0;
 
   // Ventas del día elegido
@@ -130,6 +136,7 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
                     <p className="text-xs text-marino/50">
                       {v.anulada_en ? "Anulada" : nombreMedio(v.medio_pago)}
                       {v.cliente ? ` · ${v.cliente.nombre}` : ""}
+                      {v.devoluciones.length ? <span className="text-[#c92a2a]"> · Devolvieron {plata(v.devoluciones.reduce((t, d) => t + Number(d.total), 0))}</span> : null}
                     </p>
                   </li>
                 ))}
@@ -191,6 +198,12 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
                   <dd className="font-semibold">−{plata(salidas)}</dd>
                 </div>
               ) : null}
+              {devuelto ? (
+                <div className="flex justify-between text-[#c92a2a]">
+                  <dt>Devoluciones</dt>
+                  <dd className="font-semibold">−{plata(devuelto)}</dd>
+                </div>
+              ) : null}
               <div className="flex justify-between border-t border-marino/10 pt-1 text-base">
                 <dt className="font-bold">Entró a la caja</dt>
                 <dd className="font-black">{plata(entro)}</dd>
@@ -217,7 +230,7 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
                 efectivoTurno={efectivoTurno}
                 fondo={fondo}
                 total={vendido}
-                detalle={JSON.stringify({ porMedio, vendido, fiado, cobrado, entradas, salidas })}
+                detalle={JSON.stringify({ porMedio, vendido, fiado, cobrado, entradas, salidas, devuelto })}
               />
             </div>
           </section>
@@ -279,7 +292,7 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
 
           <section className="caja p-4 sm:p-5">
             <h2 className="text-base font-bold">Planilla para el contador</h2>
-            <p className="mt-0.5 text-xs text-marino/60">Un Excel con todo el mes: resumen, ventas con su detalle, reservas de VeciRed retiradas, compras, fiado, caja y cierres.</p>
+            <p className="mt-0.5 text-xs text-marino/60">Un Excel con todo el mes: resumen, ventas con su detalle, devoluciones, reservas de VeciRed retiradas, compras, fiado, caja y cierres.</p>
             <form action="/panel/caja/planilla" className="mt-3 flex flex-wrap items-center gap-2">
               <select name="mes" defaultValue={meses[1]} aria-label="Mes de la planilla" className="campo w-auto flex-1 py-2 text-sm">
                 {meses.map((m) => (

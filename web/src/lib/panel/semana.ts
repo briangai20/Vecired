@@ -76,14 +76,14 @@ export async function resumenSemana(supabase: Base, comercio: number, lunes: str
 
   return {
     lunes,
-    ventas: { total: vendido, cantidad: ventas.cantidad, anterior, cambio: anterior ? Math.round(((vendido - anterior) / anterior) * 100) : null },
-    porMedio: ventas.porMedio.map((m) => ({ medio: nombreMedio(m.medio), total: m.total })),
+    ventas: { total: vendido, cantidad: ventas.cantidad, devuelto: ventas.devuelto, anterior, cambio: anterior ? Math.round(((vendido - anterior) / anterior) * 100) : null },
+    porMedio: ventas.porMedio.filter((m) => m.total > 0).map((m) => ({ medio: nombreMedio(m.medio), total: m.total })),
     ganancia: conCosto ? { total: ganancia, margen: Math.round((ganancia / conCosto) * 100), sobre: conCosto } : null,
-    masVendidos: masVendidos(ventas.productos, 5).map((p) => ({ nombre: p.nombre, unidades: p.unidades, total: p.vendido })),
+    masVendidos: masVendidos(ventas.productos.filter((p) => p.unidades > 0), 5).map((p) => ({ nombre: p.nombre, unidades: p.unidades, total: p.vendido })),
     reservas: { cantidad: reservas.length, total: suma(reservas.map((r) => (r.precio_unitario == null ? 0 : Math.max(0, Number(r.precio_unitario) * r.cantidad - Number(r.descuento ?? 0))))) },
     fiado: {
       fiadoSemana: suma(cuenta.filter((m) => m.tipo === "fiado").map((m) => Number(m.monto))),
-      cobradoSemana: -suma(cuenta.filter((m) => m.tipo === "pago").map((m) => Number(m.monto))),
+      cobradoSemana: -suma(cuenta.filter((m) => m.tipo === "pago").map((m) => Number(m.monto))) || 0, // sin "−0"
       teDeben: suma(deudas.map((d) => d.saldo)),
       clientes: deudas.length,
       viejos: viejas.length,
@@ -99,6 +99,7 @@ export async function resumenSemana(supabase: Base, comercio: number, lunes: str
 export function textoSemana(s: Semana, comercio: string) {
   const l: string[] = [`*${comercio}* · semana ${nombreSemana(s.lunes)}`, ""];
   l.push(`Vendiste ${plata(s.ventas.total)} en ${s.ventas.cantidad} ${s.ventas.cantidad === 1 ? "venta" : "ventas"}${s.ventas.cambio != null ? ` (${s.ventas.cambio >= 0 ? "+" : ""}${s.ventas.cambio}% que la semana anterior)` : ""}.`);
+  if (s.ventas.devuelto) l.push(`Ya descontadas las devoluciones: ${plata(s.ventas.devuelto)}.`);
   if (s.porMedio.length) l.push(s.porMedio.map((m) => `${m.medio}: ${plata(m.total)}`).join(" · "));
   if (s.ganancia) l.push(`Ganancia estimada: ${plata(s.ganancia.total)} (${s.ganancia.margen}%).`);
   if (s.reservas.cantidad) l.push(`Reservas de VeciRed retiradas: ${s.reservas.cantidad} (${plata(s.reservas.total)}).`);

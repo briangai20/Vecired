@@ -53,7 +53,7 @@ export default async function PaginaSemana({ searchParams }: { searchParams: Pro
         <Dato
           titulo="Vendido en el local"
           valor={plata(s.ventas.total)}
-          detalle={`${s.ventas.cantidad} ${s.ventas.cantidad === 1 ? "venta" : "ventas"}${s.ventas.cambio != null ? ` · ${s.ventas.cambio >= 0 ? "+" : ""}${s.ventas.cambio}% vs. la anterior` : ""}`}
+          detalle={`${s.ventas.cantidad} ${s.ventas.cantidad === 1 ? "venta" : "ventas"}${s.ventas.cambio != null ? ` · ${s.ventas.cambio >= 0 ? "+" : ""}${s.ventas.cambio}% vs. la anterior` : ""}${s.ventas.devuelto ? ` · ya restadas devoluciones por ${plata(s.ventas.devuelto)}` : ""}`}
         />
         <Dato
           titulo="Ganancia estimada"

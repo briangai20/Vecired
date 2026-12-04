@@ -20,7 +20,7 @@ describe("fechas de la semana", () => {
 describe("textoSemana", () => {
   const s: Semana = {
     lunes: "2026-11-23",
-    ventas: { total: 250000, cantidad: 40, anterior: 200000, cambio: 25 },
+    ventas: { total: 250000, cantidad: 40, devuelto: 0, anterior: 200000, cambio: 25 },
     porMedio: [
       { medio: "Efectivo", total: 150000 },
       { medio: "Transferencia", total: 100000 },
@@ -51,7 +51,11 @@ describe("textoSemana", () => {
     );
   });
   it("una semana sin nada no deja renglones vacíos de más", () => {
-    const vacia: Semana = { ...s, ventas: { total: 0, cantidad: 0, anterior: 0, cambio: null }, porMedio: [], ganancia: null, masVendidos: [], fiado: { ...s.fiado, teDeben: 0 }, reponer: 0 };
+    const vacia: Semana = { ...s, ventas: { total: 0, cantidad: 0, devuelto: 0, anterior: 0, cambio: null }, porMedio: [], ganancia: null, masVendidos: [], fiado: { ...s.fiado, teDeben: 0 }, reponer: 0 };
     expect(textoSemana(vacia, "X")).toBe("*X* · semana del 23 al 29 de noviembre\n\nVendiste $ 0 en 0 ventas.");
+  });
+  it("si hubo devoluciones dice cuánto se descontó", () => {
+    const conDev: Semana = { ...s, ventas: { ...s.ventas, devuelto: 3500 } };
+    expect(textoSemana(conDev, "X").split("\n")[3]).toBe("Ya descontadas las devoluciones: $ 3.500.");
   });
 });

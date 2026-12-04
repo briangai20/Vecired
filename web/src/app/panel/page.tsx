@@ -47,16 +47,18 @@ export default async function Resumen() {
   async function caja() {
     const { data: ultimo } = await supabase.from("caja_cierres").select("hasta, deja_en_caja").eq("comercio_id", c.id).order("hasta", { ascending: false }).limit(1).maybeSingle();
     const desde = ultimo ? ultimo.hasta : inicioHoy;
-    const [{ data: v }, { data: cobros }, { data: movs }] = await Promise.all([
+    const [{ data: v }, { data: cobros }, { data: movs }, { data: devs }] = await Promise.all([
       paginado((d, h) => supabase.from("ventas").select("total").eq("comercio_id", c.id).eq("medio_pago", "efectivo").is("anulada_en", null).gte("creada_en", desde).order("id").range(d, h)),
       paginado((d, h) => supabase.from("cuenta_movimientos").select("monto").eq("comercio_id", c.id).eq("tipo", "pago").eq("medio_pago", "efectivo").gte("creado_en", desde).order("id").range(d, h)),
       supabase.from("caja_movimientos").select("tipo, monto").eq("comercio_id", c.id).eq("medio_pago", "efectivo").gte("creado_en", desde),
+      supabase.from("devoluciones").select("total").eq("comercio_id", c.id).eq("medio_pago", "efectivo").gte("creada_en", desde),
     ]);
     const efectivo =
       Number(ultimo?.deja_en_caja ?? 0) +
       (v ?? []).reduce((t, x) => t + Number(x.total), 0) -
       (cobros ?? []).reduce((t, x) => t + Number(x.monto), 0) +
-      (movs ?? []).reduce((t, x) => t + (x.tipo === "ingreso" ? 1 : -1) * Number(x.monto), 0);
+      (movs ?? []).reduce((t, x) => t + (x.tipo === "ingreso" ? 1 : -1) * Number(x.monto), 0) -
+      (devs ?? []).reduce((t, x) => t + Number(x.total), 0);
     return { efectivo, desde, cerroHoy: !!ultimo && fechaAR(new Date(ultimo.hasta)) === h.fecha };
   }
 
