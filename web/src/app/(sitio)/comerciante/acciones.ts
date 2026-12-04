@@ -703,6 +703,26 @@ export async function registrarVenta(
   return { numero: r?.numero, total: r?.total, faltantes: r?.faltantes };
 }
 
+// Para las ventas que se mandaron sin internet y se cortó en el medio: ¿llegó
+// igual? Busca una venta del comercio con el mismo total, medio de pago,
+// cliente y productos, registrada poco después de que se cobró.
+export async function ventaYaRegistrada(comercioId: number, p: { total: number; medio: MedioPago; cliente: number | null; items: ItemVenta[]; creada: string }): Promise<boolean | null> {
+  const supabase = await comerciante();
+  const desde = new Date(new Date(p.creada).getTime() - 60_000).toISOString();
+  const hasta = new Date(new Date(p.creada).getTime() + 10 * 60_000).toISOString();
+  let consulta = supabase.from("ventas").select("id, venta_items(producto_id, nombre, cantidad)").eq("comercio_id", comercioId).eq("medio_pago", p.medio).eq("total", p.total).is("anulada_en", null).gte("creada_en", desde).lte("creada_en", hasta);
+  consulta = p.cliente ? consulta.eq("cliente_id", p.cliente) : consulta.is("cliente_id", null);
+  const { data, error } = await consulta.limit(20);
+  if (error) return null;
+  const firma = (xs: { producto?: number | null; nombre?: string | null; cantidad: number }[]) =>
+    xs
+      .map((x) => `${x.producto ?? x.nombre ?? ""}x${Math.round(x.cantidad)}`)
+      .sort()
+      .join("|");
+  const buscada = firma(p.items.map((i) => ({ producto: i.producto ?? null, nombre: i.producto ? null : (i.nombre ?? "").slice(0, 200) || "Varios", cantidad: i.cantidad })));
+  return (data ?? []).some((v) => firma(v.venta_items.map((i) => ({ producto: i.producto_id, nombre: i.producto_id ? null : i.nombre, cantidad: Number(i.cantidad) }))) === buscada);
+}
+
 // Anula una venta (queda registrada como anulada) y devuelve el stock.
 export async function anularVenta(ventaId: number): Promise<{ error?: string }> {
   const supabase = await comerciante();

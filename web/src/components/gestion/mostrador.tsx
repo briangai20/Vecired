@@ -7,7 +7,9 @@ import Link from "next/link";
 import { enlaceWhatsapp, MEDIOS, nombreMedio } from "@/lib/panel/gestion";
 import { anularVenta, registrarVenta, type ItemVenta, type MedioPago } from "@/app/(sitio)/comerciante/acciones";
 import { guardarCliente } from "@/app/panel/gestion-acciones";
+import { esFaltaDeConexion, idPendiente, sumarPendiente } from "@/lib/panel/ventas-pendientes";
 import { BotonLector } from "./lector-codigo";
+import { VentasPendientes } from "./pendientes";
 
 export type ProductoMostrador = {
   id: number;
@@ -144,8 +146,36 @@ export function Mostrador({
     if (medio === "fiado" && !cliente) return setAviso({ tono: "mal", texto: "Para fiar, elegí a qué cliente." });
     setAviso(null);
     const items: ItemVenta[] = lineas.map((l) => (l.producto ? { producto: l.producto.id, cantidad: l.cantidad, precio: l.precio } : { nombre: l.nombre, cantidad: l.cantidad, precio: l.precio }));
+    // Sin internet (o si se corta al mandarla): queda guardada en este equipo
+    // y se registra sola cuando vuelve la conexión.
+    const guardarSinConexion = (dudosa: boolean) => {
+      sumarPendiente({
+        id: idPendiente(),
+        comercio: comercioId,
+        items,
+        medio,
+        cliente: clienteId,
+        clienteNombre: cliente?.nombre ?? null,
+        total,
+        creada: new Date().toISOString(),
+        dudosa,
+      });
+      setUltima(null);
+      setLineas([]);
+      setMedio("efectivo");
+      setClienteId(null);
+      setAviso({ tono: "bien", texto: `Sin internet: la venta de ${plata(total)} quedó guardada en este equipo. Se registra sola cuando vuelva la conexión.` });
+      campo.current?.focus();
+    };
+    if (typeof navigator !== "undefined" && !navigator.onLine) return guardarSinConexion(false);
     empezar(async () => {
-      const r = await registrarVenta(comercioId, items, medio, clienteId);
+      let r: Awaited<ReturnType<typeof registrarVenta>>;
+      try {
+        r = await registrarVenta(comercioId, items, medio, clienteId);
+      } catch (e) {
+        if (esFaltaDeConexion(e)) return guardarSinConexion(true);
+        return setAviso({ tono: "mal", texto: "No pudimos registrar la venta. Probá de nuevo." });
+      }
       if (r.error) return setAviso({ tono: "mal", texto: r.error });
       // Lo que quedó bajo el mínimo con esta venta (el aviso también le llega al dueño a la campanita).
       const bajos = lineas
@@ -191,6 +221,7 @@ export function Mostrador({
 
   return (
     <div className="grid gap-5 xl:grid-cols-[1fr_23rem]">
+      <VentasPendientes comercioId={comercioId} />
       {/* Productos para elegir */}
       <div className="min-w-0">
         <label className="block text-xs text-(--t-suave)" htmlFor="buscar-mostrador">
