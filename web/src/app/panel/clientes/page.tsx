@@ -11,6 +11,7 @@ import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { borrarCliente } from "../gestion-acciones";
 import { FormCliente, FormCobro } from "./formularios";
+import { RecordarFiado, UltimoRecordatorio } from "./recordar";
 
 export const metadata: Metadata = { title: "Clientes y fiado" };
 
@@ -122,6 +123,7 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
                         {c.telefono ?? "sin teléfono"}
                         {c.limite ? ` · límite ${plata(c.limite)}` : ""}
                       </span>
+                      {c.saldo > 0 ? <UltimoRecordatorio comercio={c0} cliente={c.id} /> : null}
                     </span>
                     {c.saldo > 0 ? (
                       <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${c.limite && c.saldo > c.limite ? "bg-[#c92a2a]/12 text-[#c92a2a]" : "bg-[#c2410c]/10 text-[#c2410c]"}`}>
@@ -171,6 +173,17 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
               ) : null}
             </div>
 
+            {elegido.saldo > 0 ? (
+              <RecordarFiado
+                key={`recordar-${elegido.id}`}
+                comercio={{ id: c0, nombre: a.comercio.nombre }}
+                cliente={{ id: elegido.id, nombre: elegido.nombre, telefono: elegido.telefono }}
+                saldo={elegido.saldo}
+                desde={elegido.desde}
+                dias={elegido.dias}
+              />
+            ) : null}
+
             <FormCobro key={`cobro-${elegido.id}`} cliente={elegido.id} saldo={elegido.saldo} />
 
             <div>
@@ -201,19 +214,14 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {elegido.telefono ? (
+              {elegido.telefono && elegido.saldo <= 0 ? (
                 <a
-                  href={enlaceWhatsapp(
-                    elegido.telefono,
-                    elegido.saldo > 0
-                      ? `Hola ${elegido.nombre.split(" ")[0]}, te escribo de ${a.comercio.nombre}. Te paso el resumen de tu cuenta: el saldo es ${plata(elegido.saldo)}. ¡Gracias!`
-                      : `Hola ${elegido.nombre.split(" ")[0]}, te escribo de ${a.comercio.nombre}.`,
-                  )}
+                  href={enlaceWhatsapp(elegido.telefono, `Hola ${elegido.nombre.split(" ")[0]}, te escribo de ${a.comercio.nombre}.`)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="rounded-lg bg-[#25d366] px-3 py-1.5 text-xs font-semibold text-white"
                 >
-                  {elegido.saldo > 0 ? "Mandar resumen por WhatsApp" : "WhatsApp"}
+                  WhatsApp
                 </a>
               ) : null}
               <FormCliente key={`editar-${elegido.id}`} cliente={elegido} textoBoton="Editar cliente" />
