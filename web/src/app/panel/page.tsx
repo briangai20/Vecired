@@ -234,6 +234,11 @@ export default async function Resumen() {
                 <IconoPanel nombre="caja" className="h-4 w-4" /> Cargar producto
               </Link>
             ) : null}
+            {puede(a, "numeros") ? (
+              <Link href="/panel/semana" className="flex items-center gap-2 rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold text-marino hover:bg-marino/5">
+                <IconoPanel nombre="grafico" className="h-4 w-4" /> Resumen de la semana
+              </Link>
+            ) : null}
           </>
         }
       />

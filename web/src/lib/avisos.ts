@@ -236,3 +236,61 @@ export async function avisarRevision(comercioId: number) {
     console.error(`[avisos] No se pudo mandar el aviso de revisión: ${sinClaves(String(e))}`);
   }
 }
+
+// ---------------------------------------------------------------------
+// Resumen de la semana: los lunes a la mañana (api/resumen-semanal, con el
+// cron de Vercel) le llega al dueño de cada comercio un aviso a la campanita
+// y, si no lo apagó en /panel/semana, un mail con la semana anterior.
+// Los comercios sin movimiento en la semana no reciben nada.
+// ---------------------------------------------------------------------
+export async function avisarResumenSemanal() {
+  const db = admin();
+  if (!db) return { error: "Falta SUPABASE_SECRET_KEY" };
+  const { lunesDe, nombreSemana, resumenSemana, sumarDias, textoSemana } = await import("./panel/semana");
+  const { hoyAR } = await import("./panel/gestion");
+  const lunes = sumarDias(lunesDe(hoyAR().fecha), -7);
+  const enlace = `/panel/semana?lunes=${lunes}`;
+  const { data: comercios } = await db.from("comercios").select("id, nombre, dueno_id").is("dado_de_baja_en", null).order("id");
+  let avisos = 0;
+  let mails = 0;
+  for (const c of comercios ?? []) {
+    try {
+      // Si el cron corre dos veces, no se repite.
+      const { count } = await db.from("notificaciones").select("id", { count: "exact", head: true }).eq("usuario_id", c.dueno_id).eq("enlace", enlace);
+      if (count) continue;
+      const s = await resumenSemana(db, c.id, lunes);
+      if (!s.ventas.cantidad && !s.reservas.cantidad && !s.fiado.teDeben) continue;
+      const titulo = `Tu semana en ${c.nombre}: vendiste ${plata(s.ventas.total)}`;
+      const cuerpo = [
+        s.ventas.cambio != null ? `${s.ventas.cambio >= 0 ? "+" : ""}${s.ventas.cambio}% que la semana anterior` : null,
+        s.fiado.viejos ? `${s.fiado.viejos} ${s.fiado.viejos === 1 ? "cliente debe" : "clientes deben"} hace más de 30 días` : null,
+        s.reponer ? `${s.reponer} para reponer` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      const { error } = await db.from("notificaciones").insert({ usuario_id: c.dueno_id, titulo, cuerpo: cuerpo || "Mirá el resumen de la semana.", enlace, categoria: "cuenta", tono: "accion" });
+      if (error) console.error(`[avisos] No se pudo crear el resumen del comercio ${c.id}: ${sinClaves(error.message)}`);
+      else avisos++;
+
+      const { data: u } = await db.auth.admin.getUserById(c.dueno_id);
+      const mail = u.user?.email;
+      if (!mail || u.user?.user_metadata?.resumen_semanal === false) continue;
+      const texto = textoSemana(s, c.nombre);
+      const html = esc(texto)
+        .replace(/\*([^*\n]+)\*/g, "<b>$1</b>")
+        .replace(/\n/g, "<br>");
+      await enviar(
+        mail,
+        `Tu semana en ${c.nombre} (${nombreSemana(lunes)})`,
+        plantilla(esc(`Tu semana ${nombreSemana(lunes)}`), `${html}<p style="margin-top:16px;font-size:12px;opacity:.7">¿No querés recibir este mail? Destildá la opción en “Resumen de la semana”, en tu panel.</p>`, {
+          texto: "Ver el resumen completo",
+          url: `${sitio()}${enlace}`,
+        }),
+      );
+      mails++;
+    } catch (e) {
+      console.error(`[avisos] Falló el resumen del comercio ${c.id}: ${sinClaves(String(e))}`);
+    }
+  }
+  return { lunes, comercios: comercios?.length ?? 0, avisos, mails };
+}

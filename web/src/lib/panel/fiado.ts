@@ -1,7 +1,9 @@
-import type { supabaseServidor } from "@/lib/supabase/servidor";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/tipos";
 import { todas } from "@/lib/supabase/todas";
 
-type Cliente = Awaited<ReturnType<typeof supabaseServidor>>;
+// Sirve con el cliente del usuario o con el de administrador (resumen de los lunes).
+type Cliente = SupabaseClient<Database>;
 
 // A partir de cuántos días una deuda se considera vieja (hay que cobrarla).
 export const DIAS_FIADO_VIEJO = 30;
