@@ -21,9 +21,14 @@ export default async function PaginaProductos({ searchParams }: { searchParams: 
         titulo="Productos y stock"
         detalle="Cargá tus productos (a mano, desde Excel o con fotos) y mantené el stock al día."
         acciones={
-          <Link href="/panel/historial" className="rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold text-marino hover:bg-marino/5">
-            Ver historial de stock
-          </Link>
+          <>
+            <Link href="/panel/productos/precios" className="boton rounded-xl px-4 py-2.5 text-sm font-semibold">
+              Subir precios
+            </Link>
+            <Link href="/panel/historial" className="rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold text-marino hover:bg-marino/5">
+              Ver historial de stock
+            </Link>
+          </>
         }
       />
       {error ? (

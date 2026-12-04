@@ -40,6 +40,47 @@ const medio = (d: FormData): Medio => (MEDIOS_OK.includes(d.get("medio") as Medi
 const dias = (d: FormData) => [...new Set(d.getAll("dias").map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 6))];
 
 // ---------------------------------------------------------------------
+// Precios
+// ---------------------------------------------------------------------
+// Cambia el precio de muchos productos de una vez (lo calcula la pantalla de
+// "Subir precios", que muestra antes cómo queda). Devuelve los precios de antes
+// para poder deshacerlo. Los que terminan con el mismo precio van juntos en una
+// sola consulta.
+export async function cambiarPrecios(cambios: { id: number; precio: number }[]): Promise<Resultado & { antes?: { id: number; precio: number }[] }> {
+  const { a, supabase } = await con("productos");
+  const lista = [...new Map(cambios.filter((c) => Number.isInteger(c.id) && c.id > 0 && Number.isFinite(c.precio) && c.precio >= 0 && c.precio <= 100_000_000).map((c) => [c.id, Math.round(c.precio)])).entries()].slice(0, 5000);
+  if (!lista.length) return { error: "No hay productos para cambiar." };
+  const ids = lista.map(([id]) => id);
+  const actuales: { id: number; precio: number | null }[] = [];
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await supabase.from("productos").select("id, precio").eq("comercio_id", a.comercio.id).in("id", ids.slice(i, i + 200));
+    if (error) return { error: motivo(error, "leer los precios") };
+    actuales.push(...(data ?? []));
+  }
+  const antes = new Map(actuales.map((p) => [p.id, p.precio]));
+  const porPrecio = new Map<number, number[]>();
+  for (const [id, precio] of lista) if (antes.get(id) != null && antes.get(id) !== precio) porPrecio.set(precio, [...(porPrecio.get(precio) ?? []), id]);
+  const tandas = [...porPrecio].flatMap(([precio, ps]) => Array.from({ length: Math.ceil(ps.length / 200) }, (_, i) => ({ precio, ids: ps.slice(i * 200, i * 200 + 200) })));
+  let cambiados = 0;
+  const hechos: number[] = [];
+  const deAntes = () => hechos.map((id) => ({ id, precio: antes.get(id) ?? 0 }));
+  for (let i = 0; i < tandas.length; i += 8) {
+    const res = await Promise.all(tandas.slice(i, i + 8).map((t) => supabase.from("productos").update({ precio: t.precio }).eq("comercio_id", a.comercio.id).in("id", t.ids).select("id")));
+    for (const r of res) {
+      for (const p of r.data ?? []) hechos.push(p.id);
+      cambiados += r.data?.length ?? 0;
+    }
+    const fallo = res.find((r) => r.error)?.error;
+    if (fallo) {
+      refresh();
+      return { error: `${motivo(fallo, "cambiar los precios")}${cambiados ? ` Se llegaron a cambiar ${cambiados}.` : ""}`, antes: deAntes() };
+    }
+  }
+  refresh();
+  return { ok: cambiados ? `Listo: cambiaste el precio de ${cambiados} ${cambiados === 1 ? "producto" : "productos"}.` : "No había precios para cambiar.", antes: deAntes() };
+}
+
+// ---------------------------------------------------------------------
 // Proveedores
 // ---------------------------------------------------------------------
 export async function guardarProveedor(_: Resultado, d: FormData): Promise<Resultado> {
