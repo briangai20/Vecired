@@ -3,7 +3,8 @@
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { coincideExacto, normalizar, palabrasBuscadas } from "@/lib/busqueda";
 import { plata } from "@/lib/formato";
-import { MEDIOS, nombreMedio } from "@/lib/panel/gestion";
+import Link from "next/link";
+import { enlaceWhatsapp, MEDIOS, nombreMedio } from "@/lib/panel/gestion";
 import { anularVenta, registrarVenta, type ItemVenta, type MedioPago } from "@/app/(sitio)/comerciante/acciones";
 import { guardarCliente } from "@/app/panel/gestion-acciones";
 
@@ -29,7 +30,8 @@ export type VentaHoy = {
   detalle: string;
   cliente?: string | null;
 };
-export type ClienteMostrador = { id: number; nombre: string; saldo: number; limite: number | null };
+export type ClienteMostrador = { id: number; nombre: string; saldo: number; limite: number | null; telefono?: string | null };
+type Ultima = { numero: number; total: number; medio: MedioPago; lineas: { nombre: string; cantidad: number; precio: number }[]; cliente: { nombre: string; telefono?: string | null } | null };
 
 type Linea = { clave: string; producto?: ProductoMostrador; nombre: string; cantidad: number; precio: number };
 
@@ -40,6 +42,7 @@ const MAX_GRILLA = 240; // con más, se pide escribir para no dibujar miles de b
 // cliente) y cobrar. Baja el mismo stock que las reservas de VeciRed.
 export function Mostrador({
   comercioId,
+  comercioNombre,
   productos,
   ventasHoy,
   clientes,
@@ -47,6 +50,7 @@ export function Mostrador({
   conFiado = true,
 }: {
   comercioId: number;
+  comercioNombre: string;
   productos: ProductoMostrador[];
   ventasHoy: VentaHoy[];
   clientes: ClienteMostrador[];
@@ -64,6 +68,8 @@ export function Mostrador({
   const [cobrando, empezar] = useTransition();
   const [anulando, setAnulando] = useState<VentaHoy | null>(null);
   const [libre, setLibre] = useState<{ nombre: string; precio: string } | null>(null);
+  // La última venta cobrada, para mandar o imprimir el comprobante.
+  const [ultima, setUltima] = useState<Ultima | null>(null);
   const campo = useRef<HTMLInputElement>(null);
   const zonaCobro = useRef<HTMLDivElement>(null);
 
@@ -139,6 +145,13 @@ export function Mostrador({
           return queda <= (l.producto!.minimo ?? 0) && (l.producto!.stock ?? 0) > (l.producto!.minimo ?? 0);
         })
         .map((l) => l.nombre);
+      setUltima({
+        numero: r.numero ?? 0,
+        total: r.total ?? total,
+        medio,
+        lineas: lineas.map((l) => ({ nombre: l.nombre, cantidad: l.cantidad, precio: l.precio })),
+        cliente: cliente ? { nombre: cliente.nombre, telefono: cliente.telefono } : null,
+      });
       setLineas([]);
       setMedio("efectivo");
       setClienteId(null);
@@ -158,6 +171,7 @@ export function Mostrador({
     empezar(async () => {
       const r = await anularVenta(v.id);
       setAnulando(null);
+      setUltima(null);
       setAviso(r.error ? { tono: "mal", texto: r.error } : { tono: "bien", texto: `Venta N.º ${String(v.numero).padStart(5, "0")} anulada. El stock volvió.` });
     });
   }
@@ -405,6 +419,7 @@ export function Mostrador({
               {aviso.texto}
             </p>
           ) : null}
+          {ultima && ultima.numero && aviso?.tono === "bien" ? <Comprobante ultima={ultima} comercio={comercioNombre} /> : null}
         </div>
 
         <details className="rounded-2xl border border-(--t-borde) p-3" open={ventasHoy.length > 0}>
@@ -427,11 +442,16 @@ export function Mostrador({
                       {v.anulada ? "Anulada" : nombreMedio(v.medio)}
                       {v.cliente ? ` · ${v.cliente}` : ""}
                     </span>
-                    {v.anulada || !puedeAnular ? null : (
-                      <button type="button" onClick={() => setAnulando(v)} className="text-(--t-suave) underline hover:text-(--t-texto)">
-                        Anular
-                      </button>
-                    )}
+                    <span className="flex items-center gap-3">
+                      <Link href={`/panel/comprobante/${v.numero}`} className="text-(--t-suave) underline hover:text-(--t-texto)">
+                        Comprobante
+                      </Link>
+                      {v.anulada || !puedeAnular ? null : (
+                        <button type="button" onClick={() => setAnulando(v)} className="text-(--t-suave) underline hover:text-(--t-texto)">
+                          Anular
+                        </button>
+                      )}
+                    </span>
                   </div>
                 </li>
               ))}
@@ -482,18 +502,47 @@ export function Mostrador({
 // Alta rápida de un cliente sin salir del mostrador.
 function ClienteRapido({ alGuardar }: { alGuardar: (c: ClienteMostrador) => void }) {
   const [estado, accion, guardando] = useActionState(guardarCliente, {});
+  const tel = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (estado.id && estado.nombre) alGuardar({ id: estado.id, nombre: estado.nombre, saldo: 0, limite: null });
+    if (estado.id && estado.nombre) alGuardar({ id: estado.id, nombre: estado.nombre, saldo: 0, limite: null, telefono: tel.current?.value || null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [estado.id]);
   return (
     <form action={accion} className="mt-2 grid grid-cols-[1fr_8rem] gap-2">
       <input name="nombre" required maxLength={80} placeholder="Nombre" aria-label="Nombre del cliente" className="campo py-1.5" />
-      <input name="telefono" maxLength={30} inputMode="tel" placeholder="WhatsApp" aria-label="WhatsApp del cliente" className="campo py-1.5" />
+      <input ref={tel} name="telefono" maxLength={30} inputMode="tel" placeholder="WhatsApp" aria-label="WhatsApp del cliente" className="campo py-1.5" />
       <button disabled={guardando} className="boton col-span-2 rounded-lg py-2 font-semibold">
         {guardando ? "Guardando…" : "Guardar cliente"}
       </button>
       {estado.error ? <p className="col-span-2 text-[#c92a2a]">{estado.error}</p> : null}
     </form>
+  );
+}
+
+// Después de cobrar: mandar el comprobante por WhatsApp (al cliente, si tiene
+// número) o abrirlo para imprimir.
+function Comprobante({ ultima, comercio }: { ultima: Ultima; comercio: string }) {
+  const n = String(ultima.numero).padStart(5, "0");
+  const ahora = new Date().toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const texto =
+    `${ultima.cliente ? `¡Hola ${ultima.cliente.nombre.split(" ")[0]}! ` : ""}Te paso el comprobante de tu compra en ${comercio}:\n` +
+    `Comprobante N.º ${n} · ${ahora}\n` +
+    ultima.lineas.map((l) => `• ${l.cantidad} × ${l.nombre}: ${plata(l.precio * l.cantidad)}`).join("\n") +
+    `\nTotal: ${plata(ultima.total)} (${nombreMedio(ultima.medio)})\n¡Gracias!`;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+      <span className="text-(--t-suave)">Comprobante:</span>
+      <a
+        href={enlaceWhatsapp(ultima.cliente?.telefono, texto)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="rounded-lg bg-[#25d366] px-3 py-1.5 font-semibold text-white hover:bg-[#1ebe5a]"
+      >
+        {ultima.cliente?.telefono ? `WhatsApp a ${ultima.cliente.nombre.split(" ")[0]}` : "Por WhatsApp"}
+      </a>
+      <a href={`/panel/comprobante/${ultima.numero}?imprimir=1`} target="_blank" rel="noopener" className="rounded-lg border border-(--t-borde) px-3 py-1.5 font-semibold hover:bg-(--t-capa-2)">
+        Imprimir
+      </a>
+    </div>
   );
 }

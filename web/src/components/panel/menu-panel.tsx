@@ -122,7 +122,7 @@ export function BarraRapida({ secciones }: { secciones: SeccionMenu[] }) {
   return (
     <nav
       aria-label="Accesos rápidos"
-      className={`fixed inset-x-0 bottom-0 z-40 border-t border-marino/10 bg-white/95 pb-[env(safe-area-inset-bottom)] text-marino shadow-[0_-4px_16px_rgb(0_0_0/0.08)] backdrop-blur transition-transform lg:hidden ${escribiendo ? "translate-y-[calc(100%+1rem)]" : ""}`}
+      className={`fixed inset-x-0 bottom-0 z-40 border-t border-marino/10 bg-white/95 pb-[env(safe-area-inset-bottom)] text-marino shadow-[0_-4px_16px_rgb(0_0_0/0.08)] backdrop-blur transition-transform lg:hidden print:hidden ${escribiendo ? "translate-y-[calc(100%+1rem)]" : ""}`}
     >
       <ul className="mx-auto flex h-16 max-w-lg">
         {lista.map((s) => {

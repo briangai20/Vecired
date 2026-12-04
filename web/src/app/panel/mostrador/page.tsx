@@ -32,7 +32,7 @@ export default async function PaginaMostrador() {
       .gte("creada_en", `${fechaAR(ahora)}T00:00:00-03:00`)
       .order("creada_en", { ascending: false })
       .limit(200),
-    conFiado ? supabase.from("clientes").select("id, nombre, limite").eq("comercio_id", a.comercio.id).order("nombre").limit(2000) : Promise.resolve({ data: [] }),
+    conFiado ? supabase.from("clientes").select("id, nombre, limite, telefono").eq("comercio_id", a.comercio.id).order("nombre").limit(2000) : Promise.resolve({ data: [] }),
     conFiado ? supabase.from("saldos_clientes").select("cliente_id, saldo").eq("comercio_id", a.comercio.id) : Promise.resolve({ data: [] }),
   ]);
   const saldo = new Map((saldos ?? []).map((s) => [s.cliente_id, Number(s.saldo)]));
@@ -46,9 +46,10 @@ export default async function PaginaMostrador() {
       <div className="caja p-4 sm:p-5">
         <Mostrador
           comercioId={a.comercio.id}
+          comercioNombre={a.comercio.nombre}
           puedeAnular={puede(a, "productos")}
           conFiado={conFiado}
-          clientes={(clientes ?? []).map((c) => ({ id: c.id, nombre: c.nombre, limite: c.limite == null ? null : Number(c.limite), saldo: saldo.get(c.id) ?? 0 }))}
+          clientes={(clientes ?? []).map((c) => ({ id: c.id, nombre: c.nombre, limite: c.limite == null ? null : Number(c.limite), saldo: saldo.get(c.id) ?? 0, telefono: c.telefono }))}
           productos={(productos ?? []).map((p) => ({
             id: p.id,
             nombre: p.nombre,

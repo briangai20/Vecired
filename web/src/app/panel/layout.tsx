@@ -49,7 +49,9 @@ async function Marco({ children }: { children: React.ReactNode }) {
   }));
   return (
     <MarcoPanel comercio={acceso.comercio} rolNombre={NOMBRE_ROL[acceso.rol]} secciones={secciones}>
-      <AvisosComercio comercio={acceso.comercio} />
+      <div className="print:hidden">
+        <AvisosComercio comercio={acceso.comercio} />
+      </div>
       {children}
     </MarcoPanel>
   );

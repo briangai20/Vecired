@@ -8,9 +8,9 @@ import { BarraRapida, MenuPanel, type SeccionMenu } from "./menu-panel";
 // celular) y la parte de trabajo clara con tarjetas blancas.
 export function MarcoPanel({ comercio: c, rolNombre, secciones, children }: { comercio: { id: number; nombre: string }; rolNombre: string; secciones: SeccionMenu[]; children: React.ReactNode }) {
   return (
-    <div className="panel-claro flex min-h-screen flex-1 bg-[#eef1f6]">
+    <div className="panel-claro flex min-h-screen flex-1 bg-[#eef1f6] print:bg-white">
       {/* Compu: menú lateral fijo */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col gap-4 overflow-y-auto bg-marino px-3 py-5 text-white lg:flex">
+      <aside className="sticky top-0 hidden print:hidden h-screen w-64 shrink-0 flex-col gap-4 overflow-y-auto bg-marino px-3 py-5 text-white lg:flex">
         <Link href="/panel" className="flex items-center gap-2.5 px-2">
           <LogoVeciRed className="h-9 w-9" />
           <span className="text-xl font-black tracking-tight">
@@ -43,7 +43,7 @@ export function MarcoPanel({ comercio: c, rolNombre, secciones, children }: { co
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Celular: encabezado con el comercio y pestañas */}
-        <header className="sticky top-0 z-30 bg-marino pt-[env(safe-area-inset-top)] text-white shadow-lg shadow-black/20 lg:hidden">
+        <header className="sticky top-0 z-30 bg-marino pt-[env(safe-area-inset-top)] text-white shadow-lg shadow-black/20 lg:hidden print:hidden">
           <div className="flex items-center gap-2.5 px-4 py-2.5">
             <Link href="/panel" aria-label="Inicio del panel" className="shrink-0">
               <LogoVeciRed className="h-8 w-8" />
@@ -58,7 +58,7 @@ export function MarcoPanel({ comercio: c, rolNombre, secciones, children }: { co
           </div>
           <MenuPanel secciones={secciones} forma="pestanas" />
         </header>
-        <main className="mx-auto w-full max-w-6xl px-4 py-5 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:px-8 lg:py-8 lg:pb-8">{children}</main>
+        <main className="mx-auto w-full max-w-6xl px-4 py-5 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:px-8 lg:py-8 lg:pb-8 print:p-0">{children}</main>
         <BarraRapida secciones={secciones} />
       </div>
     </div>
