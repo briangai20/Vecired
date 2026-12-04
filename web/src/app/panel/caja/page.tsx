@@ -6,6 +6,7 @@ import { Bloqueado, Dato, Encabezado } from "@/components/panel/partes";
 import { fechaAR, plata } from "@/lib/formato";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
 import { MEDIOS, nombreMedio } from "@/lib/panel/gestion";
+import { nombreMes } from "@/lib/panel/planilla";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
@@ -104,6 +105,12 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
   const fechaCorta = (f: string) => new Date(f).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const diaSem = (d: string) => new Date(`${d}T12:00:00-03:00`).toLocaleDateString("es-AR", { weekday: "short" }).replace(".", "");
   const otroDia = (n: number) => fechaAR(new Date(new Date(`${dia}T12:00:00-03:00`).getTime() + n * DIA));
+
+  // Los últimos 13 meses para la planilla (de entrada, el mes pasado).
+  const meses = Array.from({ length: 13 }, (_, i) => {
+    const d = new Date(Date.UTC(Number(hoy.slice(0, 4)), Number(hoy.slice(5, 7)) - 1 - i, 1));
+    return d.toISOString().slice(0, 7);
+  });
 
   return (
     <>
@@ -295,6 +302,22 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
               </ul>
             </section>
           ) : null}
+
+          <section className="caja p-4 sm:p-5">
+            <h2 className="text-base font-bold">Planilla para el contador</h2>
+            <p className="mt-0.5 text-xs text-marino/60">Un Excel con todo el mes: resumen, ventas con su detalle, reservas de VeciRed retiradas, compras, fiado, caja y cierres.</p>
+            <form action="/panel/caja/planilla" className="mt-3 flex flex-wrap items-center gap-2">
+              <select name="mes" defaultValue={meses[1]} aria-label="Mes de la planilla" className="campo w-auto flex-1 py-2 text-sm">
+                {meses.map((m) => (
+                  <option key={m} value={m}>
+                    {nombreMes(m)}
+                    {m === meses[0] ? " (en curso)" : ""}
+                  </option>
+                ))}
+              </select>
+              <button className="boton rounded-xl px-4 py-2 text-sm font-semibold">Bajar Excel</button>
+            </form>
+          </section>
         </div>
       </div>
     </>
