@@ -10,6 +10,7 @@ import { accesoPanel, estadoSeccion, NOMBRE_ROL, puede } from "@/lib/panel/acces
 import { hayQueReponer } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { paginado } from "@/lib/supabase/todas";
 
 export const metadata: Metadata = { title: { default: "Panel del comercio", template: "%s · Panel | VeciRed" }, robots: { index: false } };
 
@@ -38,7 +39,7 @@ async function Marco({ children }: { children: React.ReactNode }) {
     supabase.from("resenas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).is("respuesta", null).is("respuesta_borrada_en", null),
     // Para el número de "Qué reponer" (solo stock y mínimo: es liviano).
     puede(acceso, "productos")
-      ? supabase.from("productos").select("stock, stock_minimo, modo").eq("comercio_id", acceso.comercio.id).eq("modo", "exacto").limit(5000)
+      ? paginado((d, h) => supabase.from("productos").select("stock, stock_minimo, modo").eq("comercio_id", acceso.comercio.id).eq("modo", "exacto").order("id").range(d, h))
       : Promise.resolve({ data: [] }),
   ]);
   const reponer = (conStock ?? []).filter(hayQueReponer).length;

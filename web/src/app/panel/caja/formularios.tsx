@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { plata } from "@/lib/formato";
 import { MEDIOS } from "@/lib/panel/gestion";
@@ -67,9 +68,16 @@ export function FormCierre(datos: DatosCierre) {
         <p role="status" className="rounded-xl bg-[#15803d]/12 px-3 py-2 text-sm font-semibold text-[#15803d]">
           {estado.ok}
         </p>
-        <button type="button" onClick={() => setVisto(estado)} className="rounded-lg border border-marino/20 px-3 py-1.5 text-xs font-semibold hover:bg-marino/5">
-          Listo, empezar el turno nuevo
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {estado.id ? (
+            <Link href={`/panel/caja/cierre/${estado.id}`} className="boton rounded-lg px-3 py-1.5 text-xs font-semibold">
+              Ver resumen: imprimir o WhatsApp
+            </Link>
+          ) : null}
+          <button type="button" onClick={() => setVisto(estado)} className="rounded-lg border border-marino/20 px-3 py-1.5 text-xs font-semibold hover:bg-marino/5">
+            Listo, empezar el turno nuevo
+          </button>
+        </div>
       </div>
     );
   }

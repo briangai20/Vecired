@@ -7,6 +7,7 @@ import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
 import { cuantoPedir, hayQueReponer, hoyAR, textoDias } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { paginado } from "@/lib/supabase/todas";
 import { minimoParaTodos } from "../gestion-acciones";
 import { ListaMinimos } from "./lista-minimos";
 import { PedidoProveedor } from "./pedido";
@@ -24,7 +25,7 @@ export default async function PaginaReponer() {
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
   const supabase = await supabaseServidor();
   const [{ data: productos }, { data: proveedores }] = await Promise.all([
-    supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, modo, proveedor_id, activo").eq("comercio_id", a.comercio.id).eq("modo", "exacto").order("nombre").limit(5000),
+    paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, modo, proveedor_id, activo").eq("comercio_id", a.comercio.id).eq("modo", "exacto").order("nombre").range(d, h)),
     supabase.from("proveedores").select("id, nombre, contacto, whatsapp, dias").eq("comercio_id", a.comercio.id).order("nombre"),
   ]);
   const ps = productos ?? [];

@@ -8,6 +8,7 @@ import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
 import { MEDIOS, nombreMedio } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { paginado } from "@/lib/supabase/todas";
 import { borrarMovimientoCaja } from "../gestion-acciones";
 import { FormCierre, FormMovimiento } from "./formularios";
 
@@ -46,10 +47,10 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
       .lt("creada_en", finDia)
       .order("creada_en", { ascending: false })
       .limit(1000),
-    supabase.from("ventas").select("total, medio_pago, cliente:clientes(nombre)").eq("comercio_id", c).gte("creada_en", desde).is("anulada_en", null).limit(5000),
-    supabase.from("cuenta_movimientos").select("monto, medio_pago, cliente:clientes(nombre)").eq("comercio_id", c).eq("tipo", "pago").gte("creado_en", desde).limit(2000),
+    paginado((d, h) => supabase.from("ventas").select("total, medio_pago, cliente:clientes(nombre)").eq("comercio_id", c).gte("creada_en", desde).is("anulada_en", null).order("id").range(d, h)),
+    paginado((d, h) => supabase.from("cuenta_movimientos").select("monto, medio_pago, cliente:clientes(nombre)").eq("comercio_id", c).eq("tipo", "pago").gte("creado_en", desde).order("id").range(d, h)),
     supabase.from("caja_movimientos").select("id, tipo, monto, medio_pago, concepto, creado_en").eq("comercio_id", c).gte("creado_en", desde).order("creado_en", { ascending: false }),
-    supabase.from("ventas").select("total, creada_en").eq("comercio_id", c).gte("creada_en", hace7).is("anulada_en", null).limit(10000),
+    paginado((d, h) => supabase.from("ventas").select("total, creada_en").eq("comercio_id", c).gte("creada_en", hace7).is("anulada_en", null).order("id").range(d, h)),
     supabase.from("caja_cierres").select("id, hasta, total_ventas, efectivo_esperado, efectivo_contado, nota").eq("comercio_id", c).order("hasta", { ascending: false }).limit(10),
   ]);
 
@@ -276,7 +277,8 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
                 {cierres.map((ci) => {
                   const d = Number(ci.efectivo_contado) - Number(ci.efectivo_esperado);
                   return (
-                    <li key={ci.id} className="py-1.5 text-xs">
+                    <li key={ci.id} className="text-xs">
+                      <Link href={`/panel/caja/cierre/${ci.id}`} className="-mx-2 block rounded-lg px-2 py-1.5 hover:bg-marino/5">
                       <div className="flex justify-between gap-2">
                         <span className="font-semibold">{fechaCorta(ci.hasta)}</span>
                         <span>Vendido {plata(Number(ci.total_ventas))}</span>
@@ -284,7 +286,9 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
                       <p className={d === 0 ? "text-[#15803d]" : d > 0 ? "text-[#b45309]" : "text-[#c92a2a]"}>
                         {d === 0 ? "Cerró justo" : d > 0 ? `Sobraron ${plata(d)}` : `Faltaron ${plata(-d)}`}
                         {ci.nota ? ` · ${ci.nota}` : ""}
+                        <span className="float-right text-marino/45">Ver resumen →</span>
                       </p>
+                      </Link>
                     </li>
                   );
                 })}

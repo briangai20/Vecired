@@ -6,6 +6,7 @@ import { fechaAR } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, incluye, puede } from "@/lib/panel/acceso";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { paginado } from "@/lib/supabase/todas";
 
 export const metadata: Metadata = { title: "Venta de mostrador" };
 
@@ -19,12 +20,11 @@ export default async function PaginaMostrador() {
   const supabase = await supabaseServidor();
   const ahora = new Date();
   const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }] = await Promise.all([
-    supabase
+    paginado((d, h) => supabase
       .from("productos")
       .select("id, nombre, precio, stock, stock_minimo, modo, codigo, marca, grupo, medida, material, activo")
       .eq("comercio_id", a.comercio.id)
-      .order("nombre")
-      .limit(5000),
+      .order("nombre").range(d, h)),
     supabase
       .from("ventas")
       .select("id, numero, total, medio_pago, creada_en, anulada_en, cliente:clientes(nombre), venta_items(nombre, cantidad)")
@@ -32,8 +32,8 @@ export default async function PaginaMostrador() {
       .gte("creada_en", `${fechaAR(ahora)}T00:00:00-03:00`)
       .order("creada_en", { ascending: false })
       .limit(200),
-    conFiado ? supabase.from("clientes").select("id, nombre, limite, telefono").eq("comercio_id", a.comercio.id).order("nombre").limit(2000) : Promise.resolve({ data: [] }),
-    conFiado ? supabase.from("saldos_clientes").select("cliente_id, saldo").eq("comercio_id", a.comercio.id) : Promise.resolve({ data: [] }),
+    conFiado ? paginado((d, h) => supabase.from("clientes").select("id, nombre, limite, telefono").eq("comercio_id", a.comercio.id).order("nombre").range(d, h)) : Promise.resolve({ data: [] }),
+    conFiado ? paginado((d, h) => supabase.from("saldos_clientes").select("cliente_id, saldo").eq("comercio_id", a.comercio.id).order("cliente_id").range(d, h)) : Promise.resolve({ data: [] }),
   ]);
   const saldo = new Map((saldos ?? []).map((s) => [s.cliente_id, Number(s.saldo)]));
   const hora = (f: string) => new Date(f).toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit" });

@@ -7,6 +7,7 @@ import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
 import { enlaceWhatsapp, hayQueReponer, textoDias } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { paginado } from "@/lib/supabase/todas";
 import { borrarProveedor } from "../gestion-acciones";
 import { FormProveedor } from "./form-proveedor";
 import { NuevaCompra } from "./nueva-compra";
@@ -30,7 +31,7 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
     .map(([id, n]) => ({ id, cantidad: Math.round(n) }));
   const supabase = await supabaseServidor();
   const [{ data: productos }, { data: proveedores }, { data: compras }, { data: costos }] = await Promise.all([
-    supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, modo, proveedor_id").eq("comercio_id", a.comercio.id).order("nombre").limit(5000),
+    paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, modo, proveedor_id").eq("comercio_id", a.comercio.id).order("nombre").range(d, h)),
     supabase.from("proveedores").select("id, nombre, contacto, whatsapp, dias, nota").eq("comercio_id", a.comercio.id).order("nombre"),
     supabase
       .from("compras")
@@ -39,7 +40,7 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
       .order("creada_en", { ascending: false })
       .limit(15),
     // Último costo de cada producto (para no escribirlo de nuevo).
-    supabase.from("compra_items").select("producto_id, costo_unitario, compra:compras!inner(comercio_id, creada_en)").eq("compra.comercio_id", a.comercio.id).order("id", { ascending: false }).limit(2000),
+    paginado((d, h) => supabase.from("compra_items").select("producto_id, costo_unitario, compra:compras!inner(comercio_id, creada_en)").eq("compra.comercio_id", a.comercio.id).order("id", { ascending: false }).range(d, h), 5000),
   ]);
   const ultimoCosto = new Map<number, number>();
   for (const c of costos ?? []) if (c.producto_id && !ultimoCosto.has(c.producto_id)) ultimoCosto.set(c.producto_id, Number(c.costo_unitario));

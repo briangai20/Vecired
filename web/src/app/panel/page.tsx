@@ -3,11 +3,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Dato, Encabezado } from "@/components/panel/partes";
 import { IconoPanel } from "@/components/panel/iconos";
+import { PrimerosPasos, type Paso } from "@/components/panel/primeros-pasos";
 import { disponibilidad, fechaAR, plata } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, puede } from "@/lib/panel/acceso";
 import { hayQueReponer, hoyAR, tocaHoy, type TareaFija } from "@/lib/panel/gestion";
+import { DIAS_FIADO_VIEJO, deudores } from "@/lib/panel/fiado";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { paginado } from "@/lib/supabase/todas";
 
 export const metadata: Metadata = { title: "Resumen" };
 
@@ -45,8 +48,8 @@ export default async function Resumen() {
     const { data: ultimo } = await supabase.from("caja_cierres").select("hasta, deja_en_caja").eq("comercio_id", c.id).order("hasta", { ascending: false }).limit(1).maybeSingle();
     const desde = ultimo ? ultimo.hasta : inicioHoy;
     const [{ data: v }, { data: cobros }, { data: movs }] = await Promise.all([
-      supabase.from("ventas").select("total").eq("comercio_id", c.id).eq("medio_pago", "efectivo").is("anulada_en", null).gte("creada_en", desde).limit(5000),
-      supabase.from("cuenta_movimientos").select("monto").eq("comercio_id", c.id).eq("tipo", "pago").eq("medio_pago", "efectivo").gte("creado_en", desde).limit(2000),
+      paginado((d, h) => supabase.from("ventas").select("total").eq("comercio_id", c.id).eq("medio_pago", "efectivo").is("anulada_en", null).gte("creada_en", desde).order("id").range(d, h)),
+      paginado((d, h) => supabase.from("cuenta_movimientos").select("monto").eq("comercio_id", c.id).eq("tipo", "pago").eq("medio_pago", "efectivo").gte("creado_en", desde).order("id").range(d, h)),
       supabase.from("caja_movimientos").select("tipo, monto").eq("comercio_id", c.id).eq("medio_pago", "efectivo").gte("creado_en", desde),
     ]);
     const efectivo =
@@ -74,6 +77,8 @@ export default async function Resumen() {
     { data: proveedores },
     { count: preguntas },
     { count: resenas },
+    deudas,
+    { count: ventasTotales },
   ] = await Promise.all([
     supabase.from("ventas").select("total, anulada_en").eq("comercio_id", c.id).gte("creada_en", inicioHoy),
     // El mismo día de la semana pasada, hasta esta misma hora: para comparar.
@@ -88,7 +93,7 @@ export default async function Resumen() {
           .limit(5000)
       : nada,
     supabase.from("reservas").select("estado").eq("comercio_id", c.id).in("estado", ["pendiente", "aceptada"]),
-    supabase.from("productos").select("*").eq("comercio_id", c.id),
+    paginado((d, h) => supabase.from("productos").select("id, activo, modo, stock, stock_minimo, semaforo, actualizado_en, proveedor_id").eq("comercio_id", c.id).order("id").range(d, h)),
     puede(a, "productos")
       ? supabase.from("stock_movimientos").select("id, producto_nombre, cantidad, motivo, creado_en").eq("comercio_id", c.id).order("creado_en", { ascending: false }).limit(6)
       : Promise.resolve({ data: [] }),
@@ -96,13 +101,15 @@ export default async function Resumen() {
     verNumeros ? supabase.rpc("estadisticas_comercio", { p_comercio: c.id, p_desde: "2000-01-01T00:00:00Z" }) : nada,
     verNumeros ? supabase.rpc("estadisticas_comercio", { p_comercio: c.id }) : nada,
     verCaja ? caja() : null,
-    verClientes ? supabase.from("saldos_clientes").select("cliente_id, saldo").eq("comercio_id", c.id).gt("saldo", 0) : nada,
-    verClientes ? supabase.from("clientes").select("id, limite").eq("comercio_id", c.id).not("limite", "is", null) : nada,
+    verClientes ? paginado((d, h) => supabase.from("saldos_clientes").select("cliente_id, saldo").eq("comercio_id", c.id).gt("saldo", 0).order("cliente_id").range(d, h)) : nada,
+    verClientes ? paginado((d, h) => supabase.from("clientes").select("id, limite").eq("comercio_id", c.id).not("limite", "is", null).order("id").range(d, h)) : nada,
     verTareas ? supabase.from("tareas").select("id, texto, momento, dias, dia_mes, rol, activa").eq("comercio_id", c.id).order("id") : nada,
     verTareas ? supabase.from("tareas_hechas").select("tarea_id").eq("comercio_id", c.id).eq("dia", h.fecha) : nada,
     verCompras ? supabase.from("proveedores").select("id, nombre, dias").eq("comercio_id", c.id) : nada,
     puede(a, "vender") ? supabase.from("preguntas").select("id", { count: "exact", head: true }).eq("comercio_id", c.id).is("respuesta", null).is("respuesta_borrada_en", null) : Promise.resolve({ count: 0 }),
     puede(a, "vender") ? supabase.from("resenas").select("id", { count: "exact", head: true }).eq("comercio_id", c.id).is("respuesta", null).is("respuesta_borrada_en", null) : Promise.resolve({ count: 0 }),
+    verClientes ? deudores(supabase, c.id) : null,
+    supabase.from("ventas").select("id", { count: "exact", head: true }).eq("comercio_id", c.id),
   ]);
   const tot = siempre?.[0];
   const sem = semana?.[0];
@@ -135,6 +142,7 @@ export default async function Resumen() {
   // Fiado
   const limite = new Map((limites ?? []).map((x) => [x.id, Number(x.limite)]));
   const deuda = (saldos ?? []).reduce((t, s) => t + Number(s.saldo), 0);
+  const viejos = [...(deudas?.values() ?? [])].filter((d) => d.dias >= DIAS_FIADO_VIEJO);
   const pasados = (saldos ?? []).filter((s) => limite.has(s.cliente_id) && Number(s.saldo) > (limite.get(s.cliente_id) ?? Infinity)).length;
 
   // Tareas de hoy
@@ -190,9 +198,24 @@ export default async function Resumen() {
     })),
     bajos.length && verReponer ? { texto: `Reponer ${bajos.length === 1 ? "1 producto" : `${bajos.length} productos`}`, detalle: sinStock ? `${sinStock} ya sin stock` : "Bajaron del mínimo", href: "/panel/reponer", urgente: sinStock > 0 } : null,
     pasados ? { texto: `Cobrar a ${pasados === 1 ? "1 cliente" : `${pasados} clientes`}`, detalle: "Pasaron su límite de fiado", href: "/panel/clientes?ver=deben", urgente: true } : null,
+    viejos.length
+      ? { texto: `Cobrar fiados viejos: ${viejos.length === 1 ? "1 cliente" : `${viejos.length} clientes`}`, detalle: `Deben ${plata(viejos.reduce((t, d) => t + d.saldo, 0))} hace más de ${DIAS_FIADO_VIEJO} días`, href: "/panel/clientes?ver=viejos", urgente: true }
+      : null,
     resenas ? { texto: `Responder ${resenas === 1 ? "1 reseña" : `${resenas} reseñas`}`, detalle: "Contestar las opiniones suma confianza", href: "/panel/resenas" } : null,
     datosCaja && !datosCaja.cerroHoy && validas.length ? { texto: "Cerrar la caja al terminar el día", detalle: `Efectivo esperado: ${plata(datosCaja.efectivo)}`, href: "/panel/caja" } : null,
   ].filter((x): x is { texto: string; detalle: string; href: string; urgente?: boolean } => !!x);
+
+  // Guía para el que recién empieza (solo quien maneja el comercio).
+  const pasos: Paso[] = puede(a, "comercio")
+    ? [
+        { texto: "Completar los datos del comercio", detalle: "Dirección, WhatsApp y logo, para que te encuentren", href: "/panel/comercio", hecho: !!(c.direccion && c.whatsapp && c.logo_url) },
+        { texto: "Cargar tus productos", detalle: "Con precio y cantidad, o importalos de una planilla", href: "/panel/productos", hecho: todos.length > 0 },
+        ...(verReponer ? [{ texto: "Poner el stock mínimo", detalle: "Así te avisamos antes de que se termine", href: "/panel/reponer", hecho: todos.some((p) => p.stock_minimo != null) }] : []),
+        ...(verCompras ? [{ texto: "Sumar tus proveedores", detalle: "Con los días que pasan, para armar los pedidos", href: "/panel/compras", hecho: (proveedores ?? []).length > 0 }] : []),
+        ...(verTareas ? [{ texto: "Elegir las tareas del día", detalle: "Hay sugeridas para empezar en un toque", href: "/panel/tareas", hecho: (tareas ?? []).length > 0 }] : []),
+        ...(ver("mostrador") ? [{ texto: "Hacer la primera venta en el mostrador", detalle: "Tocás los productos y cobrás: el stock baja solo", href: "/panel/mostrador", hecho: (ventasTotales ?? 0) > 0 }] : []),
+      ]
+    : [];
 
   return (
     <>
@@ -226,6 +249,8 @@ export default async function Resumen() {
           <Dato key={d.titulo} titulo={d.titulo} valor={d.valor} detalle={d.detalle} href={d.href} alerta={"alerta" in d ? d.alerta : undefined} />
         ))}
       </div>
+
+      <PrimerosPasos comercio={c.id} pasos={pasos} />
 
       <div className={`mt-5 grid items-start gap-5 ${verTareas && deHoy.length ? "lg:grid-cols-[1fr_22rem]" : ""}`}>
         <section className="caja p-4 sm:p-5">

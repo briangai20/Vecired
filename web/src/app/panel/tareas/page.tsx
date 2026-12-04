@@ -5,8 +5,10 @@ import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { plata } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, incluye, puede } from "@/lib/panel/acceso";
 import { DIAS, frecuencia, hayQueReponer, hoyAR, MOMENTOS, NOMBRE_ROL_TAREA, tocaHoy, type TareaFija } from "@/lib/panel/gestion";
+import { DIAS_FIADO_VIEJO, deudores } from "@/lib/panel/fiado";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { paginado } from "@/lib/supabase/todas";
 import { FormTarea, ListaHoy, Sugeridas, type TareaHoy } from "./lista-tareas";
 
 export const metadata: Metadata = { title: "Tareas del día" };
@@ -28,15 +30,17 @@ export default async function PaginaTareas() {
   const supabase = await supabaseServidor();
   const verProductos = puede(a, "productos");
   const conGestion = incluye(a, "gestion");
-  const [{ data: tareas }, { data: hechas }, { count: reservas }, { data: stock }, { data: proveedores }, { data: saldos }, { data: clientes }] = await Promise.all([
+  const [{ data: tareas }, { data: hechas }, { count: reservas }, { data: stock }, { data: proveedores }, { data: saldos }, { data: clientes }, deuda] = await Promise.all([
     supabase.from("tareas").select("id, texto, momento, dias, dia_mes, rol, activa, creada_en").eq("comercio_id", c).order("id"),
     supabase.from("tareas_hechas").select("tarea_id, dia, quien, hecha_en").eq("comercio_id", c).gte("dia", desde7),
     supabase.from("reservas").select("id", { count: "exact", head: true }).eq("comercio_id", c).eq("estado", "pendiente"),
-    verProductos ? supabase.from("productos").select("stock, stock_minimo, modo").eq("comercio_id", c).eq("modo", "exacto").limit(5000) : Promise.resolve({ data: [] }),
+    verProductos ? paginado((d, h) => supabase.from("productos").select("stock, stock_minimo, modo").eq("comercio_id", c).eq("modo", "exacto").order("id").range(d, h)) : Promise.resolve({ data: [] }),
     verProductos && conGestion ? supabase.from("proveedores").select("nombre, dias").eq("comercio_id", c) : Promise.resolve({ data: [] }),
-    conGestion ? supabase.from("saldos_clientes").select("cliente_id, saldo").eq("comercio_id", c).gt("saldo", 0) : Promise.resolve({ data: [] }),
-    conGestion ? supabase.from("clientes").select("id, limite").eq("comercio_id", c).not("limite", "is", null) : Promise.resolve({ data: [] }),
+    conGestion ? paginado((d, h) => supabase.from("saldos_clientes").select("cliente_id, saldo").eq("comercio_id", c).gt("saldo", 0).order("cliente_id").range(d, h)) : Promise.resolve({ data: [] }),
+    conGestion ? paginado((d, h) => supabase.from("clientes").select("id, limite").eq("comercio_id", c).not("limite", "is", null).order("id").range(d, h)) : Promise.resolve({ data: [] }),
+    conGestion ? deudores(supabase, c) : null,
   ]);
+  const viejos = [...(deuda?.values() ?? [])].filter((d) => d.dias >= DIAS_FIADO_VIEJO).length;
   const fijas = (tareas ?? []) as (TareaFija & { creada_en: string })[];
   const hora = (f: string) => new Date(f).toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit" });
   const hechaHoy = new Map((hechas ?? []).filter((x) => x.dia === h.fecha).map((x) => [x.tarea_id, { quien: x.quien, hora: hora(x.hecha_en) }]));
@@ -47,13 +51,14 @@ export default async function PaginaTareas() {
   const pasanHoy = (proveedores ?? []).filter((p) => p.dias.includes(h.semana)).map((p) => p.nombre);
   const limite = new Map((clientes ?? []).map((x) => [x.id, Number(x.limite)]));
   const pasados = (saldos ?? []).filter((s) => limite.has(s.cliente_id) && Number(s.saldo) > (limite.get(s.cliente_id) ?? Infinity));
-  const deuda = (saldos ?? []).reduce((t, s) => t + Number(s.saldo), 0);
+  const totalDeuda = (saldos ?? []).reduce((t, s) => t + Number(s.saldo), 0);
   const automaticas = [
     reservas ? { texto: `Responder ${reservas === 1 ? "1 reserva" : `${reservas} reservas`} de VeciRed`, href: "/panel/reservas" } : null,
     reponer && verProductos ? { texto: `Reponer ${reponer === 1 ? "1 producto" : `${reponer} productos`} sin stock o bajo el mínimo`, href: "/panel/reponer" } : null,
     pasanHoy.length ? { texto: `Tener listo el pedido: hoy pasa ${pasanHoy.join(", ")}`, href: "/panel/reponer" } : null,
     pasados.length ? { texto: `Cobrar a ${pasados.length === 1 ? "1 cliente que pasó" : `${pasados.length} clientes que pasaron`} su límite de fiado`, href: "/panel/clientes?ver=deben" } : null,
-    !pasados.length && deuda > 0 && h.semana === 6 ? { texto: `Recordar los fiados: te deben ${plata(deuda)}`, href: "/panel/clientes?ver=deben" } : null,
+    viejos ? { texto: `Cobrar a ${viejos === 1 ? "1 cliente que debe" : `${viejos} clientes que deben`} hace más de ${DIAS_FIADO_VIEJO} días`, href: "/panel/clientes?ver=viejos" } : null,
+    !pasados.length && !viejos && totalDeuda > 0 && h.semana === 6 ? { texto: `Recordar los fiados: te deben ${plata(totalDeuda)}`, href: "/panel/clientes?ver=deben" } : null,
   ].filter((x): x is { texto: string; href: string } => !!x);
 
   const fechaDe = (f: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date(f));

@@ -5,6 +5,7 @@ import { BotonEnviar } from "@/components/boton-enviar";
 import { Bloqueado, Dato, Encabezado } from "@/components/panel/partes";
 import { plata } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, puede } from "@/lib/panel/acceso";
+import { DIAS_FIADO_VIEJO, deudores } from "@/lib/panel/fiado";
 import { enlaceWhatsapp, nombreMedio } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
@@ -12,6 +13,8 @@ import { borrarCliente } from "../gestion-acciones";
 import { FormCliente, FormCobro } from "./formularios";
 
 export const metadata: Metadata = { title: "Clientes y fiado" };
+
+const MAX = 200;
 
 // Clientes del comercio y su cuenta corriente: lo que se llevan fiado desde el
 // mostrador y lo que van pagando.
@@ -24,22 +27,34 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
   const { cliente: elegidoTxt, q = "", ver } = await searchParams;
   const elegidoId = Number(elegidoTxt) || null;
   const supabase = await supabaseServidor();
-  const [{ data: clientes }, { data: saldos }, { data: movs }] = await Promise.all([
-    supabase.from("clientes").select("id, nombre, telefono, documento, limite, nota").eq("comercio_id", a.comercio.id).order("nombre").limit(3000),
-    supabase.from("saldos_clientes").select("cliente_id, saldo, ultimo_movimiento").eq("comercio_id", a.comercio.id),
+  const c0 = a.comercio.id;
+  // Los que deben (con desde cuándo) siempre; el resto de los clientes se
+  // busca en la base y se muestra de a 200, para que ande igual con miles.
+  const deuda = await deudores(supabase, c0);
+  const filtroDeuda = ver === "deben" || ver === "viejos";
+  const idsDeuda = [...deuda.entries()].filter(([, d]) => ver !== "viejos" || d.dias >= DIAS_FIADO_VIEJO).map(([id]) => id);
+  const buscado = q.trim().replace(/[,()%*\\]/g, " ").trim();
+  let consulta = supabase.from("clientes").select("id, nombre, telefono, documento, limite, nota", { count: "exact" }).eq("comercio_id", c0);
+  if (filtroDeuda) consulta = consulta.in("id", idsDeuda.length ? idsDeuda : [0]);
+  if (buscado) consulta = consulta.or(`nombre.ilike.%${buscado}%,telefono.ilike.%${buscado}%`);
+  const [{ data: clientes, count: cuantos }, { count: totalClientes }, { data: movs }, { data: suelto }] = await Promise.all([
+    consulta.order("nombre").limit(MAX),
+    supabase.from("clientes").select("id", { count: "exact", head: true }).eq("comercio_id", c0),
     elegidoId
       ? supabase.from("cuenta_movimientos").select("id, tipo, monto, medio_pago, nota, creado_en").eq("cliente_id", elegidoId).order("creado_en", { ascending: true }).limit(500)
       : Promise.resolve({ data: [] }),
+    // El elegido puede no estar en la lista (por la búsqueda o por el límite).
+    elegidoId ? supabase.from("clientes").select("id, nombre, telefono, documento, limite, nota").eq("comercio_id", c0).eq("id", elegidoId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
-  const saldo = new Map((saldos ?? []).map((s) => [s.cliente_id, Number(s.saldo)]));
-  const todos = (clientes ?? []).map((c) => ({ ...c, limite: c.limite == null ? null : Number(c.limite), saldo: saldo.get(c.id) ?? 0 }));
-  const deben = todos.filter((c) => c.saldo > 0);
-  const totalDeuda = deben.reduce((t, c) => t + c.saldo, 0);
-  const buscado = q.trim().toLowerCase();
-  const lista = todos
-    .filter((c) => (ver !== "deben" || c.saldo > 0) && (!buscado || c.nombre.toLowerCase().includes(buscado) || (c.telefono ?? "").includes(buscado)))
-    .sort((x, y) => (ver === "deben" ? y.saldo - x.saldo : 0));
-  const elegido = todos.find((c) => c.id === elegidoId) ?? null;
+  // Saldo a favor (negativo) de los que se muestran: no está entre los que deben.
+  const mostrados = [...(clientes ?? []), ...(suelto && !(clientes ?? []).some((x) => x.id === suelto.id) ? [suelto] : [])];
+  const { data: aFavor } = await supabase.from("saldos_clientes").select("cliente_id, saldo").eq("comercio_id", c0).lt("saldo", 0).in("cliente_id", mostrados.map((x) => x.id).concat(0));
+  const saldo = new Map<number, number>([...(aFavor ?? []).map((s) => [s.cliente_id, Number(s.saldo)] as const), ...[...deuda].map(([id, d]) => [id, d.saldo] as const)]);
+  const armar = (c: (typeof mostrados)[number]) => ({ ...c, limite: c.limite == null ? null : Number(c.limite), saldo: saldo.get(c.id) ?? 0, dias: deuda.get(c.id)?.dias ?? 0, desde: deuda.get(c.id)?.desde ?? null });
+  const lista = (clientes ?? []).map(armar).sort((x, y) => (filtroDeuda ? y.dias - x.dias || y.saldo - x.saldo : 0));
+  const elegido = suelto ? armar(suelto) : null;
+  const totalDeuda = [...deuda.values()].reduce((t, d) => t + d.saldo, 0);
+  const viejos = [...deuda.values()].filter((d) => d.dias >= DIAS_FIADO_VIEJO);
 
   // Movimientos con el saldo que fue quedando.
   const cuenta: { id: number; tipo: string; monto: number; medio_pago: string | null; nota: string | null; creado_en: string; saldo: number }[] = [];
@@ -61,9 +76,16 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
         acciones={<FormCliente textoBoton="+ Cliente nuevo" />}
       />
 
-      <div className="grid grid-cols-2 gap-3 sm:max-w-md">
-        <Dato titulo="Te deben en total" valor={plata(totalDeuda)} detalle={`${deben.length} ${deben.length === 1 ? "cliente" : "clientes"} con deuda`} alerta={totalDeuda > 0} />
-        <Dato titulo="Clientes" valor={String(todos.length)} detalle="cargados" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:max-w-3xl">
+        <Dato titulo="Te deben en total" valor={plata(totalDeuda)} detalle={`${deuda.size} ${deuda.size === 1 ? "cliente" : "clientes"} con deuda`} alerta={totalDeuda > 0} />
+        <Dato
+          titulo={`Deben hace más de ${DIAS_FIADO_VIEJO} días`}
+          valor={String(viejos.length)}
+          detalle={viejos.length ? plata(viejos.reduce((t, d) => t + d.saldo, 0)) : "Nadie atrasado"}
+          href={viejos.length ? "/panel/clientes?ver=viejos" : undefined}
+          alerta={viejos.length > 0}
+        />
+        <Dato titulo="Clientes" valor={String(totalClientes ?? 0)} detalle="cargados" />
       </div>
 
       <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_26rem]">
@@ -77,6 +99,7 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
             {[
               [undefined, "Todos"],
               ["deben", "Con deuda"],
+              ["viejos", `Más de ${DIAS_FIADO_VIEJO} días`],
             ].map(([v, t]) => (
               <Link
                 key={t}
@@ -103,6 +126,7 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
                     {c.saldo > 0 ? (
                       <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${c.limite && c.saldo > c.limite ? "bg-[#c92a2a]/12 text-[#c92a2a]" : "bg-[#c2410c]/10 text-[#c2410c]"}`}>
                         Debe {plata(c.saldo)}
+                        {c.dias >= DIAS_FIADO_VIEJO ? <span className="block text-[10px] font-semibold">hace {c.dias} días</span> : null}
                       </span>
                     ) : c.saldo < 0 ? (
                       <span className="shrink-0 rounded-full bg-[#15803d]/10 px-2 py-0.5 text-xs font-bold text-[#15803d]">A favor {plata(-c.saldo)}</span>
@@ -113,8 +137,14 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="mt-4 text-sm text-marino/65">{todos.length ? "No hay clientes con esa búsqueda." : "Todavía no hay clientes. Sumalos con “Cliente nuevo” o desde el mostrador, al fiar."}</p>
+          ) : null}
+          {lista.length && (cuantos ?? 0) > lista.length ? (
+            <p className="mt-2 text-xs text-marino/60">
+              Mostrando {lista.length} de {cuantos}. Buscá por nombre o teléfono para encontrar al resto.
+            </p>
+          ) : null}
+          {lista.length ? null : (
+            <p className="mt-4 text-sm text-marino/65">{ver === "viejos" ? "Nadie debe hace más de " + DIAS_FIADO_VIEJO + " días." : totalClientes ? "No hay clientes con esa búsqueda." : "Todavía no hay clientes. Sumalos con “Cliente nuevo” o desde el mostrador, al fiar."}</p>
           )}
         </section>
 
@@ -133,6 +163,12 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
               <p className="text-xs text-marino/70">{elegido.saldo > 0 ? "Debe" : elegido.saldo < 0 ? "Tiene a favor" : "Saldo"}</p>
               <p className="text-2xl font-black">{plata(Math.abs(elegido.saldo))}</p>
               <p className="text-xs text-marino/60">{elegido.limite ? `Límite de fiado ${plata(elegido.limite)}` : "Sin límite de fiado"}</p>
+              {elegido.saldo > 0 && elegido.desde ? (
+                <p className={`mt-1 text-xs font-semibold ${elegido.dias >= DIAS_FIADO_VIEJO ? "text-[#c92a2a]" : "text-marino/70"}`}>
+                  Debe desde el {new Date(elegido.desde).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "long" })} (
+                  {elegido.dias === 0 ? "hoy" : elegido.dias === 1 ? "hace 1 día" : `hace ${elegido.dias} días`})
+                </p>
+              ) : null}
             </div>
 
             <FormCobro key={`cobro-${elegido.id}`} cliente={elegido.id} saldo={elegido.saldo} />

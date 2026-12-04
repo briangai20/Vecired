@@ -10,7 +10,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 // clientes y fiado, caja y tareas. Además de controlar acá el permiso, la base
 // lo vuelve a controlar con sus reglas (supabase/32_gestion_completa.sql).
 
-export type Resultado = { error?: string; ok?: string };
+export type Resultado = { error?: string; ok?: string; id?: number };
 
 async function con(permiso: Permiso) {
   const r = await accesoPanel();
@@ -184,7 +184,9 @@ export async function cerrarCaja(_: Resultado, d: FormData): Promise<Resultado> 
   try {
     detalle = JSON.parse(String(d.get("detalle") ?? "{}"));
   } catch {}
-  const { error } = await supabase.from("caja_cierres").insert({
+  const { data: cierre, error } = await supabase
+    .from("caja_cierres")
+    .insert({
     comercio_id: a.comercio.id,
     desde: String(d.get("desde")),
     total_ventas: Number(d.get("total")) || 0,
@@ -193,13 +195,18 @@ export async function cerrarCaja(_: Resultado, d: FormData): Promise<Resultado> 
     efectivo_contado: contado,
     deja_en_caja: deja,
     detalle: detalle as never,
-    nota: opc(d, "nota", 200),
-    autor_id: a.usuario.id,
-  });
+      nota: opc(d, "nota", 200),
+      autor_id: a.usuario.id,
+    })
+    .select("id")
+    .single();
   if (error) return { error: motivo(error, "guardar el cierre") };
   refresh();
   const dif = contado - esperado;
-  return { ok: dif === 0 ? "Caja cerrada: cerró justo." : dif > 0 ? `Caja cerrada. Sobraron $${dif.toLocaleString("es-AR")}.` : `Caja cerrada. Faltaron $${(-dif).toLocaleString("es-AR")}.` };
+  return {
+    id: cierre.id,
+    ok: dif === 0 ? "Caja cerrada: cerró justo." : dif > 0 ? `Caja cerrada. Sobraron ${dif.toLocaleString("es-AR")}.` : `Caja cerrada. Faltaron ${(-dif).toLocaleString("es-AR")}.`,
+  };
 }
 
 // ---------------------------------------------------------------------

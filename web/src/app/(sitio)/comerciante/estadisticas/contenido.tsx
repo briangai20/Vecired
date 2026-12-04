@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { plata, totalReserva } from "@/lib/formato";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { todas } from "@/lib/supabase/todas";
 import type { Enum } from "@/lib/supabase/tipos";
 
 const PERIODOS = { "7": "7 días", "30": "30 días", "90": "3 meses", "365": "1 año", todo: "Desde siempre" } as const;
@@ -29,16 +30,6 @@ type Reserva = {
   retiro_ya: boolean;
 };
 
-// Supabase devuelve hasta 1000 filas por consulta: pedimos de a páginas.
-async function todas<T>(pedir: (desde: number, hasta: number) => PromiseLike<{ data: T[] | null }>, tope = 20_000) {
-  const filas: T[] = [];
-  for (let i = 0; i < tope; i += 1000) {
-    const { data } = await pedir(i, i + 999);
-    filas.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
-  }
-  return filas;
-}
 
 export function leerPeriodo(p: unknown): Periodo {
   return typeof p === "string" && p in PERIODOS ? (p as Periodo) : "30";
