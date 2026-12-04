@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { avisarInvitacion } from "@/lib/avisos";
 import { accesoPanel, puede } from "@/lib/panel/acceso";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 
@@ -23,14 +24,18 @@ export async function invitar(_: EstadoEquipo, d: FormData): Promise<EstadoEquip
   const { acceso, supabase } = await soloDueno();
   const email = String(d.get("email") ?? "").trim();
   if (!email) return { error: "Escribí el mail de la persona." };
-  const { data, error } = await supabase.rpc("invitar_miembro", { p_comercio: acceso.comercio.id, p_email: email, p_rol: rolDe(d), p_permisos: leerPermisos(d) });
+  const rol = rolDe(d);
+  const permisos = leerPermisos(d);
+  const { data, error } = await supabase.rpc("invitar_miembro", { p_comercio: acceso.comercio.id, p_email: email, p_rol: rol, p_permisos: permisos });
   if (error) return { error: motivo(error) };
+  const yaTieneCuenta = data === "agregado";
+  // El mail con la invitación (si no sale, la invitación igual quedó hecha).
+  await avisarInvitacion({ email, comercio: acceso.comercio.nombre, quien: acceso.usuario.nombre || null, rol, permisos, yaTieneCuenta });
   refresh();
   return {
-    ok:
-      data === "agregado"
-        ? `Listo: ${email} ya es parte del equipo. Le avisamos en VeciRed.`
-        : `Invitamos a ${email}. Cuando cree su cuenta en VeciRed con ese mail, entra sola al equipo.`,
+    ok: yaTieneCuenta
+      ? `Listo: ${email} ya es parte del equipo. Le avisamos por mail y en VeciRed.`
+      : `Invitamos a ${email} y le mandamos un mail. Cuando cree su cuenta en VeciRed con ese mail, entra sola al equipo.`,
   };
 }
 

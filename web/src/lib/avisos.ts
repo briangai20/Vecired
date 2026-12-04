@@ -1,6 +1,7 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
 import { plata, totalReserva } from "./formato";
+import { esc, mailInvitacion, plantilla } from "./plantilla-mail";
 
 // Avisos por mail con Resend. Necesitan dos variables SOLO de servidor
 // (nunca con NEXT_PUBLIC_):
@@ -26,8 +27,6 @@ function sitio() {
   return "http://localhost:3000";
 }
 
-const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-
 // Los errores de la conexión pueden traer la clave adentro: nunca llega a los registros.
 const sinClaves = (texto: string) => texto.replace(/(sb_secret_|re_)[^"']*/g, "[clave oculta]");
 
@@ -45,17 +44,6 @@ async function enviar(para: string, asunto: string, html: string) {
     body: JSON.stringify({ from: process.env.MAIL_REMITENTE || "VeciRed <onboarding@resend.dev>", to: [para], subject: asunto, html }),
   });
   if (!r.ok) console.error(`[avisos] Resend respondió ${r.status}: ${await r.text()}`);
-}
-
-function plantilla(titulo: string, cuerpo: string, boton: { texto: string; url: string }) {
-  return `<div style="font-family:Arial,sans-serif;background:#FFF8EC;padding:24px">
-  <div style="max-width:520px;margin:auto;background:#14213D;color:#fff;border-radius:16px;padding:24px">
-    <p style="margin:0;font-size:22px;font-weight:900">Veci<span style="color:#FF6B2C">Red</span></p>
-    <h1 style="font-size:18px;margin:16px 0 8px">${titulo}</h1>
-    <div style="font-size:14px;line-height:1.5">${cuerpo}</div>
-    <a href="${boton.url}" style="display:inline-block;margin-top:20px;background:#D9480F;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:bold">${boton.texto}</a>
-  </div>
-</div>`;
 }
 
 // Arma y manda el aviso de una reserva. Nunca tira error: un mail que no
@@ -293,4 +281,17 @@ export async function avisarResumenSemanal() {
     }
   }
   return { lunes, comercios: comercios?.length ?? 0, avisos, mails };
+}
+
+// ---------------------------------------------------------------------
+// Invitación al equipo: le llega a quien el dueño sumó en /panel/equipo,
+// tenga o no cuenta todavía. Nunca tira error: la invitación ya quedó hecha.
+// ---------------------------------------------------------------------
+export async function avisarInvitacion(d: { email: string; comercio: string; quien: string | null; rol: "encargado" | "empleado"; permisos: string[]; yaTieneCuenta: boolean }) {
+  try {
+    const { asunto, html } = mailInvitacion({ ...d, sitio: sitio() });
+    await enviar(d.email, asunto, html);
+  } catch (e) {
+    console.error(`[avisos] No se pudo mandar la invitación: ${sinClaves(String(e))}`);
+  }
 }
