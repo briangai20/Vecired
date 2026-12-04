@@ -7,10 +7,9 @@ import { AvisosComercio } from "@/components/panel/avisos-comercio";
 import { MarcoPanel } from "@/components/panel/marco";
 import type { SeccionMenu } from "@/components/panel/menu-panel";
 import { accesoPanel, estadoSeccion, NOMBRE_ROL, puede } from "@/lib/panel/acceso";
-import { hayQueReponer } from "@/lib/panel/gestion";
+import { cuantosReponer } from "@/lib/panel/consultas";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
-import { paginado } from "@/lib/supabase/todas";
 
 export const metadata: Metadata = { title: { default: "Panel del comercio", template: "%s · Panel | VeciRed" }, robots: { index: false } };
 
@@ -33,16 +32,13 @@ async function Marco({ children }: { children: React.ReactNode }) {
   }
   const { acceso } = r;
   const supabase = await supabaseServidor();
-  const [{ count: pendientes }, { count: preguntas }, { count: resenas }, { data: conStock }] = await Promise.all([
+  const [{ count: pendientes }, { count: preguntas }, { count: resenas }, reponer] = await Promise.all([
     supabase.from("reservas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).eq("estado", "pendiente"),
     supabase.from("preguntas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).is("respuesta", null).is("respuesta_borrada_en", null),
     supabase.from("resenas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).is("respuesta", null).is("respuesta_borrada_en", null),
-    // Para el número de "Qué reponer" (solo stock y mínimo: es liviano).
-    puede(acceso, "productos")
-      ? paginado((d, h) => supabase.from("productos").select("stock, stock_minimo, modo").eq("comercio_id", acceso.comercio.id).eq("modo", "exacto").order("id").range(d, h))
-      : Promise.resolve({ data: [] }),
+    // El número de "Qué reponer" (lo cuenta la base: corre en cada pantalla).
+    puede(acceso, "productos") ? cuantosReponer(supabase, acceso.comercio.id) : 0,
   ]);
-  const reponer = (conStock ?? []).filter(hayQueReponer).length;
   const secciones: SeccionMenu[] = SECCIONES.map((s) => ({
     ...s,
     disponible: estadoSeccion(acceso, s),

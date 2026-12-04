@@ -809,6 +809,11 @@ export type Database = {
       anular_venta: { Args: { p_venta: number }; Returns: undefined }
       registrar_compra: { Args: { p_comercio: number; p_proveedor: number | null; p_remito: string; p_items: Json }; Returns: number }
       cobrar_cliente: { Args: { p_cliente: number; p_monto: number; p_medio: string; p_nota?: string | null }; Returns: undefined }
+      // Consultas rápidas del panel (supabase/33_consultas_rapidas.sql).
+      cuantos_reponer: { Args: { p_comercio: number }; Returns: number }
+      ultimos_costos: { Args: { p_comercio: number }; Returns: { producto_id: number; costo_unitario: number }[] }
+      resumen_ventas: { Args: { p_comercio: number; p_desde: string; p_hasta?: string }; Returns: Json }
+      deudores_comercio: { Args: { p_comercio: number }; Returns: { cliente_id: number; saldo: number; desde: string | null }[] }
       buscar_productos: {
         Args: { p_comercios: number[]; p_palabras: string[]; p_aprox?: boolean; p_limite?: number }
         Returns: Database["public"]["Tables"]["productos"]["Row"][]

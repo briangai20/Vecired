@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { plata } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, incluye, puede } from "@/lib/panel/acceso";
-import { DIAS, frecuencia, hayQueReponer, hoyAR, MOMENTOS, NOMBRE_ROL_TAREA, tocaHoy, type TareaFija } from "@/lib/panel/gestion";
+import { cuantosReponer } from "@/lib/panel/consultas";
+import { DIAS, frecuencia, hoyAR, MOMENTOS, NOMBRE_ROL_TAREA, tocaHoy, type TareaFija } from "@/lib/panel/gestion";
 import { DIAS_FIADO_VIEJO, deudores } from "@/lib/panel/fiado";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
@@ -30,11 +31,11 @@ export default async function PaginaTareas() {
   const supabase = await supabaseServidor();
   const verProductos = puede(a, "productos");
   const conGestion = incluye(a, "gestion");
-  const [{ data: tareas }, { data: hechas }, { count: reservas }, { data: stock }, { data: proveedores }, { data: saldos }, { data: clientes }, deuda] = await Promise.all([
+  const [{ data: tareas }, { data: hechas }, { count: reservas }, reponer, { data: proveedores }, { data: saldos }, { data: clientes }, deuda] = await Promise.all([
     supabase.from("tareas").select("id, texto, momento, dias, dia_mes, rol, activa, creada_en").eq("comercio_id", c).order("id"),
     supabase.from("tareas_hechas").select("tarea_id, dia, quien, hecha_en").eq("comercio_id", c).gte("dia", desde7),
     supabase.from("reservas").select("id", { count: "exact", head: true }).eq("comercio_id", c).eq("estado", "pendiente"),
-    verProductos ? paginado((d, h) => supabase.from("productos").select("stock, stock_minimo, modo").eq("comercio_id", c).eq("modo", "exacto").order("id").range(d, h)) : Promise.resolve({ data: [] }),
+    verProductos ? cuantosReponer(supabase, c) : 0,
     verProductos && conGestion ? supabase.from("proveedores").select("nombre, dias").eq("comercio_id", c) : Promise.resolve({ data: [] }),
     conGestion ? paginado((d, h) => supabase.from("saldos_clientes").select("cliente_id, saldo").eq("comercio_id", c).gt("saldo", 0).order("cliente_id").range(d, h)) : Promise.resolve({ data: [] }),
     conGestion ? paginado((d, h) => supabase.from("clientes").select("id, limite").eq("comercio_id", c).not("limite", "is", null).order("id").range(d, h)) : Promise.resolve({ data: [] }),
@@ -47,7 +48,6 @@ export default async function PaginaTareas() {
   const deHoy: TareaHoy[] = fijas.filter((t) => tocaHoy(t, h)).map((t) => ({ ...t, hecha: hechaHoy.get(t.id) ?? null }));
 
   // Las que surgen solas de los datos.
-  const reponer = (stock ?? []).filter(hayQueReponer).length;
   const pasanHoy = (proveedores ?? []).filter((p) => p.dias.includes(h.semana)).map((p) => p.nombre);
   const limite = new Map((clientes ?? []).map((x) => [x.id, Number(x.limite)]));
   const pasados = (saldos ?? []).filter((s) => limite.has(s.cliente_id) && Number(s.saldo) > (limite.get(s.cliente_id) ?? Infinity));

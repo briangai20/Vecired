@@ -1,0 +1,43 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/tipos";
+
+// Cuentas que hace la base y devuelven solo el resultado (supabase/33_consultas_rapidas.sql),
+// en vez de traer miles de filas para sumarlas acá. Sirven con el cliente del
+// usuario o con el de administrador (el resumen de los lunes).
+
+type Cliente = SupabaseClient<Database>;
+
+// Cuántos productos con stock exacto están en el mínimo o debajo.
+export async function cuantosReponer(supabase: Cliente, comercio: number) {
+  const { data } = await supabase.rpc("cuantos_reponer", { p_comercio: comercio });
+  return data ?? 0;
+}
+
+// El último costo cargado en Compras de cada producto.
+export async function ultimosCostos(supabase: Cliente, comercio: number) {
+  const { data } = await supabase.rpc("ultimos_costos", { p_comercio: comercio });
+  return new Map((data ?? []).map((c) => [c.producto_id, Number(c.costo_unitario)]));
+}
+
+export type VentasDelLapso = {
+  cantidad: number;
+  total: number;
+  porMedio: { medio: string; total: number }[]; // de mayor a menor
+  productos: { productoId: number | null; nombre: string; unidades: number; vendido: number }[]; // sin orden
+};
+
+// Ventas del local (no anuladas) desde / hasta (sin incluir) un momento.
+export async function resumenVentas(supabase: Cliente, comercio: number, desde: string, hasta?: string): Promise<VentasDelLapso> {
+  const { data } = await supabase.rpc("resumen_ventas", { p_comercio: comercio, p_desde: desde, ...(hasta ? { p_hasta: hasta } : {}) });
+  const r = (data ?? {}) as { cantidad?: number; total?: number; por_medio?: { medio: string; total: number }[]; productos?: { producto_id: number | null; nombre: string; unidades: number; vendido: number }[] };
+  return {
+    cantidad: Number(r.cantidad ?? 0),
+    total: Number(r.total ?? 0),
+    porMedio: (r.por_medio ?? []).map((m) => ({ medio: m.medio, total: Number(m.total) })),
+    productos: (r.productos ?? []).map((p) => ({ productoId: p.producto_id, nombre: p.nombre, unidades: Number(p.unidades), vendido: Number(p.vendido) })),
+  };
+}
+
+// Lo más vendido: más unidades primero; si empatan, más plata y después por nombre.
+export const masVendidos = <T extends { unidades: number; vendido: number; nombre: string }>(ps: T[], cuantos: number) =>
+  [...ps].sort((a, b) => b.unidades - a.unidades || b.vendido - a.vendido || a.nombre.localeCompare(b.nombre, "es")).slice(0, cuantos);

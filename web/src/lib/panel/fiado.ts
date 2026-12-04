@@ -40,25 +40,11 @@ export function deudaDesde(movs: { monto: number; creado_en: string }[]): string
 
 export const diasDesde = (fecha: string, ahora = Date.now()) => Math.floor((ahora - new Date(fecha).getTime()) / DIA);
 
-// Los que deben, con cuánto y desde cuándo.
+// Los que deben, con cuánto y desde cuándo. La cuenta la hace la base
+// (deudores_comercio, la misma que deudaDesde) y devuelve un renglón por cliente.
 export async function deudores(supabase: Cliente, comercio: number) {
-  const saldos = await todas((d, h) => supabase.from("saldos_clientes").select("cliente_id, saldo").eq("comercio_id", comercio).gt("saldo", 0).order("cliente_id").range(d, h));
-  const ids = saldos.map((s) => s.cliente_id);
-  // De a 200 clientes por consulta (la lista va en la dirección de la consulta).
-  const tandas = Array.from({ length: Math.ceil(ids.length / 200) }, (_, i) => ids.slice(i * 200, i * 200 + 200));
-  const movs = (
-    await Promise.all(
-      tandas.map((t) => todas((d, h) => supabase.from("cuenta_movimientos").select("cliente_id, monto, creado_en").eq("comercio_id", comercio).in("cliente_id", t).order("id").range(d, h))),
-    )
-  ).flat();
-  const porCliente = new Map<number, { monto: number; creado_en: string }[]>();
-  for (const m of movs) porCliente.set(m.cliente_id, [...(porCliente.get(m.cliente_id) ?? []), { monto: Number(m.monto), creado_en: m.creado_en }]);
-  return new Map(
-    saldos.map((s) => {
-      const desde = deudaDesde(porCliente.get(s.cliente_id) ?? []);
-      return [s.cliente_id, { saldo: Number(s.saldo), desde, dias: desde ? diasDesde(desde) : 0 }];
-    }),
-  );
+  const filas = await todas((d, h) => supabase.rpc("deudores_comercio", { p_comercio: comercio }).order("cliente_id").range(d, h));
+  return new Map(filas.map((s) => [s.cliente_id, { saldo: Number(s.saldo), desde: s.desde, dias: s.desde ? diasDesde(s.desde) : 0 }]));
 }
 
 // Mensaje para recordarle el fiado a un cliente por WhatsApp (clientes/recordar.tsx).

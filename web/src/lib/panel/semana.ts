@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { plata } from "@/lib/formato";
+import { masVendidos, resumenVentas, ultimosCostos } from "@/lib/panel/consultas";
 import { DIAS_FIADO_VIEJO, deudores } from "@/lib/panel/fiado";
 import { hayQueReponer, nombreMedio } from "@/lib/panel/gestion";
 import type { Database } from "@/lib/supabase/tipos";
@@ -37,15 +38,14 @@ export async function resumenSemana(supabase: Base, comercio: number, lunes: str
   const antes = inicioAR(sumarDias(lunes, -7));
   const hace30 = new Date(new Date(hasta).getTime() - 30 * DIA).toISOString();
 
-  const [ventas, previas, reservas, costos, productos, movidos, cuenta, cierres, deuda] = await Promise.all([
-    todas((d, h) =>
-      supabase.from("ventas").select("total, medio_pago, venta_items(producto_id, nombre, cantidad, precio_unitario)").eq("comercio_id", comercio).is("anulada_en", null).gte("creada_en", desde).lt("creada_en", hasta).order("id").range(d, h),
-    ),
-    todas((d, h) => supabase.from("ventas").select("total").eq("comercio_id", comercio).is("anulada_en", null).gte("creada_en", antes).lt("creada_en", desde).order("id").range(d, h)),
+  const [ventas, previas, reservas, costo, productos, movidos, cuenta, cierres, deuda] = await Promise.all([
+    // Las ventas de la semana y de la anterior: las suma la base.
+    resumenVentas(supabase, comercio, desde, hasta),
+    resumenVentas(supabase, comercio, antes, desde),
     todas((d, h) =>
       supabase.from("reservas").select("cantidad, precio_unitario, descuento").eq("comercio_id", comercio).eq("estado", "retirada").gte("actualizada_en", desde).lt("actualizada_en", hasta).order("id").range(d, h),
     ),
-    todas((d, h) => supabase.from("compra_items").select("producto_id, costo_unitario, compra:compras!inner(comercio_id)").eq("compra.comercio_id", comercio).order("id", { ascending: false }).range(d, h), 5000),
+    ultimosCostos(supabase, comercio),
     todas((d, h) => supabase.from("productos").select("id, nombre, activo, modo, stock, stock_minimo").eq("comercio_id", comercio).order("id").range(d, h)),
     todas((d, h) => supabase.from("stock_movimientos").select("producto_id").eq("comercio_id", comercio).in("motivo", ["venta", "reserva"]).gte("creado_en", hace30).lt("creado_en", hasta).order("id").range(d, h)),
     todas((d, h) => supabase.from("cuenta_movimientos").select("tipo, monto").eq("comercio_id", comercio).in("tipo", ["fiado", "pago"]).gte("creado_en", desde).lt("creado_en", hasta).order("id").range(d, h)),
@@ -54,30 +54,19 @@ export async function resumenSemana(supabase: Base, comercio: number, lunes: str
   ]);
 
   const suma = (xs: number[]) => xs.reduce((t, x) => t + x, 0);
-  const vendido = suma(ventas.map((v) => Number(v.total)));
-  const anterior = suma(previas.map((v) => Number(v.total)));
-
-  const porMedio = new Map<string, number>();
-  for (const v of ventas) porMedio.set(v.medio_pago, (porMedio.get(v.medio_pago) ?? 0) + Number(v.total));
+  const vendido = ventas.total;
+  const anterior = previas.total;
 
   // Ganancia con el último costo cargado en Compras (solo lo que tiene costo).
-  const costo = new Map<number, number>();
-  for (const c of costos) if (c.producto_id && !costo.has(c.producto_id)) costo.set(c.producto_id, Number(c.costo_unitario));
   let conCosto = 0;
   let ganancia = 0;
-  const porProducto = new Map<string, { nombre: string; unidades: number; total: number }>();
-  for (const v of ventas)
-    for (const i of v.venta_items) {
-      const sub = Number(i.cantidad) * Number(i.precio_unitario);
-      const k = i.producto_id ? `p${i.producto_id}` : `n${i.nombre}`;
-      const x = porProducto.get(k) ?? { nombre: i.nombre, unidades: 0, total: 0 };
-      porProducto.set(k, { nombre: x.nombre, unidades: x.unidades + Number(i.cantidad), total: x.total + sub });
-      const cu = i.producto_id ? costo.get(i.producto_id) : undefined;
-      if (cu != null) {
-        conCosto += sub;
-        ganancia += sub - cu * Number(i.cantidad);
-      }
+  for (const p of ventas.productos) {
+    const cu = p.productoId ? costo.get(p.productoId) : undefined;
+    if (cu != null) {
+      conCosto += p.vendido;
+      ganancia += p.vendido - cu * p.unidades;
     }
+  }
 
   const salieron = new Set(movidos.map((m) => m.producto_id));
   const quietos = productos.filter((p) => p.activo && (p.modo !== "exacto" || (p.stock ?? 0) > 0) && !salieron.has(p.id));
@@ -87,10 +76,10 @@ export async function resumenSemana(supabase: Base, comercio: number, lunes: str
 
   return {
     lunes,
-    ventas: { total: vendido, cantidad: ventas.length, anterior, cambio: anterior ? Math.round(((vendido - anterior) / anterior) * 100) : null },
-    porMedio: [...porMedio].sort((x, y) => y[1] - x[1]).map(([medio, total]) => ({ medio: nombreMedio(medio), total })),
+    ventas: { total: vendido, cantidad: ventas.cantidad, anterior, cambio: anterior ? Math.round(((vendido - anterior) / anterior) * 100) : null },
+    porMedio: ventas.porMedio.map((m) => ({ medio: nombreMedio(m.medio), total: m.total })),
     ganancia: conCosto ? { total: ganancia, margen: Math.round((ganancia / conCosto) * 100), sobre: conCosto } : null,
-    masVendidos: [...porProducto.values()].sort((x, y) => y.unidades - x.unidades || y.total - x.total).slice(0, 5),
+    masVendidos: masVendidos(ventas.productos, 5).map((p) => ({ nombre: p.nombre, unidades: p.unidades, total: p.vendido })),
     reservas: { cantidad: reservas.length, total: suma(reservas.map((r) => (r.precio_unitario == null ? 0 : Math.max(0, Number(r.precio_unitario) * r.cantidad - Number(r.descuento ?? 0))))) },
     fiado: {
       fiadoSemana: suma(cuenta.filter((m) => m.tipo === "fiado").map((m) => Number(m.monto))),

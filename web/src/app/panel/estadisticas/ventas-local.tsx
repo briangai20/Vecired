@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { plata } from "@/lib/formato";
+import { masVendidos, resumenVentas, ultimosCostos } from "@/lib/panel/consultas";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
 
@@ -11,49 +12,36 @@ export const LAPSOS = [7, 30, 90] as const;
 export async function VentasLocal({ comercio, lapso, enlace }: { comercio: number; lapso: number; enlace: (dias: number) => string }) {
   const supabase = await supabaseServidor();
   const desde = new Date(new Date().getTime() - lapso * DIA).toISOString();
-  const [{ data: items }, { data: costos }, { data: productos }, { data: salidas }] = await Promise.all([
-    paginado((d, h) => supabase
-      .from("venta_items")
-      .select("producto_id, nombre, cantidad, precio_unitario, venta:ventas!inner(comercio_id, creada_en, anulada_en)")
-      .eq("venta.comercio_id", comercio)
-      .gte("venta.creada_en", desde)
-      .is("venta.anulada_en", null).order("id").range(d, h)),
-    // Último costo de cada producto (las compras más nuevas primero).
-    paginado((d, h) => supabase.from("compra_items").select("producto_id, costo_unitario, compra:compras!inner(comercio_id)").eq("compra.comercio_id", comercio).order("id", { ascending: false }).range(d, h), 5000),
+  const [ventas, costo, { data: productos }, { data: salidas }] = await Promise.all([
+    // Lo vendido por producto y el último costo de cada uno: lo suma la base.
+    resumenVentas(supabase, comercio, desde),
+    ultimosCostos(supabase, comercio),
     paginado((d, h) => supabase.from("productos").select("id, nombre, stock, modo, activo").eq("comercio_id", comercio).eq("activo", true).order("id").range(d, h)),
     // Lo que salió (ventas del local o reservas): para ver qué no se mueve.
     paginado((d, h) => supabase.from("stock_movimientos").select("producto_id").eq("comercio_id", comercio).in("motivo", ["venta", "reserva"]).gte("creado_en", desde).order("id").range(d, h)),
   ]);
 
-  const costo = new Map<number, number>();
-  for (const c of costos ?? []) if (c.producto_id && !costo.has(c.producto_id)) costo.set(c.producto_id, Number(c.costo_unitario));
-
-  // Por producto (los ítems sueltos van por nombre).
-  type Fila = { nombre: string; unidades: number; vendido: number; ganancia: number | null };
-  const porProducto = new Map<string, Fila>();
+  // Por producto (los ítems sueltos van por nombre), con su ganancia si tiene costo.
   let vendido = 0;
   let conCosto = 0;
   let costoVendido = 0;
-  for (const i of items ?? []) {
-    const importe = Number(i.precio_unitario) * i.cantidad;
-    const cu = i.producto_id ? costo.get(i.producto_id) : undefined;
-    vendido += importe;
-    if (cu != null && cu > 0) {
-      conCosto += importe;
-      costoVendido += cu * i.cantidad;
+  let unidadesTot = 0;
+  const filas: { nombre: string; unidades: number; vendido: number; ganancia: number | null }[] = [];
+  for (const p of ventas.productos) {
+    const cu = p.productoId ? costo.get(p.productoId) : undefined;
+    const tieneCosto = cu != null && cu > 0;
+    vendido += p.vendido;
+    unidadesTot += p.unidades;
+    if (tieneCosto) {
+      conCosto += p.vendido;
+      costoVendido += cu * p.unidades;
     }
-    const clave = i.producto_id ? `p${i.producto_id}` : `n${i.nombre}`;
-    const f = porProducto.get(clave) ?? { nombre: i.nombre, unidades: 0, vendido: 0, ganancia: cu != null && cu > 0 ? 0 : null };
-    f.unidades += i.cantidad;
-    f.vendido += importe;
-    if (f.ganancia != null && cu != null) f.ganancia += importe - cu * i.cantidad;
-    porProducto.set(clave, f);
+    filas.push({ nombre: p.nombre, unidades: p.unidades, vendido: p.vendido, ganancia: tieneCosto ? p.vendido - cu * p.unidades : null });
   }
   const ganancia = conCosto - costoVendido;
-  const unidadesTot = (items ?? []).reduce((t, i) => t + i.cantidad, 0);
   const margen = conCosto ? Math.round((ganancia / conCosto) * 100) : null;
   const sinCosto = vendido - conCosto;
-  const top = [...porProducto.values()].sort((a, b) => b.unidades - a.unidades || b.vendido - a.vendido).slice(0, 10);
+  const top = masVendidos(filas, 10);
 
   const semovieron = new Set((salidas ?? []).map((s) => s.producto_id));
   const quietos = (productos ?? [])
