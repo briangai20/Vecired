@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
+import { ultimosCostos } from "@/lib/panel/consultas";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
@@ -23,18 +24,12 @@ export default async function PaginaPrecios({ searchParams }: { searchParams: Pr
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
   const { proveedor } = await searchParams;
   const supabase = await supabaseServidor();
-  const [{ data: productos }, { data: proveedores }, { data: costos }] = await Promise.all([
+  const [{ data: productos }, { data: proveedores }, costo] = await Promise.all([
     paginado((d, h) => supabase.from("productos").select("id, nombre, precio, marca, grupo, proveedor_id, activo").eq("comercio_id", a.comercio.id).order("nombre").order("id").range(d, h)),
     supabase.from("proveedores").select("id, nombre").eq("comercio_id", a.comercio.id).order("nombre"),
     // El último costo de cada producto (de Compras), para avisar si queda por debajo.
-    paginado(
-      (d, h) =>
-        supabase.from("compra_items").select("producto_id, costo_unitario, compra:compras!inner(comercio_id)").eq("compra.comercio_id", a.comercio.id).order("id", { ascending: false }).range(d, h),
-      5000,
-    ),
+    ultimosCostos(supabase, a.comercio.id),
   ]);
-  const costo = new Map<number, number>();
-  for (const c of costos ?? []) if (c.producto_id && !costo.has(c.producto_id)) costo.set(c.producto_id, Number(c.costo_unitario));
 
   return (
     <>
@@ -48,6 +43,7 @@ export default async function PaginaPrecios({ searchParams }: { searchParams: Pr
         }
       />
       <SubirPrecios
+        comercioId={a.comercio.id}
         key={proveedor ?? ""}
         proveedorInicial={proveedor ?? ""}
         proveedores={(proveedores ?? []).map((p) => ({

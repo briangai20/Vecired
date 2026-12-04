@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { plata } from "@/lib/formato";
 import { precioNuevo } from "@/lib/panel/precios";
 import { cambiarPrecios } from "../../gestion-acciones";
+import { CLAVE_ETIQUETAS } from "../etiquetas/etiquetas";
 
 export type ProductoPrecio = {
   id: number;
@@ -25,7 +27,17 @@ const REDONDEOS = [
 ];
 const DE_A = 30; // filas que se ven al principio
 
-export function SubirPrecios({ productos, proveedores, proveedorInicial }: { productos: ProductoPrecio[]; proveedores: { id: number; nombre: string }[]; proveedorInicial: string }) {
+export function SubirPrecios({
+  comercioId,
+  productos,
+  proveedores,
+  proveedorInicial,
+}: {
+  comercioId: number;
+  productos: ProductoPrecio[];
+  proveedores: { id: number; nombre: string }[];
+  proveedorInicial: string;
+}) {
   const [proveedor, setProveedor] = useState(proveedorInicial);
   const [grupo, setGrupo] = useState("");
   const [marca, setMarca] = useState("");
@@ -35,6 +47,8 @@ export function SubirPrecios({ productos, proveedores, proveedorInicial }: { pro
   const [fuera, setFuera] = useState<Set<number>>(new Set());
   const [verTodos, setVerTodos] = useState(false);
   const [aviso, setAviso] = useState<{ texto: string; error?: boolean } | null>(null);
+  // Cuántos cambiaron de precio: para ofrecer imprimirles las etiquetas nuevas.
+  const [paraEtiquetas, setParaEtiquetas] = useState(0);
   const [deshacer, setDeshacer] = useState<{ id: number; precio: number }[] | null>(null);
   const [trabajando, empezar] = useTransition();
 
@@ -82,11 +96,16 @@ export function SubirPrecios({ productos, proveedores, proveedorInicial }: { pro
       }
       if (esDeshacer) {
         setDeshacer(null);
+        setParaEtiquetas(0);
         setAviso({ texto: "Listo: los precios volvieron a como estaban." });
         return;
       }
       setDeshacer(r.antes?.length ? r.antes : null);
       setAviso({ texto: r.ok ?? "Listo." });
+      try {
+        sessionStorage.setItem(`${CLAVE_ETIQUETAS}-${comercioId}`, JSON.stringify(lista.map((c) => c.id)));
+        setParaEtiquetas(lista.length);
+      } catch {}
       setPorcentaje("");
       setFuera(new Set());
     });
@@ -196,6 +215,11 @@ export function SubirPrecios({ productos, proveedores, proveedorInicial }: { pro
           className={`flex flex-wrap items-center gap-3 rounded-xl border-l-4 px-3 py-2 text-sm ${aviso.error ? "border-[#b42318] bg-[#b42318]/10" : "border-[#15803d] bg-[#15803d]/10"}`}
         >
           <span className="min-w-0 flex-1">{aviso.texto}</span>
+          {paraEtiquetas && !aviso.error ? (
+            <Link href="/panel/productos/etiquetas?de=precios" className="boton rounded-lg px-3 py-1.5 font-semibold">
+              Imprimir {paraEtiquetas === 1 ? "su etiqueta" : `las ${paraEtiquetas} etiquetas`}
+            </Link>
+          ) : null}
           {deshacer ? (
             <button
               type="button"
