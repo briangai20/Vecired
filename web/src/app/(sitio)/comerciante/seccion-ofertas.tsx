@@ -9,7 +9,16 @@ import { FormOferta } from "./form-oferta";
 import { SelectorProductos } from "./selector-productos";
 
 // Ofertas del comercio: cargar una nueva y ver, cambiar o borrar las suyas. La usan los dos paneles.
-export async function SeccionOfertas({ comercio, conTitulo = true }: { comercio: { id: number }; conTitulo?: boolean }) {
+// inicial: viene de otra pantalla (p. ej. Vencimientos) con el producto ya elegido y hasta cuándo.
+export async function SeccionOfertas({
+  comercio,
+  conTitulo = true,
+  inicial,
+}: {
+  comercio: { id: number };
+  conTitulo?: boolean;
+  inicial?: { producto: number | null; hasta: string | null };
+}) {
   await connection(); // usa la fecha de hoy: siempre en el momento del pedido
   const supabase = await supabaseServidor();
   const ahora = new Date();
@@ -34,6 +43,7 @@ export async function SeccionOfertas({ comercio, conTitulo = true }: { comercio:
           productos={(productos ?? []).filter((p) => p.activo).map((p) => ({ id: p.id, nombre: p.nombre, precio: p.precio }))}
           hoy={fechaAR(ahora)}
           maximo={fechaAR(ahora, 60)}
+          inicial={inicial}
         />
         <h3 className="mt-6 text-sm font-semibold">Tus ofertas</h3>
         {misOfertas?.length ? (

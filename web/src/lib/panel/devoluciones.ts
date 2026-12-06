@@ -2,6 +2,8 @@
 // hace la base: devolver_venta en supabase/35_devoluciones.sql). Están acá para
 // probarlas (devoluciones.test.ts).
 
+import { plata } from "@/lib/formato";
+
 type ItemVendido = { id: number; cantidad: number; precio_unitario: number | string };
 type ItemDevuelto = { venta_item_id: number; cantidad: number };
 
@@ -29,4 +31,30 @@ export function mediosDevolucion(venta: { medio_pago: string; cliente: boolean }
   const caja = ["efectivo", "transferencia", "debito", "credito", "qr", "otro"];
   const primero = caja.includes(venta.medio_pago) ? [venta.medio_pago] : [];
   return [...primero, ...caja.filter((m) => m !== venta.medio_pago), ...(venta.cliente ? ["cuenta"] : [])];
+}
+
+// El aviso de una devolución para mandarle al cliente por WhatsApp.
+// medio: el medio de la devolución ("cuenta" si se descontó de lo que debe).
+export function textoDevolucion(d: {
+  comercio: string;
+  numero: number;
+  fecha: string;
+  medio: string;
+  nombreMedio: string;
+  items: { nombre: string; cantidad: number; precio_unitario: number | string }[];
+  total: number | string;
+  motivo?: string | null;
+}) {
+  return [
+    `*${d.comercio}*`,
+    `Devolución de la compra N.º ${String(d.numero).padStart(5, "0")} · ${d.fecha}`,
+    "",
+    ...d.items.map((i) => `• ${i.cantidad} × ${i.nombre}: ${plata(i.cantidad * Number(i.precio_unitario))}`),
+    "",
+    `Total devuelto: *${plata(Number(d.total))}*`,
+    d.medio === "cuenta" ? "Se descontó de tu cuenta." : `Te lo devolvimos en ${d.nombreMedio.toLowerCase()}.`,
+    ...(d.motivo ? [`Motivo: ${d.motivo}`] : []),
+    "",
+    "¡Gracias!",
+  ].join("\n");
 }

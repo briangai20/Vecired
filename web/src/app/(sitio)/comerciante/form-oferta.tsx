@@ -14,11 +14,23 @@ type Producto = { id: number; nombre: string; precio: number | null };
 
 // Cargar una oferta: un producto rebajado (precio de oferta) o un aviso libre
 // (título e imagen), con fecha de fin.
-export function FormOferta({ comercioId, productos, hoy, maximo }: { comercioId: number; productos: Producto[]; hoy: string; maximo: string }) {
+export function FormOferta({
+  comercioId,
+  productos,
+  hoy,
+  maximo,
+  inicial,
+}: {
+  comercioId: number;
+  productos: Producto[];
+  hoy: string;
+  maximo: string;
+  inicial?: { producto: number | null; hasta: string | null };
+}) {
   const [estado, accion, enviando] = useActionState<EstadoOferta, FormData>(crearOferta, {});
   const listo = useListo();
   const [tipo, setTipo] = useState<"producto" | "aviso">("producto");
-  const [productoId, setProductoId] = useState("");
+  const [productoId, setProductoId] = useState(inicial?.producto && productos.some((p) => p.id === inicial.producto) ? String(inicial.producto) : "");
   const [imagen, setImagen] = useState("");
   const [subiendo, setSubiendo] = useState(false);
   const entrada = useRef<HTMLInputElement>(null);
@@ -41,6 +53,10 @@ export function FormOferta({ comercioId, productos, hoy, maximo }: { comercioId:
   const precioPorPct =
     elegido?.precio != null && nPct >= 1 && nPct <= 90 ? Math.max(1, Math.min(Math.round(elegido.precio * (1 - nPct / 100)), Math.floor(elegido.precio - 0.01))) : null;
   const enUnaSemana = new Date(new Date(`${hoy}T12:00:00`).getTime() + 7 * 86_400_000).toISOString().slice(0, 10);
+
+  // Si viene con fecha (lo que vence), la oferta dura hasta ese día, dentro de lo permitido.
+  const pedida = inicial?.hasta && /^\d{4}-\d{2}-\d{2}$/.test(inicial.hasta) ? inicial.hasta : null;
+  const hastaInicial = pedida && estado.ok === undefined ? (pedida < hoy ? hoy : pedida > maximo ? maximo : pedida) : enUnaSemana;
 
   async function subir(archivo: File) {
     setSubiendo(true);
@@ -208,7 +224,7 @@ export function FormOferta({ comercioId, productos, hoy, maximo }: { comercioId:
 
       <label className="block text-xs sm:w-60">
         Vale hasta el
-        <input name="hasta" type="date" min={hoy} max={maximo} defaultValue={enUnaSemana} required className="campo mt-1" />
+        <input name="hasta" type="date" min={hoy} max={maximo} defaultValue={hastaInicial} required className="campo mt-1" />
       </label>
 
       {error ? (

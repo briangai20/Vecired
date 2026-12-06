@@ -4,8 +4,8 @@ import { notFound, redirect } from "next/navigation";
 import { Bloqueado } from "@/components/panel/partes";
 import { plata } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, puede } from "@/lib/panel/acceso";
-import { quedanPorDevolver } from "@/lib/panel/devoluciones";
-import { nombreMedio } from "@/lib/panel/gestion";
+import { quedanPorDevolver, textoDevolucion } from "@/lib/panel/devoluciones";
+import { enlaceWhatsapp, nombreMedio } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { Devolver } from "./devolver";
@@ -28,7 +28,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
   const supabase = await supabaseServidor();
   const { data: v } = await supabase
     .from("ventas")
-    .select("id, numero, total, medio_pago, creada_en, anulada_en, cliente:clientes(nombre), venta_items(id, producto_id, nombre, cantidad, precio_unitario), devoluciones(id, total, medio_pago, motivo, creada_en, devolucion_items(id, venta_item_id, nombre, cantidad, precio_unitario, al_stock))")
+    .select("id, numero, total, medio_pago, creada_en, anulada_en, cliente:clientes(nombre, telefono), venta_items(id, producto_id, nombre, cantidad, precio_unitario), devoluciones(id, total, medio_pago, motivo, creada_en, devolucion_items(id, venta_item_id, nombre, cantidad, precio_unitario, al_stock))")
     .eq("comercio_id", a.comercio.id)
     .eq("numero", numero)
     .maybeSingle();
@@ -127,6 +127,26 @@ export default async function PaginaComprobante({ params, searchParams }: { para
                   </div>
                 ))}
                 {d.motivo ? <p className="text-marino/60">Motivo: {d.motivo}</p> : null}
+                <a
+                  href={enlaceWhatsapp(
+                    v.cliente?.telefono,
+                    textoDevolucion({
+                      comercio: c.nombre,
+                      numero: v.numero,
+                      fecha: new Date(d.creada_en).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "numeric" }),
+                      medio: d.medio_pago,
+                      nombreMedio: nombreMedio(d.medio_pago),
+                      items: d.devolucion_items,
+                      total: d.total,
+                      motivo: d.motivo,
+                    }),
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 inline-block rounded-lg bg-[#25d366] px-2.5 py-1 text-[11px] font-semibold text-white print:hidden"
+                >
+                  {v.cliente?.telefono ? `Mandársela a ${v.cliente.nombre.split(" ")[0]} por WhatsApp` : "Mandar por WhatsApp"}
+                </a>
               </div>
             ))}
             <div className="mt-2 flex items-baseline justify-between border-t border-dashed border-marino/30 pt-2">

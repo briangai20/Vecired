@@ -16,6 +16,7 @@ import { RecordarFiado, UltimoRecordatorio } from "./recordar";
 export const metadata: Metadata = { title: "Clientes y fiado" };
 
 const MAX = 200;
+const ULTIMAS_COMPRAS = 15;
 
 // Clientes del comercio y su cuenta corriente: lo que se llevan fiado desde el
 // mostrador y lo que van pagando.
@@ -38,7 +39,7 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
   let consulta = supabase.from("clientes").select("id, nombre, telefono, documento, limite, nota", { count: "exact" }).eq("comercio_id", c0);
   if (filtroDeuda) consulta = consulta.in("id", idsDeuda.length ? idsDeuda : [0]);
   if (buscado) consulta = consulta.or(`nombre.ilike.%${buscado}%,telefono.ilike.%${buscado}%`);
-  const [{ data: clientes, count: cuantos }, { count: totalClientes }, { data: movs }, { data: suelto }] = await Promise.all([
+  const [{ data: clientes, count: cuantos }, { count: totalClientes }, { data: movs }, { data: suelto }, { data: compras }] = await Promise.all([
     consulta.order("nombre").limit(MAX),
     supabase.from("clientes").select("id", { count: "exact", head: true }).eq("comercio_id", c0),
     elegidoId
@@ -46,6 +47,16 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
       : Promise.resolve({ data: [] }),
     // El elegido puede no estar en la lista (por la búsqueda o por el límite).
     elegidoId ? supabase.from("clientes").select("id, nombre, telefono, documento, limite, nota").eq("comercio_id", c0).eq("id", elegidoId).maybeSingle() : Promise.resolve({ data: null }),
+    // Lo que compró en el mostrador (pagado o fiado), con lo que devolvió.
+    elegidoId
+      ? supabase
+          .from("ventas")
+          .select("id, numero, total, medio_pago, creada_en, anulada_en, devoluciones(id, total, medio_pago, creada_en)")
+          .eq("comercio_id", c0)
+          .eq("cliente_id", elegidoId)
+          .order("creada_en", { ascending: false })
+          .limit(ULTIMAS_COMPRAS)
+      : Promise.resolve({ data: [] }),
   ]);
   // Saldo a favor (negativo) de los que se muestran: no está entre los que deben.
   const mostrados = [...(clientes ?? []), ...(suelto && !(clientes ?? []).some((x) => x.id === suelto.id) ? [suelto] : [])];
@@ -212,6 +223,39 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
                 <p className="mt-1 text-xs text-marino/60">Sin movimientos en la cuenta.</p>
               )}
             </div>
+
+            {compras?.length ? (
+              <div>
+                <p className="text-sm font-bold">Últimas compras</p>
+                <ul className="mt-1 max-h-72 divide-y divide-marino/10 overflow-y-auto">
+                  {compras.map((v) => {
+                    const devuelto = v.devoluciones.reduce((t, d) => t + Number(d.total), 0);
+                    return (
+                      <li key={v.id}>
+                        <Link href={`/panel/comprobante/${v.numero}`} className="flex items-center gap-2 rounded-lg px-1 py-1.5 text-xs hover:bg-marino/5">
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-semibold">
+                              N.º {String(v.numero).padStart(5, "0")} · {nombreMedio(v.medio_pago)}
+                              {v.anulada_en ? " · anulada" : ""}
+                            </span>
+                            <span className="text-marino/55">{fecha(v.creada_en)}</span>
+                            {v.devoluciones.map((d) => (
+                              <span key={d.id} className="block font-semibold text-[#15803d]">
+                                Devolvió {plata(Number(d.total))} el {fecha(d.creada_en)} ({d.medio_pago === "cuenta" ? "a la cuenta" : nombreMedio(d.medio_pago).toLowerCase()})
+                              </span>
+                            ))}
+                          </span>
+                          <span className={`shrink-0 text-right font-bold ${v.anulada_en ? "text-marino/40 line-through" : ""}`}>
+                            {plata(Number(v.total))}
+                            {devuelto && !v.anulada_en ? <span className="block text-[10px] font-semibold text-marino/55">quedó {plata(Number(v.total) - devuelto)}</span> : null}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
 
             <div className="flex flex-wrap items-center gap-2">
               {elegido.telefono && elegido.saldo <= 0 ? (

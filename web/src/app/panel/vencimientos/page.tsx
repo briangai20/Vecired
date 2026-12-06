@@ -114,7 +114,7 @@ export default async function PaginaVencimientos() {
                               </details>
                             ) : null}
                             {g.id === "semana" || g.id === "mes" ? (
-                              <Link href="/panel/ofertas" className="rounded-lg border border-naranja/40 bg-naranja/10 px-2.5 py-1.5 font-semibold hover:bg-naranja/20">
+                              <Link href={`/panel/ofertas?producto=${p.id}&hasta=${v.vence}`} className="rounded-lg border border-naranja/40 bg-naranja/10 px-2.5 py-1.5 font-semibold hover:bg-naranja/20">
                                 Ponerlo en oferta
                               </Link>
                             ) : null}

@@ -7,13 +7,13 @@ import { SECCIONES } from "@/lib/panel/secciones";
 
 export const metadata: Metadata = { title: "Ofertas" };
 
-export default async function Pagina({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function Pagina({ searchParams }: { searchParams: Promise<{ error?: string; producto?: string; hasta?: string }> }) {
   const r = await accesoPanel();
   if ("falta" in r) redirect("/panel");
   const a = r.acceso;
   const estado = estadoSeccion(a, SECCIONES.find((s) => s.id === "ofertas")!);
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
-  const { error } = await searchParams;
+  const { error, producto, hasta } = await searchParams;
   return (
     <>
       <Encabezado titulo="Ofertas" detalle="Aparecen arriba de todo en la portada y en la sección Ofertas. Hasta 10 a la vez, de hasta 60 días." />
@@ -23,7 +23,7 @@ export default async function Pagina({ searchParams }: { searchParams: Promise<{
         </p>
       ) : null}
       <div className="caja p-4 sm:p-6">
-        <SeccionOfertas comercio={a.comercio} conTitulo={false} />
+        <SeccionOfertas comercio={a.comercio} conTitulo={false} inicial={{ producto: Number(producto) || null, hasta: hasta ?? null }} />
       </div>
     </>
   );
