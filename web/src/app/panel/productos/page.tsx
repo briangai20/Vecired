@@ -28,6 +28,9 @@ export default async function PaginaProductos({ searchParams }: { searchParams: 
             <Link href="/panel/productos/etiquetas" className="rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold text-marino hover:bg-marino/5">
               Etiquetas de precios
             </Link>
+            <Link href="/panel/productos/lista" className="rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold text-marino hover:bg-marino/5">
+              Lista por WhatsApp
+            </Link>
             <Link href="/panel/historial" className="rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold text-marino hover:bg-marino/5">
               Ver historial de stock
             </Link>
