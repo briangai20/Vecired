@@ -9,6 +9,7 @@ import { accesoPanel, estadoSeccion, puede } from "@/lib/panel/acceso";
 import { hayQueReponer, hoyAR, tocaHoy, type TareaFija } from "@/lib/panel/gestion";
 import { DIAS_FIADO_VIEJO, deudores } from "@/lib/panel/fiado";
 import { SECCIONES } from "@/lib/panel/secciones";
+import { DIAS_AVISO, sumarDias } from "@/lib/panel/vencimientos";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
 
@@ -20,10 +21,11 @@ const MOTIVO: Record<string, string> = {
   venta: "Venta en el local",
   venta_anulada: "Venta anulada",
   reserva: "Reserva de VeciRed",
-  devolucion: "Volvió de una reserva",
+  devolucion: "Devolución",
   ajuste: "Cambio a mano",
   inicial: "Producto nuevo",
   compra: "Compra al proveedor",
+  vencido: "Se tiró por vencido",
 };
 
 // El día de un vistazo: cuánto se vendió, cuánta plata hay en la caja, lo que
@@ -81,6 +83,7 @@ export default async function Resumen() {
     { count: resenas },
     deudas,
     { count: ventasTotales },
+    { data: vencen },
   ] = await Promise.all([
     supabase.from("ventas").select("total, anulada_en").eq("comercio_id", c.id).gte("creada_en", inicioHoy),
     // El mismo día de la semana pasada, hasta esta misma hora: para comparar.
@@ -112,6 +115,7 @@ export default async function Resumen() {
     puede(a, "vender") ? supabase.from("resenas").select("id", { count: "exact", head: true }).eq("comercio_id", c.id).is("respuesta", null).is("respuesta_borrada_en", null) : Promise.resolve({ count: 0 }),
     verClientes ? deudores(supabase, c.id) : null,
     supabase.from("ventas").select("id", { count: "exact", head: true }).eq("comercio_id", c.id),
+    ver("vencimientos") ? supabase.from("vencimientos").select("vence").eq("comercio_id", c.id).is("retirado_en", null).lte("vence", sumarDias(h.fecha, DIAS_AVISO)).limit(1000) : nada,
   ]);
   const tot = siempre?.[0];
   const sem = semana?.[0];
@@ -199,6 +203,17 @@ export default async function Resumen() {
       urgente: p.pedir > 0,
     })),
     bajos.length && verReponer ? { texto: `Reponer ${bajos.length === 1 ? "1 producto" : `${bajos.length} productos`}`, detalle: sinStock ? `${sinStock} ya sin stock` : "Bajaron del mínimo", href: "/panel/reponer", urgente: sinStock > 0 } : null,
+    vencen?.length
+      ? (() => {
+          const vencidos = vencen.filter((v) => v.vence < h.fecha).length;
+          return {
+            texto: vencidos ? `Sacar ${vencidos === 1 ? "1 producto vencido" : `${vencidos} productos vencidos`}` : `${vencen.length === 1 ? "1 producto vence" : `${vencen.length} productos vencen`} esta semana`,
+            detalle: vencidos ? (vencen.length > vencidos ? `Y ${vencen.length - vencidos} vencen esta semana` : "Ya pasó la fecha") : "Ponelos en oferta para venderlos antes",
+            href: "/panel/vencimientos",
+            urgente: vencidos > 0,
+          };
+        })()
+      : null,
     pasados ? { texto: `Cobrar a ${pasados === 1 ? "1 cliente" : `${pasados} clientes`}`, detalle: "Pasaron su límite de fiado", href: "/panel/clientes?ver=deben", urgente: true } : null,
     viejos.length
       ? { texto: `Cobrar fiados viejos: ${viejos.length === 1 ? "1 cliente" : `${viejos.length} clientes`}`, detalle: `Deben ${plata(viejos.reduce((t, d) => t + d.saldo, 0))} hace más de ${DIAS_FIADO_VIEJO} días`, href: "/panel/clientes?ver=viejos", urgente: true }

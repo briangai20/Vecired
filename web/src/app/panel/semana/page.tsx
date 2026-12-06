@@ -111,6 +111,11 @@ export default async function PaginaSemana({ searchParams }: { searchParams: Pro
             <Item ok={!s.reponer} href="/panel/reponer">
               {s.reponer ? `${s.reponer} ${s.reponer === 1 ? "producto para reponer" : "productos para reponer"}.` : "No hay nada para reponer."}
             </Item>
+            {s.vencen ? (
+              <Item ok={false} href="/panel/vencimientos">
+                {`${s.vencen} ${s.vencen === 1 ? "producto vencido o que vence" : "productos vencidos o que vencen"} esta semana.`}
+              </Item>
+            ) : null}
             <Item ok={!s.quietos} href="/panel/estadisticas">
               {s.quietos ? `${s.quietos} ${s.quietos === 1 ? "producto no se vendió" : "productos no se vendieron"} en 30 días: probá con una oferta.` : "Todo se movió en los últimos 30 días."}
             </Item>

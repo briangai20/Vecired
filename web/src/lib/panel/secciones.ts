@@ -24,7 +24,7 @@ export const PLANES: Record<Plan, { nombre: string; precio: number; funciones: F
   },
 };
 
-export type Icono = "inicio" | "reservas" | "mostrador" | "preguntas" | "resenas" | "caja" | "historial" | "ofertas" | "camion" | "grafico" | "ajustes" | "gente" | "estrella" | "tilde" | "fiado" | "alerta" | "plata";
+export type Icono = "inicio" | "reservas" | "mostrador" | "preguntas" | "resenas" | "caja" | "historial" | "ofertas" | "camion" | "grafico" | "ajustes" | "gente" | "estrella" | "tilde" | "fiado" | "alerta" | "plata" | "calendario";
 
 export type Seccion = {
   id: string;
@@ -52,6 +52,7 @@ export const SECCIONES: Seccion[] = [
   { id: "historial", nombre: "Historial de stock", corto: "Historial", icono: "historial", grupo: "Mercadería", href: "/panel/historial", permiso: "productos", funcion: "stock", estado: "nuevo" },
   { id: "ofertas", nombre: "Ofertas", icono: "ofertas", grupo: "Mercadería", href: "/panel/ofertas", permiso: "productos", estado: "nuevo" },
   { id: "reponer", nombre: "Qué reponer", corto: "Reponer", icono: "alerta", grupo: "Mercadería", href: "/panel/reponer", permiso: "productos", funcion: "stock", estado: "nuevo" },
+  { id: "vencimientos", nombre: "Vencimientos", icono: "calendario", grupo: "Mercadería", href: "/panel/vencimientos", permiso: "productos", funcion: "stock", estado: "nuevo" },
   { id: "compras", nombre: "Compras y proveedores", corto: "Compras", icono: "camion", grupo: "Mercadería", href: "/panel/compras", permiso: "productos", funcion: "gestion", estado: "nuevo" },
   { id: "estadisticas", nombre: "Estadísticas", icono: "grafico", grupo: "Números", href: "/panel/estadisticas", permiso: "numeros", estado: "nuevo" },
   { id: "caja", nombre: "Ventas y caja", corto: "Caja", icono: "plata", grupo: "Números", href: "/panel/caja", permiso: "numeros", funcion: "reportes", estado: "nuevo" },

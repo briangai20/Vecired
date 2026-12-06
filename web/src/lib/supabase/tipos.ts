@@ -212,7 +212,7 @@ export type Database = {
         Relationships: []
       }
       stock_movimientos: {
-        Row: { id: number; comercio_id: number; producto_id: number | null; producto_nombre: string; cantidad: number; stock_resultante: number | null; motivo: "venta" | "venta_anulada" | "reserva" | "devolucion" | "ajuste" | "inicial" | "compra"; venta_id: number | null; autor_id: string | null; nota: string | null; creado_en: string }
+        Row: { id: number; comercio_id: number; producto_id: number | null; producto_nombre: string; cantidad: number; stock_resultante: number | null; motivo: "venta" | "venta_anulada" | "reserva" | "devolucion" | "ajuste" | "inicial" | "compra" | "vencido"; venta_id: number | null; autor_id: string | null; nota: string | null; creado_en: string }
         Insert: never
         Update: never
         Relationships: []
@@ -240,6 +240,12 @@ export type Database = {
         Insert: never
         Update: never
         Relationships: [{ foreignKeyName: "devolucion_items_devolucion_id_fkey"; columns: ["devolucion_id"]; isOneToOne: false; referencedRelation: "devoluciones"; referencedColumns: ["id"] }]
+      }
+      vencimientos: {
+        Row: { id: number; comercio_id: number; producto_id: number; vence: string; cantidad: number | null; compra_id: number | null; nota: string | null; retirado_en: string | null; autor_id: string | null; creado_en: string }
+        Insert: { comercio_id: number; producto_id: number; vence: string; cantidad?: number | null; compra_id?: number | null; nota?: string | null; retirado_en?: string | null }
+        Update: { vence?: string; cantidad?: number | null; nota?: string | null; retirado_en?: string | null }
+        Relationships: [{ foreignKeyName: "vencimientos_producto_id_fkey"; columns: ["producto_id"]; isOneToOne: false; referencedRelation: "productos"; referencedColumns: ["id"] }]
       }
       proveedores: {
         Row: { id: number; comercio_id: number; nombre: string; contacto: string | null; whatsapp: string | null; dias: number[]; nota: string | null; creado_en: string }
@@ -819,6 +825,7 @@ export type Database = {
         Returns: { venta_id: number; numero: number; total: number; faltantes: number }[]
       }
       anular_venta: { Args: { p_venta: number }; Returns: undefined }
+      retirar_vencimiento: { Args: { p_id: number; p_tirar?: boolean; p_cantidad?: number | null }; Returns: undefined }
       devolver_venta: { Args: { p_venta: number; p_items: Json; p_medio: string; p_motivo?: string | null }; Returns: { devolucion_id: number; total: number }[] }
       registrar_compra: { Args: { p_comercio: number; p_proveedor: number | null; p_remito: string; p_items: Json }; Returns: number }
       cobrar_cliente: { Args: { p_cliente: number; p_monto: number; p_medio: string; p_nota?: string | null }; Returns: undefined }

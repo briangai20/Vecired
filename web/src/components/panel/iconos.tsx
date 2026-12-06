@@ -18,6 +18,7 @@ const TRAZOS: Record<Icono | "candado" | "comprar" | "salir" | "web", string> = 
   fiado: "M3 6h18v12H3zM3 10h18M7 15h4",
   alerta: "M12 3l10 18H2zM12 10v5M12 18v.01",
   plata: "M2 7h20v10H2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 12h.01M18 12h.01",
+  calendario: "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4",
   estrella: "M12 2l3 7h7l-5.5 4.5L18.5 21 12 16.8 5.5 21l2-7.5L2 9h7z",
   candado: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
   comprar: "M6 6h15l-1.5 8.5a2 2 0 0 1-2 1.5H9a2 2 0 0 1-2-1.6L5 3H2M9 21a1 1 0 1 0 0-.01M18 21a1 1 0 1 0 0-.01",

@@ -108,7 +108,7 @@ export async function borrarProveedor(d: FormData) {
 // ---------------------------------------------------------------------
 // Compras: lo que trajo el proveedor suma al stock
 // ---------------------------------------------------------------------
-export type ItemCompra = { producto: number; cantidad: number; costo: number };
+export type ItemCompra = { producto: number; cantidad: number; costo: number; vence?: string | null };
 export async function registrarCompra(proveedor: number | null, remito: string, items: ItemCompra[]): Promise<Resultado> {
   const { a, supabase } = await con("productos");
   if (!items.length) return { error: "Sumá al menos un producto." };
@@ -116,12 +116,17 @@ export async function registrarCompra(proveedor: number | null, remito: string, 
     producto: Math.round(i.producto),
     cantidad: Math.max(1, Math.min(99999, Math.round(i.cantidad))),
     costo: Number.isFinite(i.costo) ? Math.max(0, i.costo) : 0,
+    // Fecha de vencimiento de esa tanda (opcional): queda en Vencimientos.
+    vence: i.vence && /^\d{4}-\d{2}-\d{2}$/.test(i.vence) ? i.vence : null,
   }));
   const { error } = await supabase.rpc("registrar_compra", { p_comercio: a.comercio.id, p_proveedor: proveedor, p_remito: remito.slice(0, 40), p_items: limpios });
   if (error) return { error: motivo(error, "registrar la compra") };
   refresh();
   const unidades = limpios.reduce((t, i) => t + i.cantidad, 0);
-  return { ok: `Compra registrada: sumaste ${unidades} ${unidades === 1 ? "unidad" : "unidades"} al stock. La web ya muestra el stock nuevo.` };
+  const conFecha = limpios.filter((i) => i.vence).length;
+  return {
+    ok: `Compra registrada: sumaste ${unidades} ${unidades === 1 ? "unidad" : "unidades"} al stock. La web ya muestra el stock nuevo.${conFecha ? ` Anotamos ${conFecha === 1 ? "1 vencimiento" : `${conFecha} vencimientos`}.` : ""}`,
+  };
 }
 
 // ---------------------------------------------------------------------
@@ -335,4 +340,53 @@ export async function devolverVenta(d: { venta: number; items: ItemDevolucion[];
   refresh();
   const total = Number(data?.[0]?.total ?? 0);
   return { ok: total ? `Listo: anotamos la devolución de ${plata(total)}.` : "Listo: anotamos la devolución." };
+}
+
+// ---------------------------------------------------------------------
+// Vencimientos (supabase/36_vencimientos.sql)
+
+export async function agregarVencimiento(_: Resultado, d: FormData): Promise<Resultado> {
+  const { a, supabase } = await con("productos");
+  const producto = Number(d.get("producto"));
+  const vence = txt(d, "vence", 10);
+  const cantidad = num(d, "cantidad");
+  if (!Number.isInteger(producto) || producto < 1) return { error: "Elegí el producto." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(vence)) return { error: "Poné la fecha de vencimiento." };
+  if (cantidad != null && (Number.isNaN(cantidad) || cantidad < 1 || cantidad > 99999)) return { error: "La cantidad tiene que ser un número entero, o dejala vacía." };
+  const { data, error } = await supabase
+    .from("vencimientos")
+    .insert({
+    comercio_id: a.comercio.id,
+    producto_id: producto,
+    vence,
+    cantidad: cantidad == null ? null : Math.round(cantidad),
+    nota: opc(d, "nota", 120),
+    })
+    .select("id")
+    .single();
+  if (error) return { error: motivo(error, "anotar el vencimiento") };
+  refresh();
+  return { ok: "Vencimiento anotado.", id: data.id };
+}
+
+// La tanda ya no está. Con "tirar", además baja el stock (motivo "vencido").
+export async function retirarVencimiento(d: FormData) {
+  const { supabase } = await con("productos");
+  const tirar = d.get("tirar") === "1";
+  const cantidad = num(d, "cantidad");
+  const { error } = await supabase.rpc("retirar_vencimiento", {
+    p_id: Number(d.get("id")),
+    p_tirar: tirar,
+    p_cantidad: tirar && cantidad != null && !Number.isNaN(cantidad) ? Math.round(cantidad) : null,
+  });
+  if (error) throw new Error(motivo(error, "marcar el vencimiento"));
+  refresh();
+}
+
+// Para cuando se cargó mal.
+export async function borrarVencimiento(d: FormData) {
+  const { a, supabase } = await con("productos");
+  const { error } = await supabase.from("vencimientos").delete().eq("id", Number(d.get("id"))).eq("comercio_id", a.comercio.id);
+  if (error) throw new Error(motivo(error, "borrar el vencimiento"));
+  refresh();
 }

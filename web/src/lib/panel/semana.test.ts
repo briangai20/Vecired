@@ -32,6 +32,7 @@ describe("textoSemana", () => {
     caja: { cierres: 5, faltante: 0 },
     reponer: 1,
     quietos: 0,
+    vencen: 0,
   };
   it("arma el resumen para WhatsApp", () => {
     expect(textoSemana(s, "Almacén Don Pepe")).toBe(

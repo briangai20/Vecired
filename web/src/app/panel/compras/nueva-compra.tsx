@@ -7,7 +7,7 @@ import { BotonLector } from "@/components/gestion/lector-codigo";
 import { registrarCompra } from "../gestion-acciones";
 
 type Producto = { id: number; nombre: string; codigo: string | null; stock: number | null; exacto: boolean; proveedor: number | null; ultimoCosto: number | null };
-type Linea = { producto: Producto; cantidad: number; costo: number };
+type Linea = { producto: Producto; cantidad: number; costo: number; vence: string };
 
 // Cargar lo que trajo el proveedor: el stock sube solo (también en la web).
 export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { productos: Producto[]; proveedores: { id: number; nombre: string }[]; inicial?: number | null; pedido?: { id: number; cantidad: number }[] }) {
@@ -18,7 +18,7 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
   const [lineas, setLineas] = useState<Linea[]>(() =>
     pedido.flatMap(({ id, cantidad }) => {
       const p = productos.find((x) => x.id === id);
-      return p ? [{ producto: p, cantidad, costo: p.ultimoCosto ?? 0 }] : [];
+      return p ? [{ producto: p, cantidad, costo: p.ultimoCosto ?? 0, vence: "" }] : [];
     }),
   );
   const [aviso, setAviso] = useState<{ tono: "bien" | "mal"; texto: string } | null>(null);
@@ -41,7 +41,7 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
 
   function sumar(p: Producto) {
     setAviso(null);
-    setLineas((ls) => (ls.some((l) => l.producto.id === p.id) ? ls.map((l) => (l.producto.id === p.id ? { ...l, cantidad: l.cantidad + 1 } : l)) : [...ls, { producto: p, cantidad: 1, costo: p.ultimoCosto ?? 0 }]));
+    setLineas((ls) => (ls.some((l) => l.producto.id === p.id) ? ls.map((l) => (l.producto.id === p.id ? { ...l, cantidad: l.cantidad + 1 } : l)) : [...ls, { producto: p, cantidad: 1, costo: p.ultimoCosto ?? 0, vence: "" }]));
     setBusca("");
   }
   // Con la cámara: suma una unidad del producto con ese código.
@@ -60,7 +60,7 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
       const r = await registrarCompra(
         proveedor,
         remito,
-        lineas.map((l) => ({ producto: l.producto.id, cantidad: l.cantidad, costo: l.costo })),
+        lineas.map((l) => ({ producto: l.producto.id, cantidad: l.cantidad, costo: l.costo, vence: l.vence || null })),
       );
       if (r.error) return setAviso({ tono: "mal", texto: r.error });
       setLineas([]);
@@ -147,6 +147,7 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
               <th className="px-3 py-2 font-medium">Producto</th>
               <th className="px-2 py-2 font-medium">Cantidad</th>
               <th className="px-2 py-2 font-medium">Costo c/u</th>
+              <th className="px-2 py-2 font-medium">Vence (opcional)</th>
               <th className="px-3 py-2 text-right font-medium">Subtotal</th>
               <th />
             </tr>
@@ -179,6 +180,9 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
                       className="campo w-24 py-1.5"
                     />
                   </td>
+                  <td className="px-2 py-2">
+                    <input type="date" value={l.vence} onChange={(e) => cambiar(l.producto.id, { vence: e.target.value })} aria-label={`Vencimiento de ${l.producto.nombre}`} className="campo w-36 py-1.5" />
+                  </td>
                   <td className="px-3 py-2 text-right font-semibold">{plata(l.cantidad * l.costo)}</td>
                   <td className="pr-2">
                     <button type="button" onClick={() => setLineas((ls) => ls.filter((x) => x !== l))} aria-label={`Sacar ${l.producto.nombre}`} className="grid h-8 w-8 place-items-center rounded-lg text-marino/50 hover:bg-marino/5">
@@ -189,7 +193,7 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
               ))
             ) : (
               <tr>
-                <td colSpan={5} className="px-3 py-6 text-center text-marino/55">
+                <td colSpan={6} className="px-3 py-6 text-center text-marino/55">
                   Sumá los productos del remito.
                 </td>
               </tr>
@@ -205,7 +209,7 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
           {guardando ? "Registrando…" : "Registrar compra"}
         </button>
       </div>
-      <p className="mt-1 text-xs text-marino/60">Al registrarla, el stock sube y queda en el historial. El costo es solo para vos: no se muestra en la web.</p>
+      <p className="mt-1 text-xs text-marino/60">Al registrarla, el stock sube y queda en el historial. El costo es solo para vos: no se muestra en la web. Si ponés la fecha de vencimiento, te avisamos antes en Vencimientos.</p>
       {aviso ? (
         <p role={aviso.tono === "mal" ? "alert" : "status"} className={`mt-3 rounded-xl px-3 py-2 text-sm ${aviso.tono === "bien" ? "bg-[#15803d]/12 text-[#15803d]" : "bg-[#c92a2a]/12 text-[#c92a2a]"}`}>
           {aviso.texto}

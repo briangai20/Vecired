@@ -38,7 +38,7 @@ export async function resumenSemana(supabase: Base, comercio: number, lunes: str
   const antes = inicioAR(sumarDias(lunes, -7));
   const hace30 = new Date(new Date(hasta).getTime() - 30 * DIA).toISOString();
 
-  const [ventas, previas, reservas, costo, productos, movidos, cuenta, cierres, deuda] = await Promise.all([
+  const [ventas, previas, reservas, costo, productos, movidos, cuenta, cierres, deuda, vencen] = await Promise.all([
     // Las ventas de la semana y de la anterior: las suma la base.
     resumenVentas(supabase, comercio, desde, hasta),
     resumenVentas(supabase, comercio, antes, desde),
@@ -51,6 +51,8 @@ export async function resumenSemana(supabase: Base, comercio: number, lunes: str
     todas((d, h) => supabase.from("cuenta_movimientos").select("tipo, monto").eq("comercio_id", comercio).in("tipo", ["fiado", "pago"]).gte("creado_en", desde).lt("creado_en", hasta).order("id").range(d, h)),
     supabase.from("caja_cierres").select("efectivo_esperado, efectivo_contado").eq("comercio_id", comercio).gte("hasta", desde).lt("hasta", hasta),
     deudores(supabase, comercio),
+    // Lo vencido sin sacar y lo que vence la semana que sigue.
+    supabase.from("vencimientos").select("id", { count: "exact", head: true }).eq("comercio_id", comercio).is("retirado_en", null).lte("vence", sumarDias(lunes, 13)),
   ]);
 
   const suma = (xs: number[]) => xs.reduce((t, x) => t + x, 0);
@@ -92,6 +94,7 @@ export async function resumenSemana(supabase: Base, comercio: number, lunes: str
     caja: { cierres: cierres.data?.length ?? 0, faltante: -faltante },
     reponer: productos.filter((p) => p.activo && hayQueReponer(p)).length,
     quietos: quietos.length,
+    vencen: vencen.count ?? 0,
   };
 }
 
@@ -108,6 +111,7 @@ export function textoSemana(s: Semana, comercio: string) {
   if (s.fiado.teDeben) l.push(`Te deben ${plata(s.fiado.teDeben)} (${s.fiado.clientes} ${s.fiado.clientes === 1 ? "cliente" : "clientes"})${s.fiado.viejos ? `; ${plata(s.fiado.viejoTotal)} hace más de ${DIAS_FIADO_VIEJO} días` : ""}.`);
   if (s.caja.faltante) l.push(`En los cierres de caja faltaron ${plata(s.caja.faltante)}.`);
   if (s.reponer) l.push(`Para reponer: ${s.reponer} ${s.reponer === 1 ? "producto" : "productos"}.`);
+  if (s.vencen) l.push(`Para revisar en Vencimientos: ${s.vencen} ${s.vencen === 1 ? "producto vencido o por vencer" : "productos vencidos o por vencer"}.`);
   if (s.quietos) l.push(`Sin ventas en 30 días: ${s.quietos} ${s.quietos === 1 ? "producto" : "productos"}.`);
   return l.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
