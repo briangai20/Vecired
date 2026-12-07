@@ -39,7 +39,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: titulo,
     description: descripcion,
     alternates: { canonical: `/comercio/${comercioId}` },
-    openGraph: vistaPrevia({ titulo: c.nombre, descripcion, ruta: `/comercio/${comercioId}`, foto: c.logo_url, alt: c.nombre }),
+    // La tarjeta lleva el nombre, el rubro, la dirección y el logo (el logo solo queda chico y sin datos).
+    openGraph: vistaPrevia({ titulo: c.nombre, descripcion, ruta: `/comercio/${comercioId}`, tarjeta: `/vista/comercio/${comercioId}`, alt: c.nombre }),
   };
 }
 

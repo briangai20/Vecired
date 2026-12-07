@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { TarjetaOferta } from "@/components/tarjeta-oferta";
 import { ofertasVigentes } from "@/lib/ofertas";
+import { vistaPrevia } from "@/lib/sitio";
 import { cookies } from "next/headers";
 import { supabasePublico } from "@/lib/supabase/publico";
 import { COOKIE_UBICACION, leerUbicacion } from "@/lib/ubicacion";
@@ -12,6 +13,12 @@ export const metadata: Metadata = {
   title: "Ofertas",
   description: "Las ofertas que lanzan los comercios de tu barrio en VeciRed. Reservá y retirá en el local.",
   alternates: { canonical: "/ofertas" },
+  openGraph: vistaPrevia({
+    titulo: "Ofertas de tu barrio | VeciRed",
+    descripcion: "Las ofertas que lanzan los comercios de tu barrio en VeciRed. Reservá y retirá en el local.",
+    ruta: "/ofertas",
+    alt: "VeciRed",
+  }),
 };
 
 export default function PaginaOfertas() {

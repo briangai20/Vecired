@@ -19,7 +19,7 @@ import { borrarPregunta } from "./acciones";
 import { BotonEnviar } from "@/components/boton-enviar";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { supabasePublico } from "@/lib/supabase/publico";
-import { vistaPrevia } from "@/lib/sitio";
+import { SITIO, vistaPrevia } from "@/lib/sitio";
 import { descuento, hastaCorto } from "@/lib/ofertas";
 import { explicarPromo, nombrePromo, type PromoOferta } from "@/lib/promos";
 import { enlaceWhatsapp } from "@/lib/whatsapp";
@@ -50,7 +50,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       titulo: `${p.nombre}${precio}`,
       descripcion,
       ruta: `/producto/${productoId}`,
-      foto: p.foto_url ?? c.logo_url,
+      foto: p.foto_url,
+      tarjeta: `/vista/producto/${productoId}`,
       alt: p.nombre,
     }),
   };
@@ -141,6 +142,38 @@ async function Producto({ params }: Pick<Props, "params">) {
   // El botón dice lo mismo en todos los comercios; si hace falta que el comercio confirme, lo aclara el aviso de arriba.
   const textoBoton = d.sePuede ? "Reservar" : d.texto;
   const whatsapp = enlaceWhatsapp(c.whatsapp, `Hola, vi en VeciRed "${p.nombre}". ¿Lo tienen disponible?`);
+  // Ficha para Google (resultados con precio y disponibilidad).
+  const fichaGoogle = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: p.nombre,
+    url: `${SITIO}/producto/${p.id}`,
+    ...(p.foto_url ? { image: [p.foto_url, ...(p.fotos ?? [])] } : {}),
+    ...(p.descripcion ? { description: p.descripcion } : {}),
+    ...(p.marca ? { brand: { "@type": "Brand", name: p.marca } } : {}),
+    ...(p.codigo ? { sku: p.codigo } : {}),
+    ...(codigoBarras && [8, 12, 13, 14].includes(codigoBarras.length) ? { gtin: codigoBarras } : {}),
+    ...(precioFinal != null
+      ? {
+          offers: {
+            "@type": "Offer",
+            url: `${SITIO}/producto/${p.id}`,
+            price: Number(precioFinal),
+            priceCurrency: "ARS",
+            ...(oferta ? { priceValidUntil: oferta.hasta } : {}),
+            availability: !d.sePuede
+              ? "https://schema.org/OutOfStock"
+              : p.modo === "pedido"
+                ? "https://schema.org/PreOrder"
+                : d.tono === "poco"
+                  ? "https://schema.org/LimitedAvailability"
+                  : "https://schema.org/InStock",
+            availableDeliveryMethod: "https://schema.org/OnSitePickup",
+            seller: { "@type": "Store", name: c.nombre, url: `${SITIO}/comercio/${c.id}` },
+          },
+        }
+      : {}),
+  };
   const fila = (k: string, v: string) => (
     <div className="flex justify-between gap-4 border-b border-white/10 py-2.5 text-sm">
       <dt className="text-white/70">{k}</dt>
@@ -150,6 +183,7 @@ async function Producto({ params }: Pick<Props, "params">) {
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(fichaGoogle).replace(/</g, "\\u003c") }} />
       <RegistrarVista comercioId={c.id} productoId={p.id} />
       <IrArriba />
       <div className="tarjeta rounded-3xl p-5">

@@ -7,11 +7,30 @@ import { Suspense } from "react";
 import { TarjetaProducto } from "@/components/tarjeta-producto";
 import { disponibilidad, fechaAR } from "@/lib/formato";
 import { hastaCorto, preciosDeOferta } from "@/lib/ofertas";
+import { vistaPrevia } from "@/lib/sitio";
 import { supabasePublico } from "@/lib/supabase/publico";
 
 type Props = { params: Promise<{ id: string }> };
 
-export const metadata: Metadata = { title: "Oferta" };
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const id = Number((await params).id);
+  if (!Number.isInteger(id) || id <= 0) return { title: "Oferta" };
+  const { data: o } = await supabasePublico()
+    .from("ofertas")
+    .select("titulo, imagen_url, hasta, producto_id, comercio:comercios!inner(nombre, direccion, aprobado)")
+    .eq("id", id)
+    .eq("comercio.aprobado", true)
+    .maybeSingle();
+  if (!o || o.producto_id) return { title: "Oferta" };
+  const titulo = `${o.titulo ?? "Oferta"} en ${o.comercio.nombre}`;
+  const descripcion = `${o.titulo ?? "Oferta"} en ${o.comercio.nombre}, ${o.comercio.direccion}. ${hastaCorto(o.hasta)}. Reservá en VeciRed y retirá en el local.`;
+  return {
+    title: titulo,
+    description: descripcion,
+    alternates: { canonical: `/oferta/${id}` },
+    openGraph: vistaPrevia({ titulo, descripcion, ruta: `/oferta/${id}`, foto: o.imagen_url, tarjeta: `/vista/oferta/${id}`, alt: o.titulo ?? "Oferta" }),
+  };
+}
 
 // Página de una oferta libre ("2x1 en tornillos"): el texto, la imagen, hasta
 // cuándo vale y los productos de la promo para reservar.

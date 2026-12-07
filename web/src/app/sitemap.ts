@@ -21,6 +21,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     { url: SITIO, changeFrequency: "daily", priority: 1 },
+    { url: `${SITIO}/ofertas`, changeFrequency: "daily", priority: 0.9 },
     { url: `${SITIO}/comercios`, changeFrequency: "monthly", priority: 0.9 },
     { url: `${SITIO}/preguntas`, changeFrequency: "monthly", priority: 0.5 },
     ...(comercios ?? []).map((c) => ({
