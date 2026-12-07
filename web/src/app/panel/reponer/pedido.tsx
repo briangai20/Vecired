@@ -1,8 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { enlaceWhatsapp } from "@/lib/panel/gestion";
+import { clavePedido, cuandoPedido, leerPedido, pedidoVigente } from "@/lib/panel/pedidos";
+
+const escuchar = (avisar: () => void) => {
+  window.addEventListener("storage", avisar);
+  return () => window.removeEventListener("storage", avisar);
+};
 
 export type ItemPedido = { id: number; nombre: string; codigo: string | null; stock: number; minimo: number | null; activo: boolean; sugerido: number };
 
@@ -11,13 +17,25 @@ export type ItemPedido = { id: number; nombre: string; codigo: string | null; st
 // compra con lo pedido ya puesto.
 export function PedidoProveedor({
   comercio,
+  comercioId,
+  ultimaCompra,
   proveedor,
   items,
 }: {
   comercio: string;
+  comercioId: number;
+  ultimaCompra: string | null;
   proveedor: { id: number; contacto: string | null; whatsapp: string | null } | null;
   items: ItemPedido[];
 }) {
+  // "Ya lo pedí": queda en este equipo hasta que se carga una compra de este proveedor.
+  const clave = clavePedido(comercioId, proveedor?.id ?? null);
+  const guardado = useSyncExternalStore(
+    escuchar,
+    () => localStorage.getItem(clave),
+    () => null,
+  );
+  const pedido = pedidoVigente(leerPedido(guardado), ultimaCompra);
   const [cant, setCant] = useState<Record<number, string>>(() => Object.fromEntries(items.map((p) => [p.id, String(p.sugerido)])));
   const [fuera, setFuera] = useState<Set<number>>(new Set());
   const [nota, setNota] = useState("");
@@ -35,6 +53,15 @@ export function PedidoProveedor({
     pedido: elegidos.map((p) => `${p.id}x${p.n}`).join(","),
   })}`;
 
+  function anotar(conItems: { id: number; n: number }[]) {
+    localStorage.setItem(clave, JSON.stringify({ en: new Date().toISOString(), items: Object.fromEntries(conItems.map((p) => [p.id, p.n])) }));
+    window.dispatchEvent(new StorageEvent("storage"));
+  }
+  function desmarcar() {
+    localStorage.removeItem(clave);
+    window.dispatchEvent(new StorageEvent("storage"));
+  }
+
   function alternar(id: number) {
     setFuera((f) => {
       const n = new Set(f);
@@ -47,6 +74,7 @@ export function PedidoProveedor({
   async function copiar() {
     try {
       await navigator.clipboard.writeText(texto);
+      anotar(elegidos);
       setCopiado(true);
       setTimeout(() => setCopiado(false), 2000);
     } catch {
@@ -54,8 +82,20 @@ export function PedidoProveedor({
     }
   }
 
+  const cuantosPedidos = pedido ? Object.keys(pedido.items).length : 0;
   return (
     <>
+      {pedido ? (
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-[#15803d]/10 px-3 py-2 text-sm text-[#166534]">
+          <p className="min-w-0 flex-1">
+            <b>✓ Ya lo pediste {cuandoPedido(pedido.en)}</b>
+            {cuantosPedidos ? ` (${cuantosPedidos} ${cuantosPedidos === 1 ? "producto" : "productos"})` : ""}. Se borra solo cuando cargás lo que llegó.
+          </p>
+          <button type="button" onClick={desmarcar} className="text-xs font-semibold underline">
+            Desmarcar
+          </button>
+        </div>
+      ) : null}
       <ul className="mt-3 divide-y divide-marino/10">
         {items.map((p) => {
           const sale = !fuera.has(p.id);
@@ -67,6 +107,7 @@ export function PedidoProveedor({
                 <p className="text-xs text-marino/60">
                   {p.stock <= 0 ? <b className="text-[#c92a2a]">Sin stock</b> : `Quedan ${p.stock}`} · {p.minimo != null ? `mínimo ${p.minimo}` : "sin mínimo"}
                   {p.activo ? "" : " · oculto en la web"}
+                  {pedido?.items[p.id] ? <b className="text-[#15803d]"> · pediste {pedido.items[p.id]}</b> : null}
                 </p>
               </div>
               <label className="flex shrink-0 items-center gap-1 text-xs">
@@ -105,6 +146,7 @@ export function PedidoProveedor({
             href={enlaceWhatsapp(proveedor?.whatsapp, texto)}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => anotar(elegidos)}
             className="inline-flex items-center gap-2 rounded-xl bg-[#25d366] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1ebe5a]"
           >
             Mandar pedido por WhatsApp
@@ -118,6 +160,12 @@ export function PedidoProveedor({
         <button type="button" onClick={() => setVerTexto((v) => !v)} className="px-1 py-2 text-xs underline">
           {verTexto ? "Ocultar mensaje" : "Ver mensaje"}
         </button>
+        {!pedido && elegidos.length ? (
+          // Para cuando se pide en persona o por teléfono.
+          <button type="button" onClick={() => anotar(elegidos)} className="px-1 py-2 text-xs underline">
+            Ya lo pedí
+          </button>
+        ) : null}
         {elegidos.length ? (
           <Link href={llego} className="ml-auto rounded-xl px-3 py-2 text-sm font-semibold text-[#c2410c] hover:bg-naranja/10">
             Llegó el pedido →

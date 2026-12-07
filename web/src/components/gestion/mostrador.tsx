@@ -144,6 +144,8 @@ export function Mostrador({
   }
 
   const pasaLimite = medio === "fiado" && cliente?.limite != null && cliente.saldo + total > cliente.limite;
+  const opcionesPago = [...MEDIOS.map((m) => ({ v: m.v as MedioPago, t: `${m.icono} ${m.t}` })), ...(conFiado ? [{ v: "fiado" as MedioPago, t: "📒 Fiado" }] : [])];
+
 
   function cobrar() {
     if (!lineas.length) return;
@@ -225,6 +227,34 @@ export function Mostrador({
   const hoyValidas = ventasHoy.filter((v) => !v.anulada);
   const totalHoy = hoyValidas.reduce((t, v) => t + v.total, 0);
 
+  // Atajos de teclado (en la compu): F2 busca, Alt + número elige cómo pagó,
+  // F4 o Ctrl + Enter cobra. Se vuelve a enganchar en cada cambio para usar
+  // siempre la venta actual.
+  useEffect(() => {
+    function tecla(e: KeyboardEvent) {
+      if (e.key === "F2") {
+        e.preventDefault();
+        campo.current?.focus();
+        campo.current?.select();
+        return;
+      }
+      if (e.key === "F4" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
+        e.preventDefault();
+        if (!cobrando) cobrar();
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code)) {
+        const m = opcionesPago[Number(e.code.slice(5)) - 1];
+        if (m) {
+          e.preventDefault();
+          setMedio(m.v);
+        }
+      }
+    }
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  });
+
   return (
     <div className="grid gap-5 xl:grid-cols-[1fr_23rem]">
       <VentasPendientes comercioId={comercioId} />
@@ -241,11 +271,15 @@ export function Mostrador({
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
+            if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
               e.preventDefault();
               enter();
+            } else if (e.key === "Escape" && busca) {
+              e.preventDefault();
+              setBusca("");
             }
           }}
+          aria-keyshortcuts="F2"
           autoComplete="off"
           placeholder="Nombre, marca o código…"
           className="campo min-w-0 flex-1 text-base"
@@ -404,12 +438,14 @@ export function Mostrador({
           </div>
           <p className="mt-3 text-xs text-(--t-suave)">¿Cómo pagó?</p>
           <div role="radiogroup" aria-label="Medio de pago" className="mt-1 grid grid-cols-3 gap-1.5">
-            {[...MEDIOS.map((m) => ({ v: m.v as MedioPago, t: `${m.icono} ${m.t}` })), ...(conFiado ? [{ v: "fiado" as MedioPago, t: "📒 Fiado" }] : [])].map((m) => (
+            {opcionesPago.map((m, i) => (
               <button
                 key={m.v}
                 type="button"
                 role="radio"
                 aria-checked={medio === m.v}
+                aria-keyshortcuts={`Alt+${i + 1}`}
+                title={`Alt + ${i + 1}`}
                 onClick={() => setMedio(m.v)}
                 className={`rounded-xl border px-1.5 py-2 text-xs font-semibold transition ${medio === m.v ? "border-naranja-vivo bg-naranja/25" : "border-(--t-borde) hover:bg-(--t-capa-2)"}`}
               >
@@ -489,7 +525,7 @@ export function Mostrador({
             </div>
           ) : null}
 
-          <button type="button" onClick={cobrar} disabled={!lineas.length || cobrando} className="boton mt-4 w-full rounded-xl py-3.5 text-base font-bold">
+          <button type="button" onClick={cobrar} disabled={!lineas.length || cobrando} aria-keyshortcuts="F4" className="boton mt-4 w-full rounded-xl py-3.5 text-base font-bold">
             {cobrando ? "Registrando…" : !lineas.length ? "Cobrar" : medio === "fiado" ? `Anotar fiado ${plata(total)}` : `Cobrar ${plata(total)}`}
           </button>
           {lineas.length ? (
@@ -504,6 +540,10 @@ export function Mostrador({
               Vaciar la venta
             </button>
           ) : null}
+          <p className="mt-2 hidden text-center text-[11px] text-(--t-tenue) lg:pointer-fine:block">
+            Atajos: <kbd className="font-semibold">F2</kbd> buscar · <kbd className="font-semibold">Alt + 1…{opcionesPago.length}</kbd> cómo pagó ·{" "}
+            <kbd className="font-semibold">F4</kbd> cobrar · <kbd className="font-semibold">Esc</kbd> borrar la búsqueda
+          </p>
           {aviso ? (
             <p role={aviso.tono === "mal" ? "alert" : "status"} className={`mt-3 rounded-xl px-3 py-2 text-sm ${aviso.tono === "bien" ? "bg-(--t-bien)/15 text-(--t-bien)" : "bg-(--t-mal)/15 text-(--t-mal)"}`}>
               {aviso.texto}

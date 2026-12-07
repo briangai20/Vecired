@@ -24,12 +24,16 @@ export default async function PaginaReponer() {
   const estado = estadoSeccion(a, SECCIONES.find((s) => s.id === "reponer")!);
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
   const supabase = await supabaseServidor();
-  const [{ data: productos }, { data: proveedores }] = await Promise.all([
+  const [{ data: productos }, { data: proveedores }, { data: compras }] = await Promise.all([
     paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, modo, proveedor_id, activo").eq("comercio_id", a.comercio.id).eq("modo", "exacto").order("nombre").range(d, h)),
     supabase.from("proveedores").select("id, nombre, contacto, whatsapp, dias").eq("comercio_id", a.comercio.id).order("nombre"),
+    // La última compra de cada proveedor: al cargarla se borra el "Ya lo pedí".
+    supabase.from("compras").select("proveedor_id, creada_en").eq("comercio_id", a.comercio.id).order("creada_en", { ascending: false }).limit(300),
   ]);
   const ps = productos ?? [];
   const provs = proveedores ?? [];
+  const ultimaCompra = new Map<number | null, string>();
+  for (const c of compras ?? []) if (!ultimaCompra.has(c.proveedor_id)) ultimaCompra.set(c.proveedor_id, c.creada_en);
   const bajos = ps.filter(hayQueReponer);
   const hoy = hoyAR().semana;
   const grupos = [
@@ -94,6 +98,8 @@ export default async function PaginaReponer() {
               </div>
               <PedidoProveedor
                 comercio={a.comercio.nombre}
+                comercioId={a.comercio.id}
+                ultimaCompra={ultimaCompra.get(pv?.id ?? null) ?? null}
                 proveedor={pv ? { id: pv.id, contacto: pv.contacto, whatsapp: pv.whatsapp } : null}
                 items={items.map((p) => ({ id: p.id, nombre: p.nombre, codigo: p.codigo, stock: p.stock ?? 0, minimo: p.stock_minimo, activo: p.activo, sugerido: cuantoPedir(p) }))}
               />
