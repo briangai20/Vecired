@@ -732,6 +732,7 @@ export type Database = {
       cancelar_reprogramada: { Args: { p_reserva: number; p_motivo: string }; Returns: undefined }
       precio_vigente: { Args: { p_producto: number }; Returns: number | null }
       reactivar_mi_comercio: { Args: never; Returns: undefined }
+      pasar_a_comerciante: { Args: never; Returns: undefined }
       corregir_busqueda: { Args: { p_texto: string }; Returns: string | null }
       mis_preguntas: { Args: { p_producto: number }; Returns: number[] }
       guardar_suscripcion_push: { Args: { p_endpoint: string; p_p256dh: string; p_auth: string }; Returns: undefined }

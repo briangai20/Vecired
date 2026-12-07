@@ -8,13 +8,13 @@ import { SECCIONES } from "@/lib/panel/secciones";
 
 export const metadata: Metadata = { title: "Productos y stock" };
 
-export default async function PaginaProductos({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function PaginaProductos({ searchParams }: { searchParams: Promise<{ error?: string; nuevo?: string }> }) {
   const r = await accesoPanel();
   if ("falta" in r) redirect("/panel");
   const a = r.acceso;
   const estado = estadoSeccion(a, SECCIONES.find((s) => s.id === "productos")!);
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
-  const { error } = await searchParams;
+  const { error, nuevo } = await searchParams;
   return (
     <>
       <Encabezado
@@ -43,7 +43,7 @@ export default async function PaginaProductos({ searchParams }: { searchParams: 
         </p>
       ) : null}
       <div className="caja p-4 sm:p-6">
-        <SeccionProductos comercio={a.comercio} usuarioId={a.usuario.id} conTitulo={false} conHistorial={false} />
+        <SeccionProductos comercio={a.comercio} usuarioId={a.usuario.id} conTitulo={false} conHistorial={false} nuevo={nuevo === "1"} />
       </div>
     </>
   );

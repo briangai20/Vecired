@@ -68,17 +68,15 @@ function SinPanel({ falta }: { falta: "rol" | "comercio" | "baja" }) {
         <h1 className="mt-3 text-xl font-bold">{falta === "rol" ? "Tu cuenta es de comprador" : falta === "baja" ? "Tu comercio está dado de baja" : "Todavía no cargaste tu comercio"}</h1>
         <p className="mt-2 text-sm text-marino/75">
           {falta === "rol"
-            ? "El panel es para los comercios. Para publicar uno, creá una cuenta de comerciante con otro mail."
+            ? "El panel es para los comercios. Si tenés uno, pasá tu cuenta a comerciante y cargalo: vas a seguir pudiendo reservar como siempre."
             : falta === "baja"
               ? "Nadie lo ve en VeciRed, pero guardamos tus productos y datos. Podés reactivarlo cuando quieras."
               : "Cargá los datos de tu comercio y después vas a poder usar el panel."}
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
-          {falta !== "rol" ? (
-            <Link href="/comerciante" className="boton rounded-xl px-5 py-2.5 text-sm font-semibold">
-              {falta === "baja" ? "Reactivar mi comercio" : "Cargar mi comercio"}
-            </Link>
-          ) : null}
+          <Link href="/comerciante" className="boton rounded-xl px-5 py-2.5 text-sm font-semibold">
+            {falta === "baja" ? "Reactivar mi comercio" : falta === "rol" ? "Quiero vender" : "Cargar mi comercio"}
+          </Link>
           <Link href="/" className="rounded-xl border border-marino/25 px-5 py-2.5 text-sm hover:bg-marino/5">
             Ir a VeciRed
           </Link>

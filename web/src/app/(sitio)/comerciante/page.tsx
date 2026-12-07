@@ -6,6 +6,7 @@ import { reactivarComercio } from "@/app/(sitio)/cuenta/acciones";
 import { BotonEnviar } from "@/components/boton-enviar";
 import { usuarioActual } from "@/lib/sesion";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { pasarAComerciante } from "./acciones";
 import { FormComercio } from "./form-comercio";
 
 export const metadata: Metadata = { title: "Mi comercio" };
@@ -62,10 +63,24 @@ async function Entrada({ searchParams }: Pick<PageProps<"/comerciante">, "search
   if (usuario.rol !== "comerciante") {
     return (
       <div className="tarjeta mx-auto max-w-xl rounded-3xl p-8 text-center">
-        <h1 className="text-xl font-bold">Tu cuenta es de comprador</h1>
+        <h1 className="text-xl font-bold">¿Querés vender en VeciRed?</h1>
         <p className="mt-2 text-sm text-white/85">
-          Para publicar un comercio necesitás una cuenta de comerciante. Salí y creá una nueva con otro mail, o escribinos para cambiar la tuya.
+          Tu cuenta es para comprar. Pasala a cuenta de comerciante y cargá tu comercio: vas a seguir pudiendo reservar como cualquier vecino, con tus
+          mismas reservas y favoritos.
         </p>
+        {typeof error === "string" ? (
+          <p role="alert" className="mt-3 text-sm font-semibold text-(--t-mal)">
+            {error}
+          </p>
+        ) : null}
+        <form action={pasarAComerciante} className="mt-6">
+          <BotonEnviar enviando="Cambiando…" className="boton rounded-xl px-5 py-2.5 text-sm font-semibold">
+            Quiero vender: cargar mi comercio
+          </BotonEnviar>
+        </form>
+        <Link href="/comercios" className="mt-4 inline-block text-sm underline">
+          Conocé cómo funciona y cuánto cuesta
+        </Link>
       </div>
     );
   }

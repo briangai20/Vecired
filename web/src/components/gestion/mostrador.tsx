@@ -8,6 +8,7 @@ import { enlaceWhatsapp, MEDIOS, nombreMedio } from "@/lib/panel/gestion";
 import { anularVenta, registrarVenta, type ItemVenta, type MedioPago } from "@/app/(sitio)/comerciante/acciones";
 import { guardarCliente } from "@/app/panel/gestion-acciones";
 import { esFaltaDeConexion, idPendiente, sumarPendiente } from "@/lib/panel/ventas-pendientes";
+import { calcularVuelto, pagosSugeridos } from "@/lib/panel/vuelto";
 import { BotonLector } from "./lector-codigo";
 import { VentasPendientes } from "./pendientes";
 
@@ -64,6 +65,8 @@ export function Mostrador({
   const [rubro, setRubro] = useState<string>("");
   const [lineas, setLineas] = useState<Linea[]>([]);
   const [medio, setMedio] = useState<MedioPago>("efectivo");
+  // Con cuánto paga (solo efectivo), para calcular el vuelto.
+  const [pagaCon, setPagaCon] = useState("");
   const [clienteId, setClienteId] = useState<number | null>(null);
   const [nuevoCliente, setNuevoCliente] = useState(false);
   const [extraClientes, setExtraClientes] = useState<ClienteMostrador[]>([]);
@@ -95,6 +98,7 @@ export function Mostrador({
   const enGrilla = filtrados.slice(0, MAX_GRILLA);
 
   const total = lineas.reduce((t, l) => t + l.precio * l.cantidad, 0);
+  const vuelto = medio === "efectivo" ? calcularVuelto(total, Number(pagaCon)) : null;
   const unidades = lineas.reduce((t, l) => t + l.cantidad, 0);
   const cantidadDe = (id: number) => lineas.find((l) => l.producto?.id === id)?.cantidad ?? 0;
 
@@ -163,6 +167,7 @@ export function Mostrador({
       setUltima(null);
       setLineas([]);
       setMedio("efectivo");
+      setPagaCon("");
       setClienteId(null);
       setAviso({ tono: "bien", texto: `Sin internet: la venta de ${plata(total)} quedó guardada en este equipo. Se registra sola cuando vuelva la conexión.` });
       campo.current?.focus();
@@ -194,12 +199,13 @@ export function Mostrador({
       });
       setLineas([]);
       setMedio("efectivo");
+      setPagaCon("");
       setClienteId(null);
       setAviso({
         tono: "bien",
         texto: `Venta N.º ${String(r.numero ?? "").padStart(5, "0")} registrada: ${plata(r.total ?? 0)}${medio === "fiado" && cliente ? `, fiada a ${cliente.nombre}` : ""}.${
           r.faltantes ? ` Ojo: vendiste ${r.faltantes} ${r.faltantes === 1 ? "unidad" : "unidades"} que no figuraban en el stock: revisá el stock de esos productos.` : ""
-        }${bajos.length ? ` Hay que reponer: ${bajos.join(", ")}.` : ""}`,
+        }${vuelto ? ` Vuelto: ${plata(vuelto)}.` : ""}${bajos.length ? ` Hay que reponer: ${bajos.join(", ")}.` : ""}`,
       });
       campo.current?.focus();
     });
@@ -412,6 +418,39 @@ export function Mostrador({
             ))}
           </div>
 
+          {medio === "efectivo" && total > 0 ? (
+            <div className="mt-3 rounded-xl border border-(--t-borde) bg-white/60 p-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <label htmlFor="paga-con">¿Con cuánto paga?</label>
+                <input
+                  id="paga-con"
+                  value={pagaCon}
+                  onChange={(e) => setPagaCon(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                  inputMode="numeric"
+                  placeholder="$"
+                  className="campo w-24 px-2 py-1.5 text-right"
+                />
+                <button type="button" onClick={() => setPagaCon(String(Math.ceil(total)))} className={`rounded-lg border px-2 py-1.5 font-semibold ${Number(pagaCon) === Math.ceil(total) ? "border-naranja-vivo bg-naranja/25" : "border-(--t-borde) hover:bg-(--t-capa-2)"}`}>
+                  Justo
+                </button>
+                {pagosSugeridos(total).map((m) => (
+                  <button key={m} type="button" onClick={() => setPagaCon(String(m))} className={`rounded-lg border px-2 py-1.5 font-semibold ${Number(pagaCon) === m ? "border-naranja-vivo bg-naranja/25" : "border-(--t-borde) hover:bg-(--t-capa-2)"}`}>
+                    {plata(m)}
+                  </button>
+                ))}
+              </div>
+              {pagaCon ? (
+                vuelto != null ? (
+                  <p className="mt-2 text-base font-black" role="status">
+                    Vuelto: {plata(vuelto)}
+                  </p>
+                ) : (
+                  <p className="mt-2 font-semibold text-[#c92a2a]">Faltan {plata(total - Number(pagaCon))}.</p>
+                )
+              ) : null}
+            </div>
+          ) : null}
+
           {conFiado && (medio === "fiado" || cliente) ? (
             <div className="mt-3 rounded-xl border border-(--t-borde) bg-white/60 p-2.5 text-xs">
               <div className="flex items-end gap-2">
@@ -454,7 +493,14 @@ export function Mostrador({
             {cobrando ? "Registrando…" : !lineas.length ? "Cobrar" : medio === "fiado" ? `Anotar fiado ${plata(total)}` : `Cobrar ${plata(total)}`}
           </button>
           {lineas.length ? (
-            <button type="button" onClick={() => setLineas([])} className="mt-2 w-full text-xs text-(--t-suave) underline">
+            <button
+              type="button"
+              onClick={() => {
+                setLineas([]);
+                setPagaCon("");
+              }}
+              className="mt-2 w-full text-xs text-(--t-suave) underline"
+            >
               Vaciar la venta
             </button>
           ) : null}

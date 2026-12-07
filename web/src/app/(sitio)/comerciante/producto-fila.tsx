@@ -8,6 +8,9 @@ import { FotoNuevoProducto, FotosExtra, SubirFoto } from "./subir-foto";
 // Un producto editable (o el formulario de alta, si no se pasa producto).
 // En el celular, con un producto ya cargado: oculto salvo con "Más datos" abierto.
 const SOLO_ABIERTO = "max-sm:hidden max-sm:group-has-[details[data-mas][open]]:block";
+// Al dar de alta, se ve solo el campo del modo elegido (cantidad o semáforo).
+const SOLO_EXACTO = "group-has-[option[value=semaforo]:checked]:hidden group-has-[option[value=consultar]:checked]:hidden group-has-[option[value=pedido]:checked]:hidden";
+const SOLO_SEMAFORO = "group-has-[option[value=exacto]:checked]:hidden group-has-[option[value=consultar]:checked]:hidden group-has-[option[value=pedido]:checked]:hidden";
 
 export function ProductoFila({ p, comercioId, ahora }: { p?: Tabla<"productos">; comercioId: number; ahora: Date }) {
   const d = p ? disponibilidad(p, ahora) : null;
@@ -72,11 +75,11 @@ export function ProductoFila({ p, comercioId, ahora }: { p?: Tabla<"productos">;
             <option value="pedido">Sobre pedido</option>
           </select>
         </label>
-        <label className={`block text-xs ${plegar(p?.modo === "exacto")}`}>
+        <label className={`block text-xs ${p ? plegar(p.modo === "exacto") : SOLO_EXACTO}`}>
           Cantidad<span className="max-sm:hidden"> (si es exacta)</span>
           <input name="stock" type="number" min={0} step={1} defaultValue={p?.stock ?? ""} className="campo mt-1" />
         </label>
-        <label className={`block text-xs ${plegar(p?.modo === "semaforo")}`}>
+        <label className={`block text-xs ${p ? plegar(p.modo === "semaforo") : SOLO_SEMAFORO}`}>
           <span className="sm:hidden">Hay / poco</span>
           <span className="max-sm:hidden">Semáforo (si usás hay/poco)</span>
           <select name="semaforo" defaultValue={p?.semaforo ?? "hay"} className="campo mt-1">

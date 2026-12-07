@@ -247,7 +247,7 @@ export default async function Resumen() {
               </Link>
             ) : null}
             {puede(a, "productos") ? (
-              <Link href="/panel/productos" className="flex items-center gap-2 rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold text-marino hover:bg-marino/5">
+              <Link href="/panel/productos?nuevo=1#nuevo" className="flex items-center gap-2 rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold text-marino hover:bg-marino/5">
                 <IconoPanel nombre="caja" className="h-4 w-4" /> Cargar producto
               </Link>
             ) : null}

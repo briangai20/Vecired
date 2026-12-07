@@ -12,6 +12,19 @@ import { cuitValido, soloDigitos } from "@/lib/cuit";
 import { errorWhatsapp, numeroWhatsapp } from "@/lib/whatsapp";
 import type { Enum, TablesInsert, TablesUpdate } from "@/lib/supabase/tipos";
 
+// Un comprador pasa su cuenta a comerciante para sumar su comercio (sigue
+// pudiendo reservar como cualquier vecino).
+export async function pasarAComerciante() {
+  if (!(await usuarioActual())) redirect("/ingresar?siguiente=/comerciante");
+  const supabase = await supabaseServidor();
+  const { error } = await supabase.rpc("pasar_a_comerciante");
+  if (error) {
+    console.error("[pasar a comerciante]", error.message);
+    redirect(`/comerciante?error=${encodeURIComponent("No pudimos cambiar tu cuenta. Probá de nuevo en un rato.")}`);
+  }
+  redirect("/comerciante");
+}
+
 // "campos": qué campo está mal y por qué (el formulario los marca en rojo).
 export type Estado = { error?: string; ok?: string; campos?: Record<string, string> };
 

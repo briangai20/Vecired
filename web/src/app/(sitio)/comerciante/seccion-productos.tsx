@@ -15,7 +15,20 @@ const claveProducto = (p: Tabla<"productos">) =>
 
 // Productos y stock del comercio: cargar (a mano, Excel o fotos), control de
 // stock e historial. La usan el panel de siempre y el panel nuevo.
-export async function SeccionProductos({ comercio, usuarioId, conTitulo = true, conHistorial = true }: { comercio: { id: number }; usuarioId: string; conTitulo?: boolean; conHistorial?: boolean }) {
+// nuevo: se abre directo en "Agregar un producto a mano" (el botón "Cargar producto" del inicio).
+export async function SeccionProductos({
+  comercio,
+  usuarioId,
+  conTitulo = true,
+  conHistorial = true,
+  nuevo = false,
+}: {
+  comercio: { id: number };
+  usuarioId: string;
+  conTitulo?: boolean;
+  conHistorial?: boolean;
+  nuevo?: boolean;
+}) {
   await connection(); // usa la hora actual: siempre en el momento del pedido
   const supabase = await supabaseServidor();
   const ahora = new Date();
@@ -65,7 +78,7 @@ export async function SeccionProductos({ comercio, usuarioId, conTitulo = true, 
           </details>
         ) : null}
         {/* Cada parte se abre al tocar el título, para que la sección no sea larguísima. */}
-        <details className="mt-4 border-t border-(--t-borde) pt-4" open={!(productos ?? []).length}>
+        <details className="mt-4 scroll-mt-4 border-t border-(--t-borde) pt-4" id="nuevo" open={nuevo || !(productos ?? []).length}>
           <summary className="cursor-pointer font-semibold">➕ Agregar un producto a mano</summary>
           <ProductoFila comercioId={comercio.id} ahora={ahora} />
         </details>
