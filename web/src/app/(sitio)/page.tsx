@@ -9,7 +9,7 @@ import { ListaConMas } from "@/components/lista-con-mas";
 import { LogoComercio } from "@/components/logo-comercio";
 import { MapaComercios } from "@/components/mapa-comercios";
 import { abiertoAhora, disponibilidad, fechaAR, horario, km, nota, promedio, viaje } from "@/lib/formato";
-import { iconoRubro, nombreRubro, sinAcentos } from "@/lib/rubros";
+import { claveRubro, iconoRubro, nombreRubro, sinAcentos } from "@/lib/rubros";
 import { supabasePublico } from "@/lib/supabase/publico";
 import { cerradosHoy as buscarCerradosHoy } from "@/lib/cerrados-hoy";
 import type { Tabla } from "@/lib/supabase/tipos";
@@ -174,12 +174,18 @@ async function Portada({ searchParams }: { searchParams: Params }) {
   const sp = await searchParams;
   const buscado = sinAcentos(texto(sp, "q").trim());
   const { data } = await supabasePublico().from("comercios").select("rubro").eq("aprobado", true);
-  // Un acceso por rubro, sin repetir por mayúsculas o acentos, los más comunes primero.
-  const cuenta = new Map<string, { nombre: string; n: number }>();
+  // Un acceso por rubro, sin repetir por mayúsculas, acentos ni plural
+  // ("Mascota", "MASCOTAS" y "mascotas" son uno), los más comunes primero.
+  // "q" es lo que se busca al tocarlo: la forma más corta, que está dentro de
+  // las otras ("Mascota" encuentra también los "MASCOTAS").
+  const cuenta = new Map<string, { nombre: string; q: string; n: number }>();
   for (const { rubro } of data ?? []) {
-    const k = sinAcentos(rubro.trim());
+    const k = claveRubro(rubro);
     if (!k) continue;
-    const r = cuenta.get(k) ?? { nombre: nombreRubro(rubro), n: 0 };
+    const r = cuenta.get(k) ?? { nombre: nombreRubro(rubro), q: nombreRubro(rubro), n: 0 };
+    if (rubro.trim().length < r.q.length) r.q = nombreRubro(rubro);
+    // Se muestra en plural si alguno lo escribió así ("Mascotas" y no "Mascota").
+    if (sinAcentos(rubro.trim()).endsWith("s") && !sinAcentos(r.nombre).endsWith("s")) r.nombre = nombreRubro(rubro);
     r.n++;
     cuenta.set(k, r);
   }
@@ -191,11 +197,11 @@ async function Portada({ searchParams }: { searchParams: Params }) {
       {buscado ? null : <h2 className="titulo-seccion mb-3 text-marino">🧭 Explorá por rubro</h2>}
       <ul className="sin-barra -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         {rubros.map((r) => {
-          const elegido = sinAcentos(r.nombre) === buscado;
+          const elegido = claveRubro(r.nombre) === claveRubro(buscado);
           return (
             <li key={r.nombre} className="shrink-0">
               <Link
-                href={con(sp, { q: elegido ? null : r.nombre, comercio: null, ver: null, buscaste: null, marca: null, medida: null, material: null })}
+                href={con(sp, { q: elegido ? null : r.q, comercio: null, ver: null, buscaste: null, marca: null, medida: null, material: null })}
                 aria-current={elegido ? "page" : undefined}
                 className={`flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium shadow-sm transition ${
                   elegido ? "border-naranja bg-naranja text-white" : "border-marino/15 bg-white text-marino hover:border-naranja hover:text-naranja"
@@ -677,7 +683,7 @@ async function Resultados({ searchParams }: { searchParams: Params }) {
           <LogoComercio url={c.logo_url} nombre={c.nombre} className="h-10 w-10 text-xs sm:h-12 sm:w-12 sm:text-sm" />
           <div className="order-last min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-0">
             <p className="text-sm leading-snug font-semibold break-words sm:text-base">{c.nombre}</p>
-            <p className="text-xs text-white/80">{c.rubro}</p>
+            <p className="text-xs text-white/80">{nombreRubro(c.rubro)}</p>
           </div>
           <span className="ml-auto sm:ml-0">
             <Abierto abierto={abierto.get(c.id) ?? null} />

@@ -1,3 +1,4 @@
+import { nombreRubro } from "@/lib/rubros";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -93,7 +94,7 @@ async function Lista() {
                 <LogoComercio url={c.logo_url} nombre={c.nombre} className="h-10 w-10 text-xs sm:h-12 sm:w-12 sm:text-sm" />
                 <Link href={`/comercio/${c.id}`} className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold break-words hover:underline sm:text-base">{c.nombre}</span>
-                  <span className="block text-xs text-white/75">{c.rubro}</span>
+                  <span className="block text-xs text-white/75">{nombreRubro(c.rubro)}</span>
                   <span className="block text-xs break-words text-white/60">{c.direccion}</span>
                 </Link>
                 <Corazon tipo="comercio" id={c.id} guardado conSesion className="absolute top-2 right-2 sm:static" />

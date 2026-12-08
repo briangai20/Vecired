@@ -42,6 +42,14 @@ export function iconoRubro(rubro: string) {
   return ICONOS.find(([clave]) => r.includes(clave))?.[1] ?? "🏪";
 }
 
+// Para agrupar rubros escritos distinto: sin mayúsculas, acentos, espacios de
+// más ni plural ("MASCOTAS", "Mascota" → "mascota"; "Herrajes" → "herraje").
+export function claveRubro(rubro: string) {
+  const k = sinAcentos(rubro.trim().replace(/\s+/g, " "));
+  if (k.length > 4 && /[rlndz]es$/.test(k)) return k.slice(0, -2); // "flores" → "flor"
+  return k.length > 3 && k.endsWith("s") ? k.slice(0, -1) : k; // "mascotas" → "mascota"
+}
+
 // "FERRETERÍA" o "ferretería" → "Ferretería".
 export const nombreRubro = (rubro: string) => {
   const t = rubro.trim().toLowerCase();

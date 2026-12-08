@@ -12,6 +12,7 @@ import { usuarioActual } from "@/lib/sesion";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import type { Enum } from "@/lib/supabase/tipos";
 import { cancelar, elegirAlternativa, reclamarRetiro, reprogramarRetiro } from "./acciones";
+import { CancelarReserva } from "./cancelar-reserva";
 import { FormResena } from "./form-resena";
 import { BotonEnviar } from "@/components/boton-enviar";
 
@@ -178,10 +179,13 @@ async function Reservas({ searchParams }: Pick<PageProps<"/reservas">, "searchPa
             <p className="text-white/60">Retiro</p>
             <p className="font-semibold">{r.retiro}</p>
           </div>
-          <div className="shrink-0 text-right">
-            <p className="text-white/60">Total</p>
-            <p className="text-base font-black">{plata(totalG)}</p>
-          </div>
+          {/* Si se canceló o rechazó todo, no hay nada que pagar: sin "Total $ 0". */}
+          {totales.length ? (
+            <div className="shrink-0 text-right">
+              <p className="text-white/60">Total</p>
+              <p className="text-base font-black">{plata(totalG)}</p>
+            </div>
+          ) : null}
         </div>
 
         {codigo ? (
@@ -297,14 +301,7 @@ async function Reservas({ searchParams }: Pick<PageProps<"/reservas">, "searchPa
               abierta
               sinLeer={g.reduce((n, x) => n + (mensajesSinLeer.get(x.id) ?? 0), 0)}
             />
-            <form action={cancelar} className="mt-3 text-right">
-              {abiertas.map((x) => (
-                <input key={x.id} type="hidden" name="reserva" value={x.id} />
-              ))}
-              <BotonEnviar enviando="Cancelando…" className="text-xs text-white/70 underline hover:text-white">
-                {esPedido ? "Cancelar el pedido" : "Cancelar reserva"}
-              </BotonEnviar>
-            </form>
+            <CancelarReserva accion={cancelar} reservas={abiertas.map((x) => x.id)} esPedido={esPedido} />
           </>
         ) : null}
 
@@ -361,7 +358,12 @@ async function Reservas({ searchParams }: Pick<PageProps<"/reservas">, "searchPa
       ) : (
         <div className="space-y-6">
           {enCurso.length === 0 ? (
-            <p className="tarjeta rounded-2xl p-4 text-sm">No tenés reservas en curso. Abajo está tu historial.</p>
+            <div className="tarjeta flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 text-sm">
+              <p>No tenés reservas en curso. Abajo está tu historial.</p>
+              <Link href="/" className="boton rounded-xl px-4 py-2 text-xs font-semibold">
+                Buscar productos
+              </Link>
+            </div>
           ) : null}
           {secciones
             .filter(([, gs]) => gs.length)

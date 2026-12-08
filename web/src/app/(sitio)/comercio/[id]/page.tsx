@@ -1,3 +1,4 @@
+import { nombreRubro } from "@/lib/rubros";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ComoLlegar } from "@/components/como-llegar";
@@ -33,8 +34,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     .eq("aprobado", true)
     .maybeSingle();
   if (!c) return { title: "Comercio no encontrado" };
-  const titulo = `${c.nombre}: ${c.rubro} en ${c.direccion}`;
-  const descripcion = `${c.rubro} en ${c.direccion}. Mirá sus productos con precio y stock, reservalos en VeciRed y retiralos en el local.`;
+  const titulo = `${c.nombre}: ${nombreRubro(c.rubro)} en ${c.direccion}`;
+  const descripcion = `${nombreRubro(c.rubro)} en ${c.direccion}. Mirá sus productos con precio y stock, reservalos en VeciRed y retiralos en el local.`;
   return {
     title: titulo,
     description: descripcion,
@@ -119,7 +120,7 @@ async function Comercio({ params, searchParams }: Pick<Props, "params" | "search
         </Suspense>
       </div>
       <p className="mt-1 text-sm text-white/80">
-        {c.rubro} · {c.direccion} · Horario {horario(franjas ?? [])}
+        {nombreRubro(c.rubro)} · {c.direccion} · Horario {horario(franjas ?? [])}
       </p>
       <AvisoCierres cierres={cierres ?? []} ahora={ahora} />
       <div className="mt-2 flex items-center gap-2 text-xs text-white/80">
