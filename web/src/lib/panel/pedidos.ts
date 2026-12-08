@@ -1,23 +1,12 @@
-// "Ya lo pedí": el pedido mandado a un proveedor queda anotado en el equipo
-// (localStorage) hasta que se carga una compra de ese proveedor, para no
-// pedir dos veces lo mismo. Está acá para probarlo (pedidos.test.ts).
+// "Ya lo pedí": el pedido mandado a un proveedor queda anotado en la base
+// (tabla pedidos_proveedor, supabase/40_pedidos_proveedor.sql) hasta que se
+// carga una compra de ese proveedor, para no pedir dos veces lo mismo. Lo ve
+// todo el equipo. Está acá para probarlo (pedidos.test.ts).
 
-export type PedidoAnotado = { en: string; items: Record<number, number> };
+export type PedidoAnotado = { en: string; items: Record<string, number> };
 
 // Pasado este tiempo sin cargar la compra, la marca se va sola.
 export const DIAS_PEDIDO = 21;
-
-export const clavePedido = (comercio: number, proveedor: number | null) => `vecired-pedido-${comercio}-${proveedor ?? "sin"}`;
-
-export function leerPedido(texto: string | null): PedidoAnotado | null {
-  if (!texto) return null;
-  try {
-    const p = JSON.parse(texto) as PedidoAnotado;
-    return typeof p?.en === "string" && p.items && typeof p.items === "object" ? p : null;
-  } catch {
-    return null;
-  }
-}
 
 // Sigue valiendo si no se cargó una compra de ese proveedor después de pedir
 // y no pasaron DIAS_PEDIDO días.

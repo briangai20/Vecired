@@ -253,6 +253,12 @@ export type Database = {
         Update: { nombre?: string; contacto?: string | null; whatsapp?: string | null; dias?: number[]; nota?: string | null }
         Relationships: []
       }
+      pedidos_proveedor: {
+        Row: { id: number; comercio_id: number; proveedor_id: number | null; items: Record<string, number>; autor_id: string | null; creado_en: string }
+        Insert: { comercio_id: number; proveedor_id: number | null; items: Record<string, number>; creado_en?: string }
+        Update: { items?: Record<string, number>; creado_en?: string }
+        Relationships: []
+      }
       compras: {
         Row: { id: number; comercio_id: number; proveedor_id: number | null; remito: string | null; total: number; autor_id: string | null; creada_en: string }
         Insert: never

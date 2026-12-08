@@ -1,16 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { cuandoPedido, leerPedido, pedidoVigente } from "./pedidos";
+import { cuandoPedido, pedidoVigente } from "./pedidos";
 
 const ahora = new Date("2026-12-07T18:00:00Z"); // 15:00 en Argentina
 const pedido = { en: "2026-12-07T13:30:00Z", items: { 5: 6 } };
 
 describe("pedidos anotados", () => {
-  it("lee lo guardado y descarta lo roto", () => {
-    expect(leerPedido(JSON.stringify(pedido))).toEqual(pedido);
-    expect(leerPedido("no es json")).toBeNull();
-    expect(leerPedido(JSON.stringify({ en: 3 }))).toBeNull();
-    expect(leerPedido(null)).toBeNull();
-  });
   it("se va cuando se carga una compra después de pedir", () => {
     expect(pedidoVigente(pedido, null, ahora)).toEqual(pedido);
     expect(pedidoVigente(pedido, "2026-12-01T10:00:00Z", ahora)).toEqual(pedido);

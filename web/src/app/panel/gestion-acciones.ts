@@ -390,3 +390,35 @@ export async function borrarVencimiento(d: FormData) {
   if (error) throw new Error(motivo(error, "borrar el vencimiento"));
   refresh();
 }
+
+// ---------------------------------------------------------------------
+// "Ya lo pedí" (Qué reponer)
+// ---------------------------------------------------------------------
+// Anota que se le pidió al proveedor (o "sin proveedor" con null), con cuánto
+// de cada producto. Reemplaza lo anotado antes para ese proveedor.
+export async function anotarPedido(proveedor: number | null, items: Record<number, number>): Promise<Resultado & { en?: string }> {
+  const { a, supabase } = await con("productos");
+  const limpio = Object.fromEntries(
+    Object.entries(items)
+      .map(([id, n]) => [Number(id), Math.round(Number(n))] as const)
+      .filter(([id, n]) => Number.isInteger(id) && id > 0 && Number.isFinite(n) && n > 0 && n <= 99_999)
+      .slice(0, 500)
+      .map(([id, n]) => [String(id), n]),
+  );
+  const en = new Date().toISOString();
+  const { error } = await supabase
+    .from("pedidos_proveedor")
+    .upsert({ comercio_id: a.comercio.id, proveedor_id: proveedor, items: limpio, creado_en: en }, { onConflict: "comercio_id,proveedor_id" });
+  if (error) return { error: motivo(error, "anotar el pedido") };
+  refresh();
+  return { ok: "Anotado", en };
+}
+
+export async function desmarcarPedido(proveedor: number | null): Promise<Resultado> {
+  const { a, supabase } = await con("productos");
+  const q = supabase.from("pedidos_proveedor").delete().eq("comercio_id", a.comercio.id);
+  const { error } = await (proveedor == null ? q.is("proveedor_id", null) : q.eq("proveedor_id", proveedor));
+  if (error) return { error: motivo(error, "desmarcar el pedido") };
+  refresh();
+  return { ok: "Desmarcado" };
+}
