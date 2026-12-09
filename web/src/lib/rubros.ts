@@ -1,3 +1,5 @@
+import { singular } from "@/lib/busqueda";
+
 // Ícono para cada rubro en los accesos de la portada. Se busca por palabra
 // clave sin acentos, así "Ferretería" y "ferreteria industrial" dan lo mismo.
 const ICONOS: [string, string][] = [
@@ -45,9 +47,7 @@ export function iconoRubro(rubro: string) {
 // Para agrupar rubros escritos distinto: sin mayúsculas, acentos, espacios de
 // más ni plural ("MASCOTAS", "Mascota" → "mascota"; "Herrajes" → "herraje").
 export function claveRubro(rubro: string) {
-  const k = sinAcentos(rubro.trim().replace(/\s+/g, " "));
-  if (k.length > 4 && /[rlndz]es$/.test(k)) return k.slice(0, -2); // "flores" → "flor"
-  return k.length > 3 && k.endsWith("s") ? k.slice(0, -1) : k; // "mascotas" → "mascota"
+  return singular(sinAcentos(rubro.trim().replace(/\s+/g, " ")));
 }
 
 // "FERRETERÍA" o "ferretería" → "Ferretería".

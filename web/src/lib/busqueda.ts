@@ -16,11 +16,23 @@ export function normalizar(t: string) {
 // Palabras que no cambian lo que se busca ("alimento para perro").
 const RELLENO = new Set(["de", "del", "la", "las", "el", "los", "lo", "para", "con", "y", "e", "o", "en", "un", "una", "unos", "unas", "por", "al", "a"]);
 
-/** Las palabras que importan de lo que se escribió (si son todas de relleno, quedan todas). */
+// Una palabra sin plural: "mascotas" → "mascota", "flores" → "flor". Como lo
+// que queda está dentro de la palabra en plural, buscar así encuentra las dos
+// formas. Es la misma regla que public.singular en la base
+// (supabase/41_busqueda_plural.sql): si se cambia una, cambiar la otra.
+export function singular(w: string) {
+  if (w.length > 4 && /[rlndz]es$/.test(w)) return w.slice(0, -2);
+  return w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w;
+}
+
+/**
+ * Las palabras que importan de lo que se escribió (si son todas de relleno,
+ * quedan todas), sin plural: "mascotas" encuentra también "Mascota".
+ */
 export function palabrasBuscadas(t: string) {
   const todas = normalizar(t).split(" ").filter(Boolean);
   const utiles = todas.filter((p) => !RELLENO.has(p));
-  return utiles.length ? utiles : todas;
+  return (utiles.length ? utiles : todas).map(singular);
 }
 
 export const palabrasDe = (t: string) => normalizar(t).split(" ").filter(Boolean);
