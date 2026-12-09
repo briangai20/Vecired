@@ -60,7 +60,7 @@ async function Reservas({ searchParams }: Pick<PageProps<"/reservas">, "searchPa
   const nueva = typeof nuevaParam === "string" ? nuevaParam : undefined;
 
   const supabase = await supabaseServidor();
-  const [{ data: reservas }, { data: avisosMensajes }] = await Promise.all([
+  const [{ data: reservas }, { data: avisosMensajes }, { data: propios }, { data: deEquipo }] = await Promise.all([
     supabase
       .from("reservas")
       .select(
@@ -70,7 +70,11 @@ async function Reservas({ searchParams }: Pick<PageProps<"/reservas">, "searchPa
       .order("creada_en", { ascending: false }),
     // Mensajes del comercio sin leer (un aviso "Mensaje de…" por mensaje).
     supabase.from("notificaciones").select("enlace").eq("usuario_id", usuario.id).is("leida_en", null).like("titulo", "Mensaje de %").limit(200),
+    // Su comercio y los del equipo donde trabaja: ahí no puede dejar reseña.
+    supabase.from("comercios").select("id").eq("dueno_id", usuario.id),
+    supabase.from("comercio_miembros").select("comercio_id").eq("usuario_id", usuario.id),
   ]);
+  const misComercios = new Set([...(propios ?? []).map((c) => c.id), ...(deEquipo ?? []).map((m) => m.comercio_id)]);
   const mensajesSinLeer = new Map<number, number>();
   for (const a of avisosMensajes ?? []) {
     const id = Number(/#reserva-(\d+)$/.exec(a.enlace ?? "")?.[1]);
@@ -318,6 +322,8 @@ async function Reservas({ searchParams }: Pick<PageProps<"/reservas">, "searchPa
                 </div>
               ) : null}
             </div>
+          ) : misComercios.has(retirada.comercio_id) ? (
+            <p className="mt-3 text-xs text-white/70">Es tu comercio: no se le puede dejar reseña.</p>
           ) : (
             <FormResena reserva={retirada.id} />
           )

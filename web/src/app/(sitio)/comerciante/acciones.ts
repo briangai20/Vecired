@@ -334,7 +334,7 @@ export async function confirmarRetiro(reserva: number, codigo: string): Promise<
   if (error) return { error: "No pudimos confirmar el retiro. Probá de nuevo." };
   if (data) return { error: data };
   after(() => avisarReserva(reserva, "retirada"));
-  refresh();
+  // La pantalla muestra "Entregado" un momento y después se recarga sola.
   return {};
 }
 
@@ -347,7 +347,7 @@ export async function entregarSinCodigo(reserva: number, motivo: string): Promis
   const { error } = await supabase.rpc("entregar_sin_codigo", { p_reserva: reserva, p_motivo: m });
   if (error) return { error: error.code === "P0001" ? error.message : "No pudimos registrar la entrega. Probá de nuevo." };
   after(() => avisarReserva(reserva, "retirada"));
-  refresh();
+  // La pantalla muestra "Entregado" un momento y después se recarga sola.
   return {};
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { createContext, use, useOptimistic, useState, useTransition, type ReactNode } from "react";
 import { confirmarRetiro, entregarSinCodigo } from "./acciones";
 import type { Enum } from "@/lib/supabase/tipos";
@@ -101,19 +102,32 @@ export function ConfirmarRetiro({ reserva, pagoLocal }: { reserva: number; pagoL
   const [motivo, setMotivo] = useState("");
   const [otro, setOtro] = useState("");
   const [enviando, empezar] = useTransition();
+  const [listo, setListo] = useState(false);
+  const router = useRouter();
 
+  // Al entregar se ve la confirmación un momento; después la reserva pasa al historial.
+  const terminar = (r: { error?: string }) => {
+    if (r.error) return setError(r.error);
+    setListo(true);
+    setTimeout(() => router.refresh(), 1800);
+  };
   const confirmar = () =>
     empezar(async () => {
       setError("");
-      const r = await confirmarRetiro(reserva, codigo);
-      if (r.error) setError(r.error);
+      terminar(await confirmarRetiro(reserva, codigo));
     });
   const entregar = () =>
     empezar(async () => {
       setError("");
-      const r = await entregarSinCodigo(reserva, motivo === "Otro" ? otro : motivo);
-      if (r.error) setError(r.error);
+      terminar(await entregarSinCodigo(reserva, motivo === "Otro" ? otro : motivo));
     });
+
+  if (listo)
+    return (
+      <p role="status" className="mt-3 rounded-xl bg-[#15803d]/10 px-3 py-2.5 text-sm font-semibold text-[#15803d]">
+        ✓ Entregado. Queda en el historial.
+      </p>
+    );
 
   return (
     <div className="mt-3 space-y-2">
@@ -131,7 +145,7 @@ export function ConfirmarRetiro({ reserva, pagoLocal }: { reserva: number; pagoL
           autoComplete="off"
           placeholder="Código del cliente"
           aria-label="Código de retiro del cliente (4 números)"
-          className="campo min-w-0 flex-1 text-center text-lg font-bold tracking-[0.4em]"
+          className="campo min-w-0 flex-1 text-center text-lg font-bold tracking-[0.4em] placeholder:text-base placeholder:font-normal placeholder:tracking-normal"
         />
         <button type="submit" disabled={codigo.length !== 4 || enviando} className="boton shrink-0 rounded-xl px-4 text-sm font-semibold">
           {enviando && !sinCodigo ? "Confirmando…" : "Confirmar retiro"}
