@@ -7,7 +7,7 @@ import { after } from "next/server";
 import { avisarParaRevisar, avisarReserva, type Evento } from "@/lib/avisos";
 import { usuarioActual } from "@/lib/sesion";
 import { supabaseServidor } from "@/lib/supabase/servidor";
-import { emparejar, MAX_FILAS, type FilaProducto } from "@/lib/importar";
+import { emparejar, MAX_FILAS, nombreNormal, type FilaProducto } from "@/lib/importar";
 import { cuitValido, soloDigitos } from "@/lib/cuit";
 import { errorWhatsapp, numeroWhatsapp } from "@/lib/whatsapp";
 import type { Enum, TablesInsert, TablesUpdate } from "@/lib/supabase/tipos";
@@ -443,7 +443,7 @@ export async function refrescarPanel() {
   refresh();
 }
 
-export type ResultadoImportacion = { error?: string; agregados?: number; actualizados?: number };
+export type ResultadoImportacion = { error?: string; agregados?: number; actualizados?: number; proveedoresNuevos?: string[]; conProveedor?: number };
 
 // Carga masiva desde la planilla (ya interpretada en el navegador con
 // lib/importar.ts). Agrega los productos nuevos y actualiza los que ya
@@ -468,6 +468,7 @@ export async function importarProductos(comercioId: number, filas: FilaProducto[
       material: corto(f.material, 60),
       grupo: corto(f.grupo, 120),
       descripcion: corto(f.descripcion, 1000),
+      proveedor: corto(f.proveedor, 80),
       precio: f.precio === undefined ? undefined : typeof f.precio === "number" && f.precio >= 0 && f.precio < 1e9 ? f.precio : null,
       modo: MODOS.includes(f.modo as string) ? (f.modo as Enum<"modo_stock">) : undefined,
       stock: typeof f.stock === "number" && f.stock >= 0 && f.stock < 1e6 ? Math.floor(f.stock) : null,
@@ -484,9 +485,36 @@ export async function importarProductos(comercioId: number, filas: FilaProducto[
       ? {}
       : { modo: f.modo, stock: f.modo === "exacto" ? (f.stock ?? 0) : null, semaforo: f.modo === "semaforo" ? (f.semaforo ?? "hay") : null };
 
+  // Proveedores: se usan los que ya están (mismo nombre, sin importar
+  // mayúsculas ni acentos) y se suman los que faltan, con solo el nombre.
+  const proveedorDe = new Map<string, number>();
+  const proveedoresNuevos: string[] = [];
+  const nombresProv = new Map<string, string>();
+  for (const f of limpias) if (f.proveedor && !nombresProv.has(nombreNormal(f.proveedor))) nombresProv.set(nombreNormal(f.proveedor), f.proveedor);
+  if (nombresProv.size) {
+    const { data: provs, error: errorProv } = await supabase.from("proveedores").select("id, nombre").eq("comercio_id", comercioId);
+    if (errorProv) return { error: "No pudimos leer tus proveedores. Probá de nuevo." };
+    for (const p of provs ?? []) if (!proveedorDe.has(nombreNormal(p.nombre))) proveedorDe.set(nombreNormal(p.nombre), p.id);
+    const faltan = [...nombresProv].filter(([clave]) => !proveedorDe.has(clave)).slice(0, 200);
+    if (faltan.length) {
+      const { data: creados, error } = await supabase
+        .from("proveedores")
+        .insert(faltan.map(([, nombre]) => ({ comercio_id: comercioId, nombre })))
+        .select("id, nombre");
+      if (error) return { error: "No pudimos sumar los proveedores de la planilla. Probá de nuevo." };
+      for (const p of creados ?? []) {
+        proveedorDe.set(nombreNormal(p.nombre), p.id);
+        proveedoresNuevos.push(p.nombre);
+      }
+    }
+  }
+  const provDe = (f: (typeof limpias)[number]) => (f.proveedor ? proveedorDe.get(nombreNormal(f.proveedor)) : undefined);
+  let conProveedor = 0;
+
   const nuevos: TablesInsert<"productos">[] = [];
   const cambios: { id: number; datos: TablesUpdate<"productos"> }[] = [];
   for (const { fila: f, existente } of emparejar(limpias, existentes ?? [])) {
+    if (provDe(f)) conProveedor++;
     if (existente) {
       cambios.push({
         id: existente.id,
@@ -499,6 +527,8 @@ export async function importarProductos(comercioId: number, filas: FilaProducto[
           ...(f.material ? { material: f.material } : {}),
           ...(f.grupo ? { grupo: f.grupo } : {}),
           ...(f.descripcion ? { descripcion: f.descripcion } : {}),
+          // Si la planilla no trae proveedor, queda el que tenía.
+          ...(provDe(f) ? { proveedor_id: provDe(f) } : {}),
           ...(f.precio !== undefined ? { precio: f.precio } : {}),
           ...stockDe(f),
         },
@@ -513,6 +543,7 @@ export async function importarProductos(comercioId: number, filas: FilaProducto[
         material: f.material,
         grupo: f.grupo,
         descripcion: f.descripcion,
+        proveedor_id: provDe(f) ?? null,
         precio: f.precio ?? null,
         modo: "consultar",
         stock: null,
@@ -532,7 +563,7 @@ export async function importarProductos(comercioId: number, filas: FilaProducto[
     actualizados += tanda.filter((r) => !r.error).length;
   }
   refresh();
-  return { agregados: nuevos.length, actualizados };
+  return { agregados: nuevos.length, actualizados, proveedoresNuevos, conProveedor };
 }
 
 // Responder (o cambiar, o borrar con texto vacío) la respuesta a una reseña.

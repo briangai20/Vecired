@@ -2,11 +2,15 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
 import { enlaceWhatsapp } from "@/lib/panel/gestion";
 import { cuandoPedido, pedidoVigente, type PedidoAnotado } from "@/lib/panel/pedidos";
 import { anotarPedido, desmarcarPedido } from "../gestion-acciones";
+import { ElegirProveedor, type Proveedor } from "./elegir-proveedor";
 
 export type ItemPedido = { id: number; nombre: string; codigo: string | null; stock: number; minimo: number | null; activo: boolean; sugerido: number };
+// Cualquier producto con cantidad exacta, para sumar al pedido aunque no esté bajo.
+export type ItemCatalogo = ItemPedido & { proveedor: number | null };
 
 // El pedido a un proveedor: se puede cambiar cuánto pedir o sacar productos
 // antes de mandarlo por WhatsApp (o copiarlo). Cuando llega, se carga la
@@ -16,14 +20,31 @@ export function PedidoProveedor({
   pedidoGuardado,
   ultimaCompra,
   proveedor,
-  items,
+  items: bajos,
+  proveedores,
+  catalogo,
 }: {
   comercio: string;
   pedidoGuardado: PedidoAnotado | null;
   ultimaCompra: string | null;
   proveedor: { id: number; contacto: string | null; whatsapp: string | null } | null;
   items: ItemPedido[];
+  proveedores: Proveedor[];
+  catalogo: ItemCatalogo[];
 }) {
+  // Lo que está bajo, más lo que se sumó a mano con el buscador.
+  const [sumados, setSumados] = useState<ItemPedido[]>([]);
+  const items = [...bajos, ...sumados.filter((s) => !bajos.some((b) => b.id === s.id))];
+  const [busca, setBusca] = useState("");
+  const palabras = palabrasBuscadas(busca);
+  const ya = new Set(items.map((i) => i.id));
+  const encontrados = !palabras.length
+    ? []
+    : catalogo
+        .filter((p) => !ya.has(p.id) && coincideExacto(p.nombre, palabras))
+        // Primero los de este proveedor.
+        .sort((x, y) => Number(y.proveedor === (proveedor?.id ?? null)) - Number(x.proveedor === (proveedor?.id ?? null)))
+        .slice(0, 8);
   // "Ya lo pedí": queda en la base (lo ve todo el equipo) hasta que se carga
   // una compra de este proveedor. Mientras se guarda se muestra lo nuevo
   // ("cambio"); si falla, vuelve a lo que había.
@@ -79,6 +100,18 @@ export function PedidoProveedor({
     });
   }
 
+  function sumar(p: ItemCatalogo) {
+    setSumados((s) => [...s, p]);
+    setCant((c) => ({ ...c, [p.id]: String(p.sugerido) }));
+    setFuera((f) => {
+      const n = new Set(f);
+      n.delete(p.id);
+      return n;
+    });
+    setBusca("");
+  }
+  const todosElegidos = items.every((p) => !fuera.has(p.id));
+
   async function copiar() {
     try {
       await navigator.clipboard.writeText(texto);
@@ -109,7 +142,22 @@ export function PedidoProveedor({
           {errorPedido}
         </p>
       ) : null}
-      <ul className="mt-3 divide-y divide-marino/10">
+      {!proveedor && bajos.length > 1 ? (
+        <div className="mt-3 rounded-xl bg-naranja/8 px-3 py-2 text-sm">
+          <p className="font-semibold">¿A quién se los pedís?</p>
+          <p className="text-xs text-marino/65">Elegí el proveedor de cada uno abajo, o de todos juntos acá. Se guarda solo.</p>
+          <ElegirProveedor className="mt-1.5" productos={bajos.map((p) => p.id)} proveedores={proveedores} etiqueta="Proveedor de todos estos productos" varios />
+        </div>
+      ) : null}
+      <div className="mt-3 flex items-center justify-between text-xs">
+        <button type="button" onClick={() => setFuera(todosElegidos ? new Set(items.map((p) => p.id)) : new Set())} className="font-semibold underline">
+          {todosElegidos ? "Sacar todos" : "Elegir todos"}
+        </button>
+        <span className="text-marino/60">
+          {elegidos.length} de {items.length} en el pedido
+        </span>
+      </div>
+      <ul className="mt-1 divide-y divide-marino/10">
         {items.map((p) => {
           const sale = !fuera.has(p.id);
           return (
@@ -122,6 +170,9 @@ export function PedidoProveedor({
                   {p.activo ? "" : " · oculto en la web"}
                   {pedido?.items[p.id] ? <b className="text-[#15803d]"> · pedido: {pedido.items[p.id]}</b> : null}
                 </p>
+                {!proveedor && bajos.some((b) => b.id === p.id) ? (
+                  <ElegirProveedor className="mt-1" productos={[p.id]} proveedores={proveedores} etiqueta={`Proveedor de ${p.nombre}`} />
+                ) : null}
               </div>
               <label className="flex shrink-0 items-center gap-1 text-xs">
                 Pedir
@@ -141,6 +192,34 @@ export function PedidoProveedor({
           );
         })}
       </ul>
+
+      {/* Sumar algo que no está bajo (por ejemplo, para aprovechar el viaje del proveedor). */}
+      <div className="relative mt-2">
+        <input
+          type="search"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          placeholder="+ Sumar otro producto al pedido…"
+          aria-label="Sumar otro producto al pedido"
+          className="campo py-1.5 text-sm"
+        />
+        {palabras.length ? (
+          <ul className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-auto rounded-xl bg-white text-sm shadow-lg ring-1 ring-marino/15">
+            {encontrados.length ? (
+              encontrados.map((p) => (
+                <li key={p.id}>
+                  <button type="button" onClick={() => sumar(p)} className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-marino/5">
+                    <span className="min-w-0 flex-1 truncate font-semibold">{p.nombre}</span>
+                    <span className="shrink-0 text-xs text-marino/60">quedan {p.stock}</span>
+                  </button>
+                </li>
+              ))
+            ) : (
+              <li className="px-3 py-2 text-marino/60">No hay otro producto con ese nombre.</li>
+            )}
+          </ul>
+        ) : null}
+      </div>
 
       <input
         value={nota}

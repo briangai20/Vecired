@@ -132,17 +132,43 @@ export async function registrarCompra(proveedor: number | null, remito: string, 
 // ---------------------------------------------------------------------
 // Reponer: stock mínimo y proveedor de cada producto
 // ---------------------------------------------------------------------
-export async function guardarMinimo(d: FormData) {
+// Le pone (o le saca, con null) el proveedor a uno o varios productos de una vez.
+export async function asignarProveedor(productos: number[], proveedor: number | null): Promise<Resultado> {
   const { a, supabase } = await con("productos");
-  const minimo = num(d, "minimo");
-  const proveedor = d.has("proveedor") ? Number(d.get("proveedor")) || null : undefined;
-  const cambio: { stock_minimo: number | null; proveedor_id?: number | null } = {
-    stock_minimo: minimo == null || Number.isNaN(minimo) ? null : Math.max(0, Math.min(99999, Math.round(minimo))),
-  };
-  if (proveedor !== undefined) cambio.proveedor_id = proveedor;
-  const { error } = await supabase.from("productos").update(cambio).eq("id", Number(d.get("producto"))).eq("comercio_id", a.comercio.id);
-  if (error) throw new Error(motivo(error, "guardar el mínimo"));
+  const ids = [...new Set(productos.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 2000);
+  if (!ids.length) return { error: "Elegí al menos un producto." };
+  if (proveedor != null) {
+    // Tiene que ser un proveedor de este comercio.
+    const { data } = await supabase.from("proveedores").select("id").eq("id", proveedor).eq("comercio_id", a.comercio.id).maybeSingle();
+    if (!data) return { error: "Ese proveedor ya no está. Recargá la página." };
+  }
+  const { error } = await supabase.from("productos").update({ proveedor_id: proveedor }).in("id", ids).eq("comercio_id", a.comercio.id);
+  if (error) return { error: motivo(error, "asignar el proveedor") };
   refresh();
+  return { ok: "Guardado" };
+}
+
+// Suma un proveedor con solo el nombre (el resto se completa después en Compras).
+// Si ya hay uno con ese nombre, devuelve ese.
+export async function proveedorRapido(nombre: string): Promise<Resultado> {
+  const { a, supabase } = await con("productos");
+  const limpio = nombre.trim().replace(/\s+/g, " ").slice(0, 80);
+  if (!limpio) return { error: "Escribí el nombre del proveedor." };
+  const { data: hay } = await supabase.from("proveedores").select("id, nombre").eq("comercio_id", a.comercio.id).ilike("nombre", limpio.replace(/[\\%_]/g, (c) => `\\${c}`));
+  if (hay?.length) return { id: hay[0].id, ok: hay[0].nombre };
+  const { data, error } = await supabase.from("proveedores").insert({ comercio_id: a.comercio.id, nombre: limpio }).select("id").single();
+  if (error) return { error: motivo(error, "sumar el proveedor") };
+  return { id: data.id, ok: limpio };
+}
+
+// Guarda el mínimo de un producto (vacío = sin mínimo).
+export async function guardarMinimoDe(producto: number, minimo: number | null): Promise<Resultado> {
+  const { a, supabase } = await con("productos");
+  const valor = minimo == null || !Number.isFinite(minimo) ? null : Math.max(0, Math.min(99999, Math.round(minimo)));
+  const { error } = await supabase.from("productos").update({ stock_minimo: valor }).eq("id", producto).eq("comercio_id", a.comercio.id);
+  if (error) return { error: motivo(error, "guardar el mínimo") };
+  refresh();
+  return { ok: "Guardado" };
 }
 
 // Pone el mismo mínimo a todos los que todavía no tienen.

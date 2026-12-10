@@ -47,6 +47,9 @@ export default async function PaginaReponer() {
     // Primero el que pasa hoy.
     .map((g) => ({ ...g, hoy: !!g.pv?.dias.includes(hoy) }))
     .sort((x, y) => Number(y.hoy) - Number(x.hoy));
+  const item = (p: (typeof ps)[number]) => ({ id: p.id, nombre: p.nombre, codigo: p.codigo, stock: p.stock ?? 0, minimo: p.stock_minimo, activo: p.activo, sugerido: cuantoPedir(p) });
+  const catalogo = ps.map((p) => ({ ...item(p), proveedor: p.proveedor_id }));
+  const listaProveedores = provs.map((pv) => ({ id: pv.id, nombre: pv.nombre }));
   const sinMinimo = ps.filter((p) => p.stock_minimo == null).length;
 
   return (
@@ -94,7 +97,7 @@ export default async function PaginaReponer() {
                       {[pv.contacto, pv.whatsapp, pv.dias.length ? `pasa ${textoDias(pv.dias).toLowerCase()}` : null].filter(Boolean).join(" · ")}
                     </p>
                   ) : (
-                    <p className="text-xs text-marino/60">Asignales proveedor abajo, en “Mínimos y proveedores”.</p>
+                    <p className="text-xs text-marino/60">Elegí a quién se los pedís y pasan a la tarjeta de ese proveedor.</p>
                   )}
                 </div>
                 <span className="shrink-0 rounded-full bg-[#c2410c]/10 px-2 py-0.5 text-xs font-bold text-[#c2410c]">{items.length}</span>
@@ -104,7 +107,9 @@ export default async function PaginaReponer() {
                 pedidoGuardado={pedidoDe.get(pv?.id ?? null) ?? null}
                 ultimaCompra={ultimaCompra.get(pv?.id ?? null) ?? null}
                 proveedor={pv ? { id: pv.id, contacto: pv.contacto, whatsapp: pv.whatsapp } : null}
-                items={items.map((p) => ({ id: p.id, nombre: p.nombre, codigo: p.codigo, stock: p.stock ?? 0, minimo: p.stock_minimo, activo: p.activo, sugerido: cuantoPedir(p) }))}
+                items={items.map(item)}
+                proveedores={listaProveedores}
+                catalogo={catalogo}
               />
             </section>
           ))}
@@ -122,10 +127,12 @@ export default async function PaginaReponer() {
       {ps.length ? (
         <details className="caja mt-5 p-4 sm:p-5" open={sinMinimo === ps.length}>
           <summary className="cursor-pointer text-base font-bold">Mínimos y proveedores de cada producto</summary>
-          <p className="mt-1 text-sm text-marino/65">El mínimo es la cantidad con la que querés que te avisemos. El proveedor sirve para armar el pedido.</p>
+          <p className="mt-1 text-sm text-marino/65">
+            El mínimo es la cantidad con la que querés que te avisemos. El proveedor sirve para armar el pedido. Todo se guarda solo, sin tocar ningún botón.
+          </p>
           <ListaMinimos
             productos={ps.map((p) => ({ id: p.id, nombre: p.nombre, stock: p.stock ?? 0, minimo: p.stock_minimo, proveedor: p.proveedor_id }))}
-            proveedores={provs.map((pv) => ({ id: pv.id, nombre: pv.nombre }))}
+            proveedores={listaProveedores}
           />
         </details>
       ) : null}

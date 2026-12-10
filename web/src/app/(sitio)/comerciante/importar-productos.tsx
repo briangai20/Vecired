@@ -26,6 +26,7 @@ const CAMPOS: { dato: Dato; titulo: string; ayuda?: string }[] = [
   { dato: "nombre", titulo: "Producto", ayuda: "Obligatorio" },
   { dato: "codigo", titulo: "Código", ayuda: "Sirve para actualizar la lista más adelante" },
   { dato: "stock", titulo: "Stock" },
+  { dato: "proveedor", titulo: "Proveedor", ayuda: "A quién se lo comprás: arma solo los pedidos en Qué reponer" },
   { dato: "marca", titulo: "Marca" },
   { dato: "medida", titulo: "Medida" },
   { dato: "material", titulo: "Material" },
@@ -167,6 +168,10 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
         {resultado && !resultado.error ? (
           <span>
             ¡Listo! Agregamos {resultado.agregados} producto{resultado.agregados === 1 ? "" : "s"} y actualizamos {resultado.actualizados}.
+            {resultado.conProveedor ? ` A ${resultado.conProveedor} les asignamos su proveedor.` : ""}
+            {resultado.proveedoresNuevos?.length
+              ? ` Sumamos ${resultado.proveedoresNuevos.length === 1 ? "el proveedor" : `${resultado.proveedoresNuevos.length} proveedores`} ${resultado.proveedoresNuevos.slice(0, 5).join(", ")}${resultado.proveedoresNuevos.length > 5 ? "…" : ""}: el teléfono y los días que pasa los podés agregar cuando quieras en Compras.`
+              : ""}
           </span>
         ) : null}
       </p>
@@ -222,6 +227,7 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
               {CAMPOS.slice(2).map((c) => (
                 <label key={c.dato} className="block text-xs">
                   {c.titulo}
+                  {c.ayuda ? <span className="text-(--t-tenue)"> · {c.ayuda}</span> : null}
                   {elegirColumna(c.dato)}
                 </label>
               ))}
@@ -258,6 +264,7 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
                       <th className="p-2">Producto</th>
                       <th className="p-2">Precio</th>
                       <th className="p-2">Stock</th>
+                      {mapa.proveedor !== undefined ? <th className="p-2">Proveedor</th> : null}
                       <th className="p-2">Qué pasa</th>
                     </tr>
                   </thead>
@@ -270,6 +277,7 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
                         </td>
                         <td className="p-2 whitespace-nowrap">{f.precio === undefined ? "—" : plata(f.precio)}</td>
                         <td className="p-2">{textoStock(f)}</td>
+                        {mapa.proveedor !== undefined ? <td className="p-2">{f.proveedor ?? "—"}</td> : null}
                         <td className="p-2">{existente ? "Se actualiza" : "Nuevo"}</td>
                       </tr>
                     ))}

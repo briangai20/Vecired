@@ -21,6 +21,7 @@ export type FilaProducto = {
   material?: string | null;
   grupo: string | null;
   descripcion: string | null;
+  proveedor?: string | null; // a quién se le compra: sirve para armar los pedidos
   // undefined = la planilla no trae ese dato (al actualizar, se deja como estaba)
   precio?: number | null;
   modo?: Enum<"modo_stock">;
@@ -34,7 +35,7 @@ export const MAX_FILAS = 2000;
 
 // Datos que se pueden sacar de una columna. "costo" y "margen" sirven para
 // calcular el precio de venta cuando la planilla no lo trae.
-export type Dato = "codigo" | "nombre" | "marca" | "medida" | "material" | "grupo" | "descripcion" | "precio" | "costo" | "margen" | "stock";
+export type Dato = "codigo" | "nombre" | "marca" | "medida" | "material" | "grupo" | "descripcion" | "precio" | "costo" | "margen" | "stock" | "proveedor";
 export type Mapa = Partial<Record<Dato, number>>; // índice de columna
 
 export type Tabla = {
@@ -59,7 +60,8 @@ const texto = (v: Celda) => (v == null ? "" : v instanceof Date ? v.toISOString(
 const SINONIMOS: Record<Dato, string[]> = {
   codigo: ["codigo", "cod", "sku", "codigo interno", "id", "codigo de articulo", "cod articulo", "ean", "codigo de barras", "referencia", "ref"],
   nombre: ["nombre", "producto", "produto", "productos", "nombre del producto", "articulo", "articulos", "item", "detalle"],
-  marca: ["marca", "fabricante", "proveedor"],
+  marca: ["marca", "fabricante"],
+  proveedor: ["proveedor", "proveedores", "distribuidor", "distribuidora", "prov", "mayorista", "se compra a", "comprar a"],
   medida: ["medida", "medidas", "tamano", "talle", "dimension", "dimensiones", "calibre", "largo"],
   material: ["material", "materiales", "composicion"],
   grupo: ["grupo", "variantes", "grupo de variantes", "familia"],
@@ -77,6 +79,8 @@ const DESCARTA: Partial<Record<Dato, RegExp>> = {
   costo: /\b(x|por)\b|bulto|blister|caja|pack|total|subtotal|ganancia/,
   stock: /\b(x|por)\b|bulto|blister|caja|pack|minim|pedid|vendid/,
   margen: /neta|\bx\b|por producto|total/,
+  // "Teléfono proveedor", "Código proveedor"... no son el nombre del proveedor.
+  proveedor: /tel|whats|celu|mail|contacto|codigo|\bcod\b|precio|costo|direcc/,
 };
 
 // Qué tan bien coincide un título con un dato: 3 exacto, 2 empieza igual, 0 nada.
@@ -279,6 +283,7 @@ export function interpretarPlanilla(matriz: Celda[][], tabla: Tabla, mapa: Mapa 
       material: texto(dato("material")).slice(0, 60) || null,
       grupo: texto(dato("grupo")).slice(0, 120) || null,
       descripcion: texto(dato("descripcion")).slice(0, 1000) || null,
+      ...(mapa.proveedor !== undefined ? { proveedor: texto(dato("proveedor")).replace(/\s+/g, " ").slice(0, 80) || null } : {}),
     };
 
     if (mapa.precio !== undefined) {
