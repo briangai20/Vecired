@@ -16,7 +16,7 @@ export async function VentasLocal({ comercio, lapso, enlace }: { comercio: numbe
     // Lo vendido por producto y el último costo de cada uno: lo suma la base.
     resumenVentas(supabase, comercio, desde),
     ultimosCostos(supabase, comercio),
-    paginado((d, h) => supabase.from("productos").select("id, nombre, stock, modo, activo").eq("comercio_id", comercio).eq("activo", true).order("id").range(d, h)),
+    paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, modo, activo").eq("comercio_id", comercio).eq("activo", true).order("id").range(d, h)),
     // Lo que salió (ventas del local o reservas): para ver qué no se mueve.
     paginado((d, h) => supabase.from("stock_movimientos").select("producto_id").eq("comercio_id", comercio).in("motivo", ["venta", "reserva"]).gte("creado_en", desde).order("id").range(d, h)),
   ]);
@@ -26,6 +26,20 @@ export async function VentasLocal({ comercio, lapso, enlace }: { comercio: numbe
   let conCosto = 0;
   let costoVendido = 0;
   let unidadesTot = 0;
+  let unidadesConCosto = 0;
+  // Si hay varios productos con el mismo nombre, se muestra el código para distinguirlos.
+  const repetidos = new Set<string>();
+  const vistos = new Set<string>();
+  for (const p of productos ?? []) {
+    const n = p.nombre.trim().toLowerCase();
+    if (vistos.has(n)) repetidos.add(n);
+    vistos.add(n);
+  }
+  const porId = new Map((productos ?? []).map((p) => [p.id, p]));
+  const conCodigo = (nombre: string, id: number | null) => {
+    const codigo = id != null ? porId.get(id)?.codigo : null;
+    return codigo && repetidos.has(nombre.trim().toLowerCase()) ? `${nombre} (${codigo})` : nombre;
+  };
   const filas: { nombre: string; unidades: number; vendido: number; ganancia: number | null }[] = [];
   for (const p of ventas.productos) {
     const cu = p.productoId ? costo.get(p.productoId) : undefined;
@@ -35,12 +49,15 @@ export async function VentasLocal({ comercio, lapso, enlace }: { comercio: numbe
     if (tieneCosto) {
       conCosto += p.vendido;
       costoVendido += cu * p.unidades;
+      unidadesConCosto += p.unidades;
     }
-    filas.push({ nombre: p.nombre, unidades: p.unidades, vendido: p.vendido, ganancia: tieneCosto ? p.vendido - cu * p.unidades : null });
+    filas.push({ nombre: conCodigo(p.nombre, p.productoId), unidades: p.unidades, vendido: p.vendido, ganancia: tieneCosto ? p.vendido - cu * p.unidades : null });
   }
   const ganancia = conCosto - costoVendido;
   const margen = conCosto ? Math.round((ganancia / conCosto) * 100) : null;
   const sinCosto = vendido - conCosto;
+  // La ganancia es solo de lo que tiene costo: si es una parte, se dice de cuánto.
+  const parcial = conCosto > 0 && sinCosto > 0;
   const top = masVendidos(filas, 10);
 
   const semovieron = new Set((salidas ?? []).map((s) => s.producto_id));
@@ -74,13 +91,34 @@ export async function VentasLocal({ comercio, lapso, enlace }: { comercio: numbe
 
       <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Cifra titulo="Vendido" valor={plata(vendido)} detalle={`${unidadesTot} ${unidadesTot === 1 ? "unidad vendida" : "unidades vendidas"}`} />
-        <Cifra titulo="Costo de lo vendido" valor={conCosto ? plata(costoVendido) : "—"} detalle={conCosto ? "de los productos con costo" : "Cargá costos en Compras"} />
-        <Cifra titulo="Ganancia" valor={conCosto ? plata(ganancia) : "—"} detalle={margen != null ? `${margen}% sobre lo que vendiste` : "Sin costos todavía"} fuerte={conCosto > 0} />
-        <Cifra titulo="Plata parada" valor={plataParada ? plata(plataParada) : "—"} detalle={`${quietos.length} ${quietos.length === 1 ? "producto" : "productos"} sin salir en ${lapso} días`} />
+        <Cifra
+          titulo={parcial ? "Costo (solo lo que tiene costo)" : "Costo de lo vendido"}
+          valor={conCosto ? plata(costoVendido) : "—"}
+          detalle={
+            !conCosto
+              ? "Cargá costos en Compras"
+              : parcial
+                ? `de ${unidadesConCosto} de ${unidadesTot} unidades, que vendiste a ${plata(conCosto)}`
+                : "de todo lo vendido"
+          }
+        />
+        <Cifra
+          titulo={parcial ? "Ganancia (solo lo que tiene costo)" : "Ganancia"}
+          valor={conCosto ? plata(ganancia) : "—"}
+          detalle={margen == null ? "Sin costos todavía" : parcial ? `${margen}% sobre esos ${plata(conCosto)}` : `${margen}% sobre lo que vendiste`}
+          fuerte={conCosto > 0}
+        />
+        <Cifra
+          titulo="Plata parada"
+          valor={plataParada ? plata(plataParada) : "—"}
+          detalle={`${quietos.length} ${quietos.length === 1 ? "producto" : "productos"} sin salir en ${lapso} días${quietos.length && !plataParada ? ": falta su costo para calcularla" : ""}`}
+        />
       </div>
       {sinCosto > 0 && vendido > 0 ? (
         <p className="mt-2 text-xs text-marino/65">
-          {Math.round((sinCosto / vendido) * 100)}% de lo vendido ({plata(sinCosto)}) es de productos sin costo cargado: no entra en la ganancia.{" "}
+          {conCosto
+            ? `La ganancia no es de todo lo vendido: ${unidadesTot - unidadesConCosto} de ${unidadesTot} unidades (${plata(sinCosto)}, el ${Math.round((sinCosto / vendido) * 100)}%) son de productos sin costo cargado, y no sabemos cuánto te dejaron.`
+            : `Ningún producto vendido tiene costo cargado, así que no podemos calcular la ganancia.`}{" "}
           <Link href="/panel/compras" className="font-semibold text-[#c2410c] underline">
             Cargar una compra
           </Link>
@@ -103,7 +141,7 @@ export async function VentasLocal({ comercio, lapso, enlace }: { comercio: numbe
               <tbody className="divide-y divide-marino/10">
                 {top.map((f, i) => (
                   <tr key={f.nombre + i}>
-                    <td className="max-w-0 truncate py-1.5 pr-2">{f.nombre}</td>
+                    <td className="max-w-0 truncate py-1.5 pr-2" title={f.nombre}>{f.nombre}</td>
                     <td className="py-1.5 text-right font-semibold">{f.unidades}</td>
                     <td className="py-1.5 text-right">{plata(f.vendido)}</td>
                     <td className={`py-1.5 text-right ${f.ganancia == null ? "text-marino/40" : f.ganancia < 0 ? "text-[#c92a2a]" : "text-[#15803d]"}`}>{f.ganancia == null ? "sin costo" : plata(f.ganancia)}</td>
@@ -122,7 +160,7 @@ export async function VentasLocal({ comercio, lapso, enlace }: { comercio: numbe
             <ul className="mt-2 divide-y divide-marino/10 text-sm">
               {quietos.slice(0, 10).map((p) => (
                 <li key={p.id} className="flex items-center justify-between gap-2 py-1.5">
-                  <span className="min-w-0 truncate">{p.nombre}</span>
+                  <span className="min-w-0 truncate">{conCodigo(p.nombre, p.id)}</span>
                   <span className="shrink-0 text-xs text-marino/60">
                     {p.modo === "exacto" ? `${p.stock} en stock` : "sin cantidad"}
                     {p.parado ? ` · ${plata(p.parado)}` : ""}
