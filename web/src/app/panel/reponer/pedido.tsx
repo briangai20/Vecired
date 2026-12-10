@@ -267,7 +267,7 @@ export function PedidoProveedor({
       {proveedor && !proveedor.whatsapp ? (
         <p className="mt-2 text-xs text-marino/60">
           Este proveedor no tiene WhatsApp cargado: vas a elegir el contacto al mandarlo.{" "}
-          <Link href="/panel/compras" className="underline">
+          <Link href={`/panel/compras/proveedor/${proveedor.id}`} className="underline">
             Cargarle el número
           </Link>
         </p>

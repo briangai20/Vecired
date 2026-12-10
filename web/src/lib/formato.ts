@@ -6,6 +6,10 @@ const DIA = 86_400_000;
 export const plata = (n: number | null) =>
   n == null ? "A consultar" : "$ " + Math.round(n).toLocaleString("es-AR");
 
+// Con centavos cuando los tiene (facturas y precios de compra): "$ 176,40".
+export const plataExacta = (n: number | null) =>
+  n == null ? "—" : "$ " + n.toLocaleString("es-AR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+
 export const km = (n: number) => n.toFixed(1).replace(".", ",") + " km";
 
 export const viaje = (d: number) => ({

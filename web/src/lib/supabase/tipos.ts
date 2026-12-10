@@ -248,9 +248,9 @@ export type Database = {
         Relationships: [{ foreignKeyName: "vencimientos_producto_id_fkey"; columns: ["producto_id"]; isOneToOne: false; referencedRelation: "productos"; referencedColumns: ["id"] }]
       }
       proveedores: {
-        Row: { id: number; comercio_id: number; nombre: string; contacto: string | null; whatsapp: string | null; dias: number[]; nota: string | null; creado_en: string }
-        Insert: { comercio_id: number; nombre: string; contacto?: string | null; whatsapp?: string | null; dias?: number[]; nota?: string | null }
-        Update: { nombre?: string; contacto?: string | null; whatsapp?: string | null; dias?: number[]; nota?: string | null }
+        Row: { id: number; comercio_id: number; nombre: string; contacto: string | null; whatsapp: string | null; dias: number[]; nota: string | null; razon_social: string | null; cuit: string | null; email: string | null; direccion: string | null; creado_en: string }
+        Insert: { comercio_id: number; nombre: string; contacto?: string | null; whatsapp?: string | null; dias?: number[]; nota?: string | null; razon_social?: string | null; cuit?: string | null; email?: string | null; direccion?: string | null }
+        Update: { nombre?: string; contacto?: string | null; whatsapp?: string | null; dias?: number[]; nota?: string | null; razon_social?: string | null; cuit?: string | null; email?: string | null; direccion?: string | null }
         Relationships: []
       }
       pedidos_proveedor: {
@@ -260,10 +260,35 @@ export type Database = {
         Relationships: []
       }
       compras: {
-        Row: { id: number; comercio_id: number; proveedor_id: number | null; remito: string | null; total: number; autor_id: string | null; creada_en: string }
+        Row: {
+          id: number;
+          comercio_id: number;
+          proveedor_id: number | null;
+          remito: string | null;
+          total: number;
+          autor_id: string | null;
+          creada_en: string;
+          comprobante: "factura_a" | "factura_b" | "factura_c" | "remito" | "ticket" | "otro" | null;
+          numero: string | null;
+          fecha: string | null;
+          neto: number | null;
+          iva: number | null;
+          otros_impuestos: number | null;
+          descuento: number | null;
+          total_factura: number | null;
+          pago: "contado" | "cuenta_corriente" | "cheque" | "transferencia" | "otro" | null;
+          vence_pago: string | null;
+          nota: string | null;
+        }
         Insert: never
         Update: never
         Relationships: [{ foreignKeyName: "compras_proveedor_id_fkey"; columns: ["proveedor_id"]; isOneToOne: false; referencedRelation: "proveedores"; referencedColumns: ["id"] }]
+      }
+      precios_compra: {
+        Row: { producto_id: number; comercio_id: number; precio: number; actualizado_en: string; autor_id: string | null }
+        Insert: { producto_id: number; comercio_id: number; precio: number; actualizado_en?: string }
+        Update: { precio?: number; actualizado_en?: string }
+        Relationships: []
       }
       compra_items: {
         Row: { id: number; compra_id: number; producto_id: number | null; nombre: string; cantidad: number; costo_unitario: number }
@@ -834,7 +859,8 @@ export type Database = {
       anular_venta: { Args: { p_venta: number }; Returns: undefined }
       retirar_vencimiento: { Args: { p_id: number; p_tirar?: boolean; p_cantidad?: number | null }; Returns: undefined }
       devolver_venta: { Args: { p_venta: number; p_items: Json; p_medio: string; p_motivo?: string | null }; Returns: { devolucion_id: number; total: number }[] }
-      registrar_compra: { Args: { p_comercio: number; p_proveedor: number | null; p_remito: string; p_items: Json }; Returns: number }
+      registrar_compra: { Args: { p_comercio: number; p_proveedor: number | null; p_remito: string; p_items: Json; p_factura?: Json }; Returns: number }
+      guardar_factura_compra: { Args: { p_compra: number; p_remito: string; p_factura: Json }; Returns: undefined }
       cobrar_cliente: { Args: { p_cliente: number; p_monto: number; p_medio: string; p_nota?: string | null }; Returns: undefined }
       // Consultas rápidas del panel (supabase/33_consultas_rapidas.sql).
       cuantos_reponer: { Args: { p_comercio: number }; Returns: number }

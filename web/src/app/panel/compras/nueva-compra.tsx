@@ -4,7 +4,9 @@ import { useMemo, useState, useTransition } from "react";
 import { coincideExacto, normalizar, palabrasBuscadas } from "@/lib/busqueda";
 import { plata } from "@/lib/formato";
 import { BotonLector } from "@/components/gestion/lector-codigo";
+import { FACTURA_VACIA, type DatosFactura } from "@/lib/panel/factura";
 import { registrarCompra } from "../gestion-acciones";
+import { CamposFactura } from "./campos-factura";
 
 type Producto = { id: number; nombre: string; codigo: string | null; stock: number | null; exacto: boolean; proveedor: number | null; ultimoCosto: number | null };
 type Linea = { producto: Producto; cantidad: number; costo: number; vence: string };
@@ -13,6 +15,7 @@ type Linea = { producto: Producto; cantidad: number; costo: number; vence: strin
 export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { productos: Producto[]; proveedores: { id: number; nombre: string }[]; inicial?: number | null; pedido?: { id: number; cantidad: number }[] }) {
   const [proveedor, setProveedor] = useState<number | null>(inicial ?? (pedido.length ? null : (proveedores[0]?.id ?? null)));
   const [remito, setRemito] = useState("");
+  const [factura, setFactura] = useState<DatosFactura>(FACTURA_VACIA);
   const [busca, setBusca] = useState("");
   // Si viene de un pedido, arranca con lo que se pidió (se corrige si trajo otra cosa).
   const [lineas, setLineas] = useState<Linea[]>(() =>
@@ -61,10 +64,12 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
         proveedor,
         remito,
         lineas.map((l) => ({ producto: l.producto.id, cantidad: l.cantidad, costo: l.costo, vence: l.vence || null })),
+        factura,
       );
       if (r.error) return setAviso({ tono: "mal", texto: r.error });
       setLineas([]);
       setRemito("");
+      setFactura(FACTURA_VACIA);
       // Que al recargar no vuelva a aparecer el pedido ya cargado.
       if (pedido.length) window.history.replaceState(null, "", "/panel/compras");
       setAviso({ tono: "bien", texto: r.ok ?? "Compra registrada." });
@@ -73,8 +78,8 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
 
   return (
     <div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-xs">
+      <div>
+        <label className="block text-xs sm:max-w-sm">
           Proveedor
           <select value={proveedor ?? ""} onChange={(e) => setProveedor(Number(e.target.value) || null)} className="campo mt-1">
             <option value="">Sin proveedor</option>
@@ -85,11 +90,13 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
             ))}
           </select>
         </label>
-        <label className="text-xs">
-          N.º de remito o factura (opcional)
-          <input value={remito} onChange={(e) => setRemito(e.target.value)} maxLength={40} placeholder="0003-00001290" className="campo mt-1" />
-        </label>
       </div>
+
+      <details className="mt-3 rounded-xl border border-marino/10 p-3" open>
+        <summary className="cursor-pointer text-sm font-semibold">Datos de la factura del proveedor (opcional)</summary>
+        <p className="mt-1 mb-3 text-xs text-marino/60">Quedan guardados con la compra y los podés ver o corregir después.</p>
+        <CamposFactura datos={factura} remito={remito} cambiar={(c) => setFactura((f) => ({ ...f, ...c }))} cambiarRemito={setRemito} sumaProductos={lineas.reduce((t, l) => t + l.cantidad * l.costo, 0)} />
+      </details>
 
       <label className="mt-3 block text-xs" htmlFor="buscar-compra">
         Producto: escribí el nombre o el código, o leelo con la pistola o la cámara
@@ -146,7 +153,7 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
             <tr>
               <th className="px-3 py-2 font-medium">Producto</th>
               <th className="px-2 py-2 font-medium">Cantidad</th>
-              <th className="px-2 py-2 font-medium">Costo c/u</th>
+              <th className="px-2 py-2 font-medium">Precio de compra c/u</th>
               <th className="px-2 py-2 font-medium">Vence (opcional)</th>
               <th className="px-3 py-2 text-right font-medium">Subtotal</th>
               <th />
@@ -209,7 +216,7 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
           {guardando ? "Registrando…" : "Registrar compra"}
         </button>
       </div>
-      <p className="mt-1 text-xs text-marino/60">Al registrarla, el stock sube y queda en el historial. El costo es solo para vos: no se muestra en la web. Si ponés la fecha de vencimiento, te avisamos antes en Vencimientos.</p>
+      <p className="mt-1 text-xs text-marino/60">Al registrarla, el stock sube y queda en el historial. El precio de compra viene puesto de tu lista de precios de compra; si lo cambiás, la lista se actualiza sola. Es solo para vos: no se muestra en la web. Si ponés la fecha de vencimiento, te avisamos antes en Vencimientos.</p>
       {aviso ? (
         <p role={aviso.tono === "mal" ? "alert" : "status"} className={`mt-3 rounded-xl px-3 py-2 text-sm ${aviso.tono === "bien" ? "bg-[#15803d]/12 text-[#15803d]" : "bg-[#c92a2a]/12 text-[#c92a2a]"}`}>
           {aviso.texto}

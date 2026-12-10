@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BotonEnviar } from "@/components/boton-enviar";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
-import { plata } from "@/lib/formato";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
 import { ultimosCostos } from "@/lib/panel/consultas";
-import { enlaceWhatsapp, hayQueReponer, textoDias } from "@/lib/panel/gestion";
+import { hayQueReponer, textoDias } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
-import { borrarProveedor } from "../gestion-acciones";
+import { DetalleCompra } from "./detalle-compra";
 import { FormProveedor } from "./form-proveedor";
 import { NuevaCompra } from "./nueva-compra";
+import { PreciosCompra } from "./precios-compra";
 
 export const metadata: Metadata = { title: "Compras y proveedores" };
 
@@ -31,21 +31,25 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
     .slice(0, 200)
     .map(([id, n]) => ({ id, cantidad: Math.round(n) }));
   const supabase = await supabaseServidor();
-  const [{ data: productos }, { data: proveedores }, { data: compras }, ultimoCosto] = await Promise.all([
+  const [{ data: productos }, { data: proveedores }, { data: compras }, ultimoCosto, { data: precios }] = await Promise.all([
     paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, modo, proveedor_id").eq("comercio_id", a.comercio.id).order("nombre").range(d, h)),
     supabase.from("proveedores").select("id, nombre, contacto, whatsapp, dias, nota").eq("comercio_id", a.comercio.id).order("nombre"),
     supabase
       .from("compras")
-      .select("id, total, remito, creada_en, proveedor:proveedores(nombre), compra_items(nombre, cantidad)")
+      .select(
+        "id, total, remito, creada_en, comprobante, numero, fecha, neto, iva, otros_impuestos, descuento, total_factura, pago, vence_pago, nota, proveedor:proveedores(nombre), compra_items(nombre, cantidad, costo_unitario)",
+      )
       .eq("comercio_id", a.comercio.id)
       .order("creada_en", { ascending: false })
       .limit(15),
     // Último costo de cada producto (para no escribirlo de nuevo).
     ultimosCostos(supabase, a.comercio.id),
+    // La lista de precios de compra (con cuándo se actualizó cada uno).
+    paginado((d, h) => supabase.from("precios_compra").select("producto_id, precio, actualizado_en").eq("comercio_id", a.comercio.id).order("producto_id").range(d, h)),
   ]);
+  const precioDe = new Map((precios ?? []).map((p) => [p.producto_id, p]));
   const ps = productos ?? [];
   const provs = proveedores ?? [];
-  const fecha = (f: string) => new Date(f).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "short" });
 
   return (
     <>
@@ -78,24 +82,14 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
         <section className="caja p-4 sm:p-5">
           <h2 className="text-base font-bold">Últimas compras</h2>
           {compras?.length ? (
-            <ul className="mt-2 divide-y divide-marino/10">
-              {compras.map((c) => {
-                const unidades = c.compra_items.reduce((t, i) => t + i.cantidad, 0);
-                return (
-                  <li key={c.id} className="py-2 text-sm">
-                    <div className="flex justify-between gap-2">
-                      <span className="font-semibold">{c.proveedor?.nombre ?? "Sin proveedor"}</span>
-                      <span className="font-bold">{plata(Number(c.total))}</span>
-                    </div>
-                    <p className="text-xs text-marino/60">
-                      {fecha(c.creada_en)} · {unidades} {unidades === 1 ? "unidad" : "unidades"}
-                      {c.remito ? ` · remito ${c.remito}` : ""}
-                    </p>
-                    <p className="line-clamp-1 text-xs text-marino/50">{c.compra_items.map((i) => `${i.cantidad} × ${i.nombre}`).join(", ")}</p>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="mt-1 divide-y divide-marino/10">
+              {compras.map((c) => (
+                <DetalleCompra
+                  key={c.id}
+                  compra={{ ...c, total: Number(c.total), proveedor: c.proveedor?.nombre ?? null, items: c.compra_items.map((i) => ({ ...i, costo_unitario: Number(i.costo_unitario) })) }}
+                />
+              ))}
+            </div>
           ) : (
             <p className="mt-2 text-sm text-marino/65">Todavía no cargaste compras.</p>
           )}
@@ -116,17 +110,13 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
               const suyos = ps.filter((p) => p.proveedor_id === pv.id);
               const pedir = suyos.filter(hayQueReponer).length;
               return (
-                <div key={pv.id} className="caja p-4">
+                <Link key={pv.id} href={`/panel/compras/proveedor/${pv.id}`} className="caja block p-4 transition hover:ring-2 hover:ring-naranja/40">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate font-bold">{pv.nombre}</p>
                       <p className="text-xs text-marino/60">{[pv.contacto, pv.whatsapp].filter(Boolean).join(" · ") || "Sin contacto"}</p>
                     </div>
-                    {pv.whatsapp ? (
-                      <a href={enlaceWhatsapp(pv.whatsapp, `Hola${pv.contacto ? ` ${pv.contacto}` : ""}, te escribo de ${a.comercio.nombre}.`)} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-lg bg-[#25d366] px-2.5 py-1 text-xs font-semibold text-white">
-                        WhatsApp
-                      </a>
-                    ) : null}
+                    <span className="shrink-0 text-sm font-semibold text-[#c2410c]">Ver →</span>
                   </div>
                   <dl className="mt-3 space-y-1 text-sm">
                     <div className="flex justify-between gap-2">
@@ -139,26 +129,33 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
                     </div>
                     <div className="flex justify-between gap-2">
                       <dt className="text-marino/65">Para pedirle</dt>
-                      <dd className={`font-semibold ${pedir ? "text-[#c2410c]" : "text-[#15803d]"}`}>{pedir ? <a href="/panel/reponer">{pedir} productos</a> : "Nada"}</dd>
+                      <dd className={`font-semibold ${pedir ? "text-[#c2410c]" : "text-[#15803d]"}`}>{pedir ? `${pedir} productos` : "Nada"}</dd>
                     </div>
                   </dl>
                   {pv.nota ? <p className="mt-2 text-xs text-marino/60">{pv.nota}</p> : null}
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <FormProveedor proveedor={pv} textoBoton="Editar" />
-                    <form action={borrarProveedor}>
-                      <input type="hidden" name="id" value={pv.id} />
-                      <BotonEnviar enviando="Borrando…" className="rounded-lg px-3 py-1.5 text-xs text-marino/60 hover:bg-marino/5">
-                        Borrar
-                      </BotonEnviar>
-                    </form>
-                  </div>
-                </div>
+                </Link>
               );
             })}
           </div>
         ) : (
           <div className="caja p-6 text-center text-sm text-marino/65">Todavía no cargaste proveedores. Sumalos para armar los pedidos y saber qué día pasa cada uno.</div>
         )}
+      </section>
+
+      <section className="caja mt-6 p-4 sm:p-5">
+        <h2 className="text-lg font-black">Precios de compra</h2>
+        <p className="mb-3 text-sm text-marino/65">Lo que le pagás al proveedor por cada producto. Cuando cargás una compra, el precio aparece puesto solo.</p>
+        <PreciosCompra
+          proveedores={provs.map((p) => ({ id: p.id, nombre: p.nombre }))}
+          productos={ps.map((p) => ({
+            id: p.id,
+            nombre: p.nombre,
+            codigo: p.codigo,
+            proveedor: p.proveedor_id,
+            precio: precioDe.has(p.id) ? Number(precioDe.get(p.id)!.precio) : null,
+            actualizado: precioDe.get(p.id)?.actualizado_en ?? null,
+          }))}
+        />
       </section>
     </>
   );

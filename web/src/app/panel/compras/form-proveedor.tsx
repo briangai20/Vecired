@@ -4,11 +4,24 @@ import { useActionState, useState } from "react";
 import { DIAS } from "@/lib/panel/gestion";
 import { guardarProveedor } from "../gestion-acciones";
 
-type Proveedor = { id: number; nombre: string; contacto: string | null; whatsapp: string | null; dias: number[]; nota: string | null };
+export type Proveedor = {
+  id: number;
+  nombre: string;
+  contacto: string | null;
+  whatsapp: string | null;
+  dias: number[];
+  nota: string | null;
+  razon_social?: string | null;
+  cuit?: string | null;
+  email?: string | null;
+  direccion?: string | null;
+};
 
 // Alta o cambio de un proveedor (se abre en el lugar, sin salir de la pantalla).
-export function FormProveedor({ proveedor, textoBoton }: { proveedor?: Proveedor; textoBoton: string }) {
-  const [abierto, setAbierto] = useState(false);
+export function FormProveedor({ proveedor, textoBoton, abierto: abiertoFijo, alCerrar }: { proveedor?: Proveedor; textoBoton: string; abierto?: boolean; alCerrar?: () => void }) {
+  const [abiertoPropio, setAbierto] = useState(false);
+  const abierto = abiertoFijo ?? abiertoPropio;
+  const cerrar = alCerrar ?? (() => setAbierto(false));
   const [estado, accion, guardando] = useActionState(guardarProveedor, {});
   if (!abierto) {
     return (
@@ -41,6 +54,22 @@ export function FormProveedor({ proveedor, textoBoton }: { proveedor?: Proveedor
           WhatsApp
           <input name="whatsapp" maxLength={30} inputMode="tel" defaultValue={proveedor?.whatsapp ?? ""} placeholder="11 2345 6789" className="campo mt-1 py-1.5" />
         </label>
+        <label>
+          Razón social (opcional)
+          <input name="razon_social" maxLength={120} defaultValue={proveedor?.razon_social ?? ""} placeholder="Ej.: Distribuidora Norte S.R.L." className="campo mt-1 py-1.5" />
+        </label>
+        <label>
+          CUIT (opcional)
+          <input name="cuit" maxLength={20} inputMode="numeric" defaultValue={proveedor?.cuit ?? ""} placeholder="30-12345678-9" className="campo mt-1 py-1.5" />
+        </label>
+        <label>
+          Mail (opcional)
+          <input name="email" type="email" maxLength={120} defaultValue={proveedor?.email ?? ""} placeholder="ventas@proveedor.com" className="campo mt-1 py-1.5" />
+        </label>
+        <label>
+          Dirección (opcional)
+          <input name="direccion" maxLength={160} defaultValue={proveedor?.direccion ?? ""} placeholder="Ej.: Av. San Martín 1234, Pilar" className="campo mt-1 py-1.5" />
+        </label>
       </div>
       <fieldset>
         <legend>Qué días pasa</legend>
@@ -61,8 +90,8 @@ export function FormProveedor({ proveedor, textoBoton }: { proveedor?: Proveedor
         <button disabled={guardando} className="boton rounded-lg px-4 py-2 font-semibold">
           {guardando ? "Guardando…" : proveedor ? "Guardar" : "Agregar proveedor"}
         </button>
-        <button type="button" onClick={() => setAbierto(false)} className="px-2 py-2 underline">
-          Cerrar
+        <button type="button" onClick={cerrar} className="px-2 py-2 underline">
+          {estado.ok && alCerrar ? "Listo" : "Cerrar"}
         </button>
         {estado.error ? <span className="text-[#c92a2a]">{estado.error}</span> : estado.ok ? <span className="text-[#15803d]">{estado.ok}</span> : null}
       </div>

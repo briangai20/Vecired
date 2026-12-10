@@ -1,8 +1,10 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 import { plata } from "@/lib/formato";
 import { accesoPanel, puede } from "@/lib/panel/acceso";
+import { limpiarFactura, type DatosFactura } from "@/lib/panel/factura";
 import type { Medio, Momento, RolTarea } from "@/lib/panel/gestion";
 import type { Permiso } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
@@ -88,7 +90,17 @@ export async function guardarProveedor(_: Resultado, d: FormData): Promise<Resul
   const { a, supabase } = await con("productos");
   const nombre = txt(d, "nombre", 80);
   if (!nombre) return { error: "Poné el nombre del proveedor." };
-  const datos = { nombre, contacto: opc(d, "contacto", 60), whatsapp: opc(d, "whatsapp", 30), dias: dias(d), nota: opc(d, "nota", 200) };
+  const datos = {
+    nombre,
+    contacto: opc(d, "contacto", 60),
+    whatsapp: opc(d, "whatsapp", 30),
+    dias: dias(d),
+    nota: opc(d, "nota", 200),
+    razon_social: opc(d, "razon_social", 120),
+    cuit: opc(d, "cuit", 20),
+    email: opc(d, "email", 120),
+    direccion: opc(d, "direccion", 160),
+  };
   const id = Number(d.get("id")) || null;
   const { error } = id
     ? await supabase.from("proveedores").update(datos).eq("id", id).eq("comercio_id", a.comercio.id)
@@ -102,6 +114,8 @@ export async function borrarProveedor(d: FormData) {
   const { a, supabase } = await con("productos");
   const { error } = await supabase.from("proveedores").delete().eq("id", Number(d.get("id"))).eq("comercio_id", a.comercio.id);
   if (error) throw new Error(motivo(error, "borrar el proveedor"));
+  // Desde la ficha del proveedor se vuelve a la lista.
+  if (d.get("volver")) redirect("/panel/compras");
   refresh();
 }
 
@@ -109,7 +123,7 @@ export async function borrarProveedor(d: FormData) {
 // Compras: lo que trajo el proveedor suma al stock
 // ---------------------------------------------------------------------
 export type ItemCompra = { producto: number; cantidad: number; costo: number; vence?: string | null };
-export async function registrarCompra(proveedor: number | null, remito: string, items: ItemCompra[]): Promise<Resultado> {
+export async function registrarCompra(proveedor: number | null, remito: string, items: ItemCompra[], factura: Partial<DatosFactura> = {}): Promise<Resultado> {
   const { a, supabase } = await con("productos");
   if (!items.length) return { error: "Sumá al menos un producto." };
   const limpios = items.map((i) => ({
@@ -119,7 +133,7 @@ export async function registrarCompra(proveedor: number | null, remito: string, 
     // Fecha de vencimiento de esa tanda (opcional): queda en Vencimientos.
     vence: i.vence && /^\d{4}-\d{2}-\d{2}$/.test(i.vence) ? i.vence : null,
   }));
-  const { error } = await supabase.rpc("registrar_compra", { p_comercio: a.comercio.id, p_proveedor: proveedor, p_remito: remito.slice(0, 40), p_items: limpios });
+  const { error } = await supabase.rpc("registrar_compra", { p_comercio: a.comercio.id, p_proveedor: proveedor, p_remito: remito.slice(0, 40), p_items: limpios, p_factura: limpiarFactura(factura) });
   if (error) return { error: motivo(error, "registrar la compra") };
   refresh();
   const unidades = limpios.reduce((t, i) => t + i.cantidad, 0);
@@ -127,6 +141,33 @@ export async function registrarCompra(proveedor: number | null, remito: string, 
   return {
     ok: `Compra registrada: sumaste ${unidades} ${unidades === 1 ? "unidad" : "unidades"} al stock. La web ya muestra el stock nuevo.${conFecha ? ` Anotamos ${conFecha === 1 ? "1 vencimiento" : `${conFecha} vencimientos`}.` : ""}`,
   };
+}
+
+// Corregir o completar la factura de una compra ya cargada.
+export async function guardarFactura(compra: number, remito: string, factura: Partial<DatosFactura>): Promise<Resultado> {
+  const { supabase } = await con("productos");
+  const { error } = await supabase.rpc("guardar_factura_compra", { p_compra: compra, p_remito: String(remito ?? "").slice(0, 40), p_factura: limpiarFactura(factura) });
+  if (error) return { error: motivo(error, "guardar la factura") };
+  refresh();
+  return { ok: "Factura guardada." };
+}
+
+// Precio de compra de un producto (vacío = se borra). Es solo del comercio.
+export async function guardarPrecioCompra(producto: number, precio: number | null): Promise<Resultado> {
+  const { a, supabase } = await con("productos");
+  const id = Math.round(Number(producto));
+  if (precio == null) {
+    const { error } = await supabase.from("precios_compra").delete().eq("producto_id", id).eq("comercio_id", a.comercio.id);
+    if (error) return { error: motivo(error, "borrar el precio") };
+  } else {
+    if (!Number.isFinite(precio) || precio < 0 || precio >= 1e10) return { error: "Poné un precio válido." };
+    const { error } = await supabase
+      .from("precios_compra")
+      .upsert({ producto_id: id, comercio_id: a.comercio.id, precio: Math.round(precio * 100) / 100, actualizado_en: new Date().toISOString() }, { onConflict: "producto_id" });
+    if (error) return { error: motivo(error, "guardar el precio") };
+  }
+  refresh();
+  return { ok: "Guardado" };
 }
 
 // ---------------------------------------------------------------------
