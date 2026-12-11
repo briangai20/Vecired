@@ -148,8 +148,9 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
       ) : null}
 
       <div className="mt-4 overflow-x-auto rounded-xl border border-marino/10">
-        <table className="w-full text-sm">
-          <thead className="bg-marino/5 text-left text-xs text-marino/70">
+        {/* En el celular cada producto es una tarjeta (sin columnas que no entran). */}
+        <table className="block w-full text-sm sm:table">
+          <thead className="hidden bg-marino/5 text-left text-xs text-marino/70 sm:table-header-group">
             <tr>
               <th className="px-3 py-2 font-medium">Producto</th>
               <th className="px-2 py-2 font-medium">Cantidad</th>
@@ -159,39 +160,45 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
               <th />
             </tr>
           </thead>
-          <tbody className="divide-y divide-marino/10">
+          <tbody className="block divide-y divide-marino/10 sm:table-row-group">
             {lineas.length ? (
               lineas.map((l) => (
-                <tr key={l.producto.id}>
-                  <td className="px-3 py-2">
+                <tr key={l.producto.id} className="relative grid grid-cols-2 gap-x-3 gap-y-2 px-3 py-3 sm:table-row sm:p-0">
+                  <td className="col-span-2 pr-9 sm:px-3 sm:py-2">
                     <p className="font-semibold">{l.producto.nombre}</p>
                     <p className="text-xs text-marino/60">
                       Stock {l.producto.exacto ? (l.producto.stock ?? 0) : 0} → {(l.producto.exacto ? (l.producto.stock ?? 0) : 0) + l.cantidad}
                     </p>
                   </td>
-                  <td className="px-2 py-2">
+                  <td className="sm:px-2 sm:py-2">
+                    <span className="mb-0.5 block text-xs text-marino/60 sm:hidden">Cantidad</span>
                     <input
                       value={l.cantidad}
                       onChange={(e) => cambiar(l.producto.id, { cantidad: Math.max(1, Math.min(99999, Number(e.target.value.replace(/\D/g, "")) || 1)) })}
                       inputMode="numeric"
                       aria-label={`Cantidad de ${l.producto.nombre}`}
-                      className="campo w-20 py-1.5"
+                      className="campo w-full py-1.5 sm:w-20"
                     />
                   </td>
-                  <td className="px-2 py-2">
+                  <td className="sm:px-2 sm:py-2">
+                    <span className="mb-0.5 block text-xs text-marino/60 sm:hidden">Precio de compra c/u</span>
                     <input
                       value={l.costo}
                       onChange={(e) => cambiar(l.producto.id, { costo: Math.max(0, Number(e.target.value.replace(",", ".")) || 0) })}
                       inputMode="decimal"
                       aria-label={`Costo de ${l.producto.nombre}`}
-                      className="campo w-24 py-1.5"
+                      className="campo w-full py-1.5 sm:w-24"
                     />
                   </td>
-                  <td className="px-2 py-2">
-                    <input type="date" value={l.vence} onChange={(e) => cambiar(l.producto.id, { vence: e.target.value })} aria-label={`Vencimiento de ${l.producto.nombre}`} className="campo w-36 py-1.5" />
+                  <td className="sm:px-2 sm:py-2">
+                    <span className="mb-0.5 block text-xs text-marino/60 sm:hidden">Vence (opcional)</span>
+                    <input type="date" value={l.vence} onChange={(e) => cambiar(l.producto.id, { vence: e.target.value })} aria-label={`Vencimiento de ${l.producto.nombre}`} className="campo w-full py-1.5 sm:w-36" />
                   </td>
-                  <td className="px-3 py-2 text-right font-semibold">{plata(l.cantidad * l.costo)}</td>
-                  <td className="pr-2">
+                  <td className="self-end text-right font-semibold sm:px-3 sm:py-2">
+                    <span className="block text-xs font-normal text-marino/60 sm:hidden">Subtotal</span>
+                    {plata(l.cantidad * l.costo)}
+                  </td>
+                  <td className="absolute right-2 top-2 sm:static sm:pr-2">
                     <button type="button" onClick={() => setLineas((ls) => ls.filter((x) => x !== l))} aria-label={`Sacar ${l.producto.nombre}`} className="grid h-8 w-8 place-items-center rounded-lg text-marino/50 hover:bg-marino/5">
                       ✕
                     </button>
@@ -199,8 +206,8 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
                 </tr>
               ))
             ) : (
-              <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-marino/55">
+              <tr className="block sm:table-row">
+                <td colSpan={6} className="block px-3 py-6 text-center text-marino/55 sm:table-cell">
                   Sumá los productos del remito.
                 </td>
               </tr>

@@ -37,7 +37,7 @@ export function ColumnaPegajosa({
     <div
       ref={ref}
       style={{ top: arriba }}
-      className={`${desde === "lg" ? "lg:sticky" : "xl:sticky"} ${className}`}
+      className={`min-w-0 ${desde === "lg" ? "lg:sticky" : "xl:sticky"} ${className}`}
     >
       {children}
     </div>
