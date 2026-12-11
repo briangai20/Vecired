@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ColumnaPegajosa } from "@/components/panel/columna-pegajosa";
 import { VerMas } from "@/components/panel/ver-mas";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -63,88 +64,92 @@ export default async function PaginaVencimientos() {
       />
 
       <div className="grid items-start gap-5 xl:grid-cols-[1fr_24rem]">
-        <div className="space-y-5">
-          {filas.length ? (
-            GRUPOS.map((g) => {
-              const items = filas.filter((f) => f.estado.grupo === g.id);
-              if (!items.length) return null;
-              return (
-                <section key={g.id} className="caja p-4 sm:p-5">
-                  <h2 className={`text-base font-bold ${g.color}`}>
-                    {g.titulo} <span className="font-normal text-marino/55">({items.length})</span>
-                  </h2>
-                  <VerMas inicial={10} className="mt-2 divide-y divide-marino/10">
-                    {items.map((v) => {
-                      const p = v.producto!;
-                      const stock = p.modo === "exacto" ? (p.stock ?? 0) : null;
-                      const tirar = Math.max(1, Math.min(v.cantidad ?? stock ?? 1, stock ?? 99999));
-                      return (
-                        <li key={v.id} className="py-3 text-sm">
-                          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                            <span className="font-semibold">{p.nombre}</span>
-                            <span className={`text-xs font-bold ${g.color}`}>{v.estado.texto}</span>
-                          </div>
-                          <p className="text-xs text-marino/60">
-                            {v.vence.slice(8, 10)}/{v.vence.slice(5, 7)}/{v.vence.slice(0, 4)}
-                            {v.cantidad ? ` · ${v.cantidad} ${v.cantidad === 1 ? "unidad" : "unidades"} de esta tanda` : ""}
-                            {stock != null ? ` · hay ${stock} en stock` : ""}
-                            {v.compra_id ? " · de una compra" : ""}
-                            {v.nota ? ` · ${v.nota}` : ""}
-                          </p>
-                          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                            <form action={retirarVencimiento}>
-                              <input type="hidden" name="id" value={v.id} />
-                              <BotonEnviar enviando="…" className="rounded-lg border border-marino/20 px-2.5 py-1.5 font-semibold hover:bg-marino/5">
-                                Ya no queda
-                              </BotonEnviar>
-                            </form>
-                            {stock ? (
-                              <details className="group">
-                                <summary className="cursor-pointer list-none rounded-lg border border-marino/20 px-2.5 py-1.5 font-semibold hover:bg-marino/5">Lo tiré…</summary>
-                                <form action={retirarVencimiento} className="mt-2 flex flex-wrap items-center gap-2">
-                                  <input type="hidden" name="id" value={v.id} />
-                                  <input type="hidden" name="tirar" value="1" />
-                                  <label className="flex items-center gap-1.5">
-                                    Bajar del stock
-                                    <input name="cantidad" type="number" min={1} max={stock} defaultValue={tirar} required className="campo w-20 py-1" />
-                                  </label>
-                                  <BotonEnviar enviando="…" className="rounded-lg bg-[#c92a2a] px-2.5 py-1.5 font-semibold text-white hover:bg-[#a61e1e]">
-                                    Confirmar
-                                  </BotonEnviar>
-                                </form>
-                              </details>
-                            ) : null}
-                            {g.id === "semana" || g.id === "mes" ? (
-                              <Link href={`/panel/ofertas?producto=${p.id}&hasta=${v.vence}`} className="rounded-lg border border-naranja/40 bg-naranja/10 px-2.5 py-1.5 font-semibold hover:bg-naranja/20">
-                                Ponerlo en oferta
-                              </Link>
-                            ) : null}
-                            <form action={borrarVencimiento} className="ml-auto">
-                              <input type="hidden" name="id" value={v.id} />
-                              <BotonEnviar enviando="…" aria-label={`Borrar el vencimiento de ${p.nombre} (si se cargó mal)`} title="Borrar (si se cargó mal)" className="grid h-7 w-7 place-items-center rounded-lg text-marino/45 hover:bg-marino/5">
-                                ✕
-                              </BotonEnviar>
-                            </form>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </VerMas>
-                </section>
-              );
-            })
-          ) : (
-            <section className="caja p-6 text-center text-sm text-marino/70">
-              <p className="font-semibold text-marino">No tenés vencimientos anotados.</p>
-              <p className="mt-1">Anotá la fecha de lo que vence (lácteos, fiambres, medicamentos, alimento balanceado…) y te avisamos antes.</p>
-            </section>
-          )}
-        </div>
-
-        <section className="caja p-4 sm:p-5">
-          <h2 className="mb-3 text-base font-bold">Anotar un vencimiento</h2>
-          <NuevoVencimiento productos={productos ?? []} hoy={hoy} />
-        </section>
+        <ColumnaPegajosa desde="xl">
+          <div className="space-y-5">
+            {filas.length ? (
+              GRUPOS.map((g) => {
+                const items = filas.filter((f) => f.estado.grupo === g.id);
+                if (!items.length) return null;
+                return (
+                  <section key={g.id} className="caja p-4 sm:p-5">
+                    <h2 className={`text-base font-bold ${g.color}`}>
+                      {g.titulo} <span className="font-normal text-marino/55">({items.length})</span>
+                    </h2>
+                    <VerMas inicial={10} className="mt-2 divide-y divide-marino/10">
+                      {items.map((v) => {
+                        const p = v.producto!;
+                        const stock = p.modo === "exacto" ? (p.stock ?? 0) : null;
+                        const tirar = Math.max(1, Math.min(v.cantidad ?? stock ?? 1, stock ?? 99999));
+                        return (
+                          <li key={v.id} className="py-3 text-sm">
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                              <span className="font-semibold">{p.nombre}</span>
+                              <span className={`text-xs font-bold ${g.color}`}>{v.estado.texto}</span>
+                            </div>
+                            <p className="text-xs text-marino/60">
+                              {v.vence.slice(8, 10)}/{v.vence.slice(5, 7)}/{v.vence.slice(0, 4)}
+                              {v.cantidad ? ` · ${v.cantidad} ${v.cantidad === 1 ? "unidad" : "unidades"} de esta tanda` : ""}
+                              {stock != null ? ` · hay ${stock} en stock` : ""}
+                              {v.compra_id ? " · de una compra" : ""}
+                              {v.nota ? ` · ${v.nota}` : ""}
+                            </p>
+                            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                              <form action={retirarVencimiento}>
+                                <input type="hidden" name="id" value={v.id} />
+                                <BotonEnviar enviando="…" className="rounded-lg border border-marino/20 px-2.5 py-1.5 font-semibold hover:bg-marino/5">
+                                  Ya no queda
+                                </BotonEnviar>
+                              </form>
+                              {stock ? (
+                                <details className="group">
+                                  <summary className="cursor-pointer list-none rounded-lg border border-marino/20 px-2.5 py-1.5 font-semibold hover:bg-marino/5">Lo tiré…</summary>
+                                  <form action={retirarVencimiento} className="mt-2 flex flex-wrap items-center gap-2">
+                                    <input type="hidden" name="id" value={v.id} />
+                                    <input type="hidden" name="tirar" value="1" />
+                                    <label className="flex items-center gap-1.5">
+                                      Bajar del stock
+                                      <input name="cantidad" type="number" min={1} max={stock} defaultValue={tirar} required className="campo w-20 py-1" />
+                                    </label>
+                                    <BotonEnviar enviando="…" className="rounded-lg bg-[#c92a2a] px-2.5 py-1.5 font-semibold text-white hover:bg-[#a61e1e]">
+                                      Confirmar
+                                    </BotonEnviar>
+                                  </form>
+                                </details>
+                              ) : null}
+                              {g.id === "semana" || g.id === "mes" ? (
+                                <Link href={`/panel/ofertas?producto=${p.id}&hasta=${v.vence}`} className="rounded-lg border border-naranja/40 bg-naranja/10 px-2.5 py-1.5 font-semibold hover:bg-naranja/20">
+                                  Ponerlo en oferta
+                                </Link>
+                              ) : null}
+                              <form action={borrarVencimiento} className="ml-auto">
+                                <input type="hidden" name="id" value={v.id} />
+                                <BotonEnviar enviando="…" aria-label={`Borrar el vencimiento de ${p.nombre} (si se cargó mal)`} title="Borrar (si se cargó mal)" className="grid h-7 w-7 place-items-center rounded-lg text-marino/45 hover:bg-marino/5">
+                                  ✕
+                                </BotonEnviar>
+                              </form>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </VerMas>
+                  </section>
+                );
+              })
+            ) : (
+              <section className="caja p-6 text-center text-sm text-marino/70">
+                <p className="font-semibold text-marino">No tenés vencimientos anotados.</p>
+                <p className="mt-1">Anotá la fecha de lo que vence (lácteos, fiambres, medicamentos, alimento balanceado…) y te avisamos antes.</p>
+              </section>
+            )}
+          </div>
+  
+        </ColumnaPegajosa>
+        <ColumnaPegajosa desde="xl">
+          <section className="caja p-4 sm:p-5">
+            <h2 className="mb-3 text-base font-bold">Anotar un vencimiento</h2>
+            <NuevoVencimiento productos={productos ?? []} hoy={hoy} />
+          </section>
+        </ColumnaPegajosa>
       </div>
     </>
   );

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ColumnaPegajosa } from "@/components/panel/columna-pegajosa";
 import { VerMas } from "@/components/panel/ver-mas";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -57,44 +58,48 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
       <Encabezado titulo="Compras y proveedores" detalle="Cuando llega el proveedor, cargás lo que trajo y el stock sube solo, también en la web." />
 
       <div className="grid items-start gap-5 xl:grid-cols-[1fr_24rem]">
-        <section className="caja p-4 sm:p-5">
-          <h2 className="mb-3 text-base font-bold">Nueva compra</h2>
-          {ps.length ? (
-            <NuevaCompra
-              key={pedidoTxt ?? "nueva"}
-              inicial={Number(elegido) || null}
-              pedido={pedido}
-              proveedores={provs.map((p) => ({ id: p.id, nombre: p.nombre }))}
-              productos={ps.map((p) => ({
-                id: p.id,
-                nombre: p.nombre,
-                codigo: p.codigo,
-                stock: p.stock,
-                exacto: p.modo === "exacto",
-                proveedor: p.proveedor_id,
-                ultimoCosto: ultimoCosto.get(p.id) ?? null,
-              }))}
-            />
-          ) : (
-            <p className="text-sm text-marino/65">Primero cargá tus productos en Productos y stock.</p>
-          )}
-        </section>
-
-        <section className="caja p-4 sm:p-5">
-          <h2 className="text-base font-bold">Últimas compras</h2>
-          {compras?.length ? (
-            <VerMas como="div" inicial={8} className="mt-1 divide-y divide-marino/10">
-              {compras.map((c) => (
-                <DetalleCompra
-                  key={c.id}
-                  compra={{ ...c, total: Number(c.total), proveedor: c.proveedor?.nombre ?? null, items: c.compra_items.map((i) => ({ ...i, costo_unitario: Number(i.costo_unitario) })) }}
-                />
-              ))}
-            </VerMas>
-          ) : (
-            <p className="mt-2 text-sm text-marino/65">Todavía no cargaste compras.</p>
-          )}
-        </section>
+        <ColumnaPegajosa desde="xl">
+          <section className="caja p-4 sm:p-5">
+            <h2 className="mb-3 text-base font-bold">Nueva compra</h2>
+            {ps.length ? (
+              <NuevaCompra
+                key={pedidoTxt ?? "nueva"}
+                inicial={Number(elegido) || null}
+                pedido={pedido}
+                proveedores={provs.map((p) => ({ id: p.id, nombre: p.nombre }))}
+                productos={ps.map((p) => ({
+                  id: p.id,
+                  nombre: p.nombre,
+                  codigo: p.codigo,
+                  stock: p.stock,
+                  exacto: p.modo === "exacto",
+                  proveedor: p.proveedor_id,
+                  ultimoCosto: ultimoCosto.get(p.id) ?? null,
+                }))}
+              />
+            ) : (
+              <p className="text-sm text-marino/65">Primero cargá tus productos en Productos y stock.</p>
+            )}
+          </section>
+  
+        </ColumnaPegajosa>
+        <ColumnaPegajosa desde="xl">
+          <section className="caja p-4 sm:p-5">
+            <h2 className="text-base font-bold">Últimas compras</h2>
+            {compras?.length ? (
+              <VerMas como="div" inicial={8} className="mt-1 divide-y divide-marino/10">
+                {compras.map((c) => (
+                  <DetalleCompra
+                    key={c.id}
+                    compra={{ ...c, total: Number(c.total), proveedor: c.proveedor?.nombre ?? null, items: c.compra_items.map((i) => ({ ...i, costo_unitario: Number(i.costo_unitario) })) }}
+                  />
+                ))}
+              </VerMas>
+            ) : (
+              <p className="mt-2 text-sm text-marino/65">Todavía no cargaste compras.</p>
+            )}
+          </section>
+        </ColumnaPegajosa>
       </div>
 
       <section className="mt-6">

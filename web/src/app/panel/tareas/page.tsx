@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ColumnaPegajosa } from "@/components/panel/columna-pegajosa";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
@@ -91,58 +92,62 @@ export default async function PaginaTareas() {
       />
 
       <div className="grid items-start gap-5 lg:grid-cols-[1fr_22rem]">
-        <section className="caja p-4 sm:p-5">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 className="text-base font-bold">Hoy</h2>
-            <span className="text-sm text-marino/60 first-letter:uppercase">{fechaLarga}</span>
-          </div>
-          {automaticas.length ? (
-            <div className="mb-4 rounded-xl bg-naranja/10 p-3">
-              <p className="text-xs font-semibold tracking-wide text-[#c2410c] uppercase">Surgen de tus datos</p>
-              <ul className="mt-1 space-y-1">
-                {automaticas.map((x) => (
-                  <li key={x.texto}>
-                    <Link href={x.href} className="flex items-center justify-between gap-2 rounded-lg px-1 py-1 text-sm font-semibold hover:underline">
-                      {x.texto} <span aria-hidden>→</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+        <ColumnaPegajosa desde="lg">
+          <section className="caja p-4 sm:p-5">
+            <div className="mb-3 flex items-baseline justify-between gap-2">
+              <h2 className="text-base font-bold">Hoy</h2>
+              <span className="text-sm text-marino/60 first-letter:uppercase">{fechaLarga}</span>
             </div>
-          ) : null}
-          {deHoy.length ? (
-            <ListaHoy tareas={deHoy} dia={h.fecha} />
-          ) : (
-            <p className="py-6 text-center text-sm text-marino/65">
-              No hay tareas para hoy.{editar ? " Sumá las sugeridas o creá las tuyas." : ""}
-            </p>
-          )}
-        </section>
-
-        <section className="caja p-4 sm:p-5">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-base font-bold">Cómo vienen</h2>
-            <span className="text-xs text-marino/60">Últimos 7 días</span>
-          </div>
-          {fijas.length ? (
-            <>
-              <div className="mt-3 flex h-28 items-end gap-2">
-                {semana.map((d) => (
-                  <div key={d.etiqueta} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${d.porc}%`}>
-                    <div className="relative w-full flex-1 overflow-hidden rounded-md bg-marino/8">
-                      <div className="absolute inset-x-0 bottom-0 rounded-md bg-[#15803d]/70" style={{ height: `${d.porc}%` }} />
-                    </div>
-                    <span className="text-[11px] text-marino/60">{d.etiqueta}</span>
-                    <span className="text-[10px] font-semibold">{d.tocan ? `${d.porc}%` : "—"}</span>
-                  </div>
-                ))}
+            {automaticas.length ? (
+              <div className="mb-4 rounded-xl bg-naranja/10 p-3">
+                <p className="text-xs font-semibold tracking-wide text-[#c2410c] uppercase">Surgen de tus datos</p>
+                <ul className="mt-1 space-y-1">
+                  {automaticas.map((x) => (
+                    <li key={x.texto}>
+                      <Link href={x.href} className="flex items-center justify-between gap-2 rounded-lg px-1 py-1 text-sm font-semibold hover:underline">
+                        {x.texto} <span aria-hidden>→</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <p className="mt-2 text-xs text-marino/55">Cuántas de las tareas que tocaban se hicieron cada día.</p>
-            </>
-          ) : (
-            <p className="mt-2 text-sm text-marino/60">Cuando cargues tareas, acá ves cuántas se hacen cada día.</p>
-          )}
-        </section>
+            ) : null}
+            {deHoy.length ? (
+              <ListaHoy tareas={deHoy} dia={h.fecha} />
+            ) : (
+              <p className="py-6 text-center text-sm text-marino/65">
+                No hay tareas para hoy.{editar ? " Sumá las sugeridas o creá las tuyas." : ""}
+              </p>
+            )}
+          </section>
+  
+        </ColumnaPegajosa>
+        <ColumnaPegajosa desde="lg">
+          <section className="caja p-4 sm:p-5">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-base font-bold">Cómo vienen</h2>
+              <span className="text-xs text-marino/60">Últimos 7 días</span>
+            </div>
+            {fijas.length ? (
+              <>
+                <div className="mt-3 flex h-28 items-end gap-2">
+                  {semana.map((d) => (
+                    <div key={d.etiqueta} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${d.porc}%`}>
+                      <div className="relative w-full flex-1 overflow-hidden rounded-md bg-marino/8">
+                        <div className="absolute inset-x-0 bottom-0 rounded-md bg-[#15803d]/70" style={{ height: `${d.porc}%` }} />
+                      </div>
+                      <span className="text-[11px] text-marino/60">{d.etiqueta}</span>
+                      <span className="text-[10px] font-semibold">{d.tocan ? `${d.porc}%` : "—"}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-marino/55">Cuántas de las tareas que tocaban se hicieron cada día.</p>
+              </>
+            ) : (
+              <p className="mt-2 text-sm text-marino/60">Cuando cargues tareas, acá ves cuántas se hacen cada día.</p>
+            )}
+          </section>
+        </ColumnaPegajosa>
       </div>
 
       <section className="caja mt-5 p-4 sm:p-5">

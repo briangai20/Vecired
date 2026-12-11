@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ColumnaPegajosa } from "@/components/panel/columna-pegajosa";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BotonEnviar } from "@/components/boton-enviar";
@@ -111,217 +112,221 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
       </div>
 
       <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_26rem]">
-        <div className="space-y-5">
-          <section className="caja p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-bold first-letter:uppercase">{fechaLarga(dia)}</h2>
-              <div className="flex items-center gap-1 text-sm">
-                <Link href={`/panel/caja?dia=${otroDia(-1)}`} className="rounded-lg border border-marino/15 px-2.5 py-1 hover:bg-marino/5" aria-label="Día anterior">
-                  ←
-                </Link>
-                <form action="/panel/caja">
-                  <input type="date" name="dia" defaultValue={dia} max={hoy} aria-label="Elegir día" className="campo py-1 text-sm" />
-                </form>
-                {dia < hoy ? (
-                  <Link href={`/panel/caja?dia=${otroDia(1)}`} className="rounded-lg border border-marino/15 px-2.5 py-1 hover:bg-marino/5" aria-label="Día siguiente">
-                    →
-                  </Link>
-                ) : null}
-              </div>
-            </div>
-            {ventasDia?.length ? (
-              <VerMas inicial={10} className="mt-3 divide-y divide-marino/10">
-                {ventasDia.map((v) => (
-                  <li key={v.id} className={`py-2 text-sm ${v.anulada_en ? "opacity-55" : ""}`}>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-semibold">
-                        N.º {String(v.numero).padStart(5, "0")} · {hora(v.creada_en)}
-                      </span>
-                      <span className={`font-bold ${v.anulada_en ? "line-through" : ""}`}>{plata(Number(v.total))}</span>
-                    </div>
-                    <p className="line-clamp-2 text-xs text-marino/60">{v.venta_items.map((i) => `${i.cantidad} × ${i.nombre}`).join(", ")}</p>
-                    <p className="text-xs text-marino/50">
-                      {v.anulada_en ? "Anulada" : nombreMedio(v.medio_pago)}
-                      {v.cliente ? ` · ${v.cliente.nombre}` : ""}
-                      {Number(v.absorbido) ? <span className="text-[#b45309]"> · absorbido {plata(Number(v.absorbido))}</span> : null}
-                      {esDueno && v.autor_id ? ` · vendió ${nombreDe.get(v.autor_id) ?? "otra cuenta"}` : ""}
-                      {v.devoluciones.length ? <span className="text-[#c92a2a]"> · Devolvieron {plata(v.devoluciones.reduce((t, d) => t + Number(d.total), 0))}</span> : null}
-                    </p>
-                  </li>
-                ))}
-              </VerMas>
-            ) : (
-              <p className="mt-3 text-sm text-marino/65">No hubo ventas en el local ese día.</p>
-            )}
-          </section>
-
-          <section className="caja p-4 sm:p-5">
-            <h2 className="text-base font-bold">Últimos 7 días</h2>
-            <div className="mt-3 flex h-36 items-end gap-2">
-              {dias.map((d) => {
-                const t = porDia.get(d) ?? 0;
-                return (
-                  <Link key={d} href={`/panel/caja?dia=${d}`} className="group flex h-full flex-1 flex-col items-center justify-end gap-1" title={plata(t)}>
-                    <span className="text-[10px] text-marino/60">{t ? `$${Math.round(t / 1000)}k` : ""}</span>
-                    <span className={`w-full rounded-t-md ${d === dia ? "bg-naranja-vivo" : "bg-marino/25 group-hover:bg-marino/40"}`} style={{ height: `${Math.max(2, (t / maxDia) * 100)}%` }} />
-                    <span className={`text-[11px] ${d === dia ? "font-bold" : "text-marino/60"}`}>{d === hoy ? "Hoy" : diaSem(d)}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
-        </div>
-
-        <div className="space-y-5">
-          <section className="caja space-y-3 p-4 sm:p-5">
-            <div>
-              <h2 className="text-base font-bold">Caja del turno</h2>
-              <p className="text-xs text-marino/60">Desde {ultimo ? "el último cierre" : "hoy a las 0 h"} ({fechaCorta(desde)}).</p>
-            </div>
-            <dl className="space-y-1 text-sm">
-              <div className="flex justify-between">
-                <dt>Vendido en el local</dt>
-                <dd className="font-semibold">{plata(vendido)}</dd>
-              </div>
-              {fiado ? (
-                <div className="flex justify-between text-[#b45309]">
-                  <dt>Fiado (no entró)</dt>
-                  <dd className="font-semibold">−{plata(fiado)}</dd>
-                </div>
-              ) : null}
-              {cobrado ? (
-                <div className="flex justify-between text-[#15803d]">
-                  <dt>Cobros de fiados</dt>
-                  <dd className="font-semibold">+{plata(cobrado)}</dd>
-                </div>
-              ) : null}
-              {entradas ? (
-                <div className="flex justify-between text-[#15803d]">
-                  <dt>Ingresos de plata</dt>
-                  <dd className="font-semibold">+{plata(entradas)}</dd>
-                </div>
-              ) : null}
-              {salidas ? (
-                <div className="flex justify-between text-[#c92a2a]">
-                  <dt>Gastos y retiros</dt>
-                  <dd className="font-semibold">−{plata(salidas)}</dd>
-                </div>
-              ) : null}
-              {absorbido ? (
-                <div className="flex justify-between text-[#b45309]">
-                  <dt>Absorbido por el comercio (sin cambio)</dt>
-                  <dd className="font-semibold">−{plata(absorbido)}</dd>
-                </div>
-              ) : null}
-              {devuelto ? (
-                <div className="flex justify-between text-[#c92a2a]">
-                  <dt>Devoluciones</dt>
-                  <dd className="font-semibold">−{plata(devuelto)}</dd>
-                </div>
-              ) : null}
-              <div className="flex justify-between border-t border-marino/10 pt-1 text-base">
-                <dt className="font-bold">Entró a la caja</dt>
-                <dd className="font-black">{plata(entro)}</dd>
-              </div>
-            </dl>
-            <div>
-              <p className="text-xs font-semibold text-marino/70">Por medio de pago</p>
-              <ul className="mt-1 space-y-0.5 text-sm">
-                {MEDIOS.filter((m) => porMedio[m.v]).map((m) => (
-                  <li key={m.v} className="flex justify-between">
-                    <span>
-                      {m.icono} {m.t}
-                    </span>
-                    <span className="font-semibold">{plata(porMedio[m.v])}</span>
-                  </li>
-                ))}
-                {!MEDIOS.some((m) => porMedio[m.v]) ? <li className="text-marino/60">Todavía no entró plata en este turno.</li> : null}
-              </ul>
-            </div>
-            <div className="border-t border-marino/10 pt-3">
-              <p className="mb-2 text-sm font-bold">Cierre de caja</p>
-              <FormCierre
-                desde={desde}
-                efectivoTurno={efectivoTurno}
-                fondo={fondo}
-                total={vendido}
-                absorbido={absorbido}
-                detalle={JSON.stringify({ porMedio, vendido, fiado, cobrado, entradas, salidas, devuelto, absorbido })}
-              />
-            </div>
-          </section>
-
-          <section className="caja space-y-3 p-4 sm:p-5">
-            <h2 className="text-base font-bold">Gastos, retiros e ingresos</h2>
-            <FormMovimiento />
-            {movsCaja?.length ? (
-              <VerMas inicial={8} className="divide-y divide-marino/10">
-                {movsCaja.map((m) => (
-                  <li key={m.id} className="flex items-center gap-2 py-1.5 text-xs">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{m.concepto}</span>
-                      <span className="text-marino/55">
-                        {m.tipo === "ingreso" ? "Ingreso" : m.tipo === "retiro" ? "Retiro" : m.tipo === "absorbido" ? "Absorbido" : "Gasto"} · {nombreMedio(m.medio_pago)} · {hora(m.creado_en)}
-                      </span>
-                    </span>
-                    <span className={`font-bold ${m.tipo === "ingreso" ? "text-[#15803d]" : "text-[#c92a2a]"}`}>
-                      {m.tipo === "ingreso" ? "+" : "−"}
-                      {plata(Number(m.monto))}
-                    </span>
-                    <form action={borrarMovimientoCaja}>
-                      <input type="hidden" name="id" value={m.id} />
-                      <BotonEnviar enviando="…" aria-label={`Borrar ${m.concepto}`} className="grid h-7 w-7 place-items-center rounded-lg text-marino/45 hover:bg-marino/5">
-                        ✕
-                      </BotonEnviar>
-                    </form>
-                  </li>
-                ))}
-              </VerMas>
-            ) : null}
-          </section>
-
-          {cierres?.length ? (
+        <ColumnaPegajosa desde="xl">
+          <div className="space-y-5">
             <section className="caja p-4 sm:p-5">
-              <h2 className="text-base font-bold">Cierres anteriores</h2>
-              <ul className="mt-2 divide-y divide-marino/10">
-                {cierres.map((ci) => {
-                  const d = Number(ci.efectivo_contado) - Number(ci.efectivo_esperado);
-                  return (
-                    <li key={ci.id} className="text-xs">
-                      <Link href={`/panel/caja/cierre/${ci.id}`} className="-mx-2 block rounded-lg px-2 py-1.5 hover:bg-marino/5">
-                      <div className="flex justify-between gap-2">
-                        <span className="font-semibold">{fechaCorta(ci.hasta)}</span>
-                        <span>Vendido {plata(Number(ci.total_ventas))}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-bold first-letter:uppercase">{fechaLarga(dia)}</h2>
+                <div className="flex items-center gap-1 text-sm">
+                  <Link href={`/panel/caja?dia=${otroDia(-1)}`} className="rounded-lg border border-marino/15 px-2.5 py-1 hover:bg-marino/5" aria-label="Día anterior">
+                    ←
+                  </Link>
+                  <form action="/panel/caja">
+                    <input type="date" name="dia" defaultValue={dia} max={hoy} aria-label="Elegir día" className="campo py-1 text-sm" />
+                  </form>
+                  {dia < hoy ? (
+                    <Link href={`/panel/caja?dia=${otroDia(1)}`} className="rounded-lg border border-marino/15 px-2.5 py-1 hover:bg-marino/5" aria-label="Día siguiente">
+                      →
+                    </Link>
+                  ) : null}
+                </div>
+              </div>
+              {ventasDia?.length ? (
+                <VerMas inicial={10} className="mt-3 divide-y divide-marino/10">
+                  {ventasDia.map((v) => (
+                    <li key={v.id} className={`py-2 text-sm ${v.anulada_en ? "opacity-55" : ""}`}>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="font-semibold">
+                          N.º {String(v.numero).padStart(5, "0")} · {hora(v.creada_en)}
+                        </span>
+                        <span className={`font-bold ${v.anulada_en ? "line-through" : ""}`}>{plata(Number(v.total))}</span>
                       </div>
-                      <p className={d === 0 ? "text-[#15803d]" : d > 0 ? "text-[#b45309]" : "text-[#c92a2a]"}>
-                        {d === 0 ? "Cerró justo" : d > 0 ? `Sobraron ${plata(d)}` : `Faltaron ${plata(-d)}`}
-                        {ci.nota ? ` · ${ci.nota}` : ""}
-                        <span className="float-right text-marino/45">Ver resumen →</span>
+                      <p className="line-clamp-2 text-xs text-marino/60">{v.venta_items.map((i) => `${i.cantidad} × ${i.nombre}`).join(", ")}</p>
+                      <p className="text-xs text-marino/50">
+                        {v.anulada_en ? "Anulada" : nombreMedio(v.medio_pago)}
+                        {v.cliente ? ` · ${v.cliente.nombre}` : ""}
+                        {Number(v.absorbido) ? <span className="text-[#b45309]"> · absorbido {plata(Number(v.absorbido))}</span> : null}
+                        {esDueno && v.autor_id ? ` · vendió ${nombreDe.get(v.autor_id) ?? "otra cuenta"}` : ""}
+                        {v.devoluciones.length ? <span className="text-[#c92a2a]"> · Devolvieron {plata(v.devoluciones.reduce((t, d) => t + Number(d.total), 0))}</span> : null}
                       </p>
-                      </Link>
                     </li>
+                  ))}
+                </VerMas>
+              ) : (
+                <p className="mt-3 text-sm text-marino/65">No hubo ventas en el local ese día.</p>
+              )}
+            </section>
+  
+            <section className="caja p-4 sm:p-5">
+              <h2 className="text-base font-bold">Últimos 7 días</h2>
+              <div className="mt-3 flex h-36 items-end gap-2">
+                {dias.map((d) => {
+                  const t = porDia.get(d) ?? 0;
+                  return (
+                    <Link key={d} href={`/panel/caja?dia=${d}`} className="group flex h-full flex-1 flex-col items-center justify-end gap-1" title={plata(t)}>
+                      <span className="text-[10px] text-marino/60">{t ? `$${Math.round(t / 1000)}k` : ""}</span>
+                      <span className={`w-full rounded-t-md ${d === dia ? "bg-naranja-vivo" : "bg-marino/25 group-hover:bg-marino/40"}`} style={{ height: `${Math.max(2, (t / maxDia) * 100)}%` }} />
+                      <span className={`text-[11px] ${d === dia ? "font-bold" : "text-marino/60"}`}>{d === hoy ? "Hoy" : diaSem(d)}</span>
+                    </Link>
                   );
                 })}
-              </ul>
+              </div>
             </section>
-          ) : null}
-
-          <section className="caja p-4 sm:p-5">
-            <h2 className="text-base font-bold">Planilla para el contador</h2>
-            <p className="mt-0.5 text-xs text-marino/60">Un Excel con todo el mes: resumen, ventas con su detalle, devoluciones, reservas de VeciRed retiradas, compras, fiado, caja y cierres.</p>
-            <form action="/panel/caja/planilla" className="mt-3 flex flex-wrap items-center gap-2">
-              <select name="mes" defaultValue={meses[1] ?? meses[0]} aria-label="Mes de la planilla" className="campo w-auto flex-1 py-2 text-sm">
-                {meses.map((m) => (
-                  <option key={m} value={m}>
-                    {nombreMes(m)}
-                    {m === meses[0] ? " (en curso)" : ""}
-                  </option>
-                ))}
-              </select>
-              <button className="boton rounded-xl px-4 py-2 text-sm font-semibold">Bajar Excel</button>
-            </form>
-          </section>
-        </div>
+          </div>
+  
+        </ColumnaPegajosa>
+        <ColumnaPegajosa desde="xl">
+          <div className="space-y-5">
+            <section className="caja space-y-3 p-4 sm:p-5">
+              <div>
+                <h2 className="text-base font-bold">Caja del turno</h2>
+                <p className="text-xs text-marino/60">Desde {ultimo ? "el último cierre" : "hoy a las 0 h"} ({fechaCorta(desde)}).</p>
+              </div>
+              <dl className="space-y-1 text-sm">
+                <div className="flex justify-between">
+                  <dt>Vendido en el local</dt>
+                  <dd className="font-semibold">{plata(vendido)}</dd>
+                </div>
+                {fiado ? (
+                  <div className="flex justify-between text-[#b45309]">
+                    <dt>Fiado (no entró)</dt>
+                    <dd className="font-semibold">−{plata(fiado)}</dd>
+                  </div>
+                ) : null}
+                {cobrado ? (
+                  <div className="flex justify-between text-[#15803d]">
+                    <dt>Cobros de fiados</dt>
+                    <dd className="font-semibold">+{plata(cobrado)}</dd>
+                  </div>
+                ) : null}
+                {entradas ? (
+                  <div className="flex justify-between text-[#15803d]">
+                    <dt>Ingresos de plata</dt>
+                    <dd className="font-semibold">+{plata(entradas)}</dd>
+                  </div>
+                ) : null}
+                {salidas ? (
+                  <div className="flex justify-between text-[#c92a2a]">
+                    <dt>Gastos y retiros</dt>
+                    <dd className="font-semibold">−{plata(salidas)}</dd>
+                  </div>
+                ) : null}
+                {absorbido ? (
+                  <div className="flex justify-between text-[#b45309]">
+                    <dt>Absorbido por el comercio (sin cambio)</dt>
+                    <dd className="font-semibold">−{plata(absorbido)}</dd>
+                  </div>
+                ) : null}
+                {devuelto ? (
+                  <div className="flex justify-between text-[#c92a2a]">
+                    <dt>Devoluciones</dt>
+                    <dd className="font-semibold">−{plata(devuelto)}</dd>
+                  </div>
+                ) : null}
+                <div className="flex justify-between border-t border-marino/10 pt-1 text-base">
+                  <dt className="font-bold">Entró a la caja</dt>
+                  <dd className="font-black">{plata(entro)}</dd>
+                </div>
+              </dl>
+              <div>
+                <p className="text-xs font-semibold text-marino/70">Por medio de pago</p>
+                <ul className="mt-1 space-y-0.5 text-sm">
+                  {MEDIOS.filter((m) => porMedio[m.v]).map((m) => (
+                    <li key={m.v} className="flex justify-between">
+                      <span>
+                        {m.icono} {m.t}
+                      </span>
+                      <span className="font-semibold">{plata(porMedio[m.v])}</span>
+                    </li>
+                  ))}
+                  {!MEDIOS.some((m) => porMedio[m.v]) ? <li className="text-marino/60">Todavía no entró plata en este turno.</li> : null}
+                </ul>
+              </div>
+              <div className="border-t border-marino/10 pt-3">
+                <p className="mb-2 text-sm font-bold">Cierre de caja</p>
+                <FormCierre
+                  desde={desde}
+                  efectivoTurno={efectivoTurno}
+                  fondo={fondo}
+                  total={vendido}
+                  absorbido={absorbido}
+                  detalle={JSON.stringify({ porMedio, vendido, fiado, cobrado, entradas, salidas, devuelto, absorbido })}
+                />
+              </div>
+            </section>
+  
+            <section className="caja space-y-3 p-4 sm:p-5">
+              <h2 className="text-base font-bold">Gastos, retiros e ingresos</h2>
+              <FormMovimiento />
+              {movsCaja?.length ? (
+                <VerMas inicial={8} className="divide-y divide-marino/10">
+                  {movsCaja.map((m) => (
+                    <li key={m.id} className="flex items-center gap-2 py-1.5 text-xs">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold">{m.concepto}</span>
+                        <span className="text-marino/55">
+                          {m.tipo === "ingreso" ? "Ingreso" : m.tipo === "retiro" ? "Retiro" : m.tipo === "absorbido" ? "Absorbido" : "Gasto"} · {nombreMedio(m.medio_pago)} · {hora(m.creado_en)}
+                        </span>
+                      </span>
+                      <span className={`font-bold ${m.tipo === "ingreso" ? "text-[#15803d]" : "text-[#c92a2a]"}`}>
+                        {m.tipo === "ingreso" ? "+" : "−"}
+                        {plata(Number(m.monto))}
+                      </span>
+                      <form action={borrarMovimientoCaja}>
+                        <input type="hidden" name="id" value={m.id} />
+                        <BotonEnviar enviando="…" aria-label={`Borrar ${m.concepto}`} className="grid h-7 w-7 place-items-center rounded-lg text-marino/45 hover:bg-marino/5">
+                          ✕
+                        </BotonEnviar>
+                      </form>
+                    </li>
+                  ))}
+                </VerMas>
+              ) : null}
+            </section>
+  
+            {cierres?.length ? (
+              <section className="caja p-4 sm:p-5">
+                <h2 className="text-base font-bold">Cierres anteriores</h2>
+                <ul className="mt-2 divide-y divide-marino/10">
+                  {cierres.map((ci) => {
+                    const d = Number(ci.efectivo_contado) - Number(ci.efectivo_esperado);
+                    return (
+                      <li key={ci.id} className="text-xs">
+                        <Link href={`/panel/caja/cierre/${ci.id}`} className="-mx-2 block rounded-lg px-2 py-1.5 hover:bg-marino/5">
+                        <div className="flex justify-between gap-2">
+                          <span className="font-semibold">{fechaCorta(ci.hasta)}</span>
+                          <span>Vendido {plata(Number(ci.total_ventas))}</span>
+                        </div>
+                        <p className={d === 0 ? "text-[#15803d]" : d > 0 ? "text-[#b45309]" : "text-[#c92a2a]"}>
+                          {d === 0 ? "Cerró justo" : d > 0 ? `Sobraron ${plata(d)}` : `Faltaron ${plata(-d)}`}
+                          {ci.nota ? ` · ${ci.nota}` : ""}
+                          <span className="float-right text-marino/45">Ver resumen →</span>
+                        </p>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ) : null}
+  
+            <section className="caja p-4 sm:p-5">
+              <h2 className="text-base font-bold">Planilla para el contador</h2>
+              <p className="mt-0.5 text-xs text-marino/60">Un Excel con todo el mes: resumen, ventas con su detalle, devoluciones, reservas de VeciRed retiradas, compras, fiado, caja y cierres.</p>
+              <form action="/panel/caja/planilla" className="mt-3 flex flex-wrap items-center gap-2">
+                <select name="mes" defaultValue={meses[1] ?? meses[0]} aria-label="Mes de la planilla" className="campo w-auto flex-1 py-2 text-sm">
+                  {meses.map((m) => (
+                    <option key={m} value={m}>
+                      {nombreMes(m)}
+                      {m === meses[0] ? " (en curso)" : ""}
+                    </option>
+                  ))}
+                </select>
+                <button className="boton rounded-xl px-4 py-2 text-sm font-semibold">Bajar Excel</button>
+              </form>
+            </section>
+          </div>
+        </ColumnaPegajosa>
       </div>
     </>
   );
