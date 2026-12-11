@@ -66,7 +66,7 @@ export default async function PaginaSemana({ searchParams }: { searchParams: Pro
         <Dato titulo="Te deben hoy" valor={plata(s.fiado.teDeben)} detalle={s.fiado.viejos ? `${plata(s.fiado.viejoTotal)} hace más de ${DIAS_FIADO_VIEJO} días` : `${s.fiado.clientes} ${s.fiado.clientes === 1 ? "cliente" : "clientes"}`} href="/panel/clientes?ver=deben" alerta={s.fiado.viejos > 0} />
       </div>
 
-      <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
+      <div className="mt-5 gap-5 lg:columns-2 [&>*]:mb-5 [&>*]:break-inside-avoid">
         <section className="caja p-4 sm:p-5">
           <h2 className="text-base font-bold">Cómo te pagaron</h2>
           {s.porMedio.length ? (

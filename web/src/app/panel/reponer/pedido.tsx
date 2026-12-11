@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { VerMas } from "@/components/panel/ver-mas";
 import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import { useState, useTransition } from "react";
 import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
@@ -158,7 +159,7 @@ export function PedidoProveedor({
           {elegidos.length} de {items.length} en el pedido
         </span>
       </div>
-      <ul className="mt-1 divide-y divide-marino/10">
+      <VerMas inicial={8} className="mt-1 divide-y divide-marino/10">
         {items.map((p) => {
           const sale = !fuera.has(p.id);
           return (
@@ -192,7 +193,7 @@ export function PedidoProveedor({
             </li>
           );
         })}
-      </ul>
+      </VerMas>
 
       {/* Sumar algo que no está bajo (por ejemplo, para aprovechar el viaje del proveedor). */}
       <div className="relative mt-2">

@@ -97,7 +97,7 @@ export default async function PaginaReponer() {
       ) : null}
 
       {grupos.length ? (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className={`gap-4 [&>*]:mb-4 [&>*]:break-inside-avoid ${grupos.length > 1 ? "lg:columns-2" : ""}`}>
           {grupos.map(({ pv, items, hoy: pasaHoy }) => (
             <section key={pv?.id ?? "sin"} className={`caja p-4 sm:p-5 ${pasaHoy ? "ring-2 ring-[#25d366]/50" : ""}`}>
               <div className="flex items-start justify-between gap-2">
