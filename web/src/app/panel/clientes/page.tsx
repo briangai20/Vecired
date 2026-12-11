@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { VerMas } from "@/components/panel/ver-mas";
+import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BotonEnviar } from "@/components/boton-enviar";
@@ -6,7 +8,7 @@ import { Bloqueado, Dato, Encabezado } from "@/components/panel/partes";
 import { plata } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, puede } from "@/lib/panel/acceso";
 import { DIAS_FIADO_VIEJO, deudores } from "@/lib/panel/fiado";
-import { enlaceWhatsapp, nombreMedio } from "@/lib/panel/gestion";
+import { nombreMedio } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { borrarCliente } from "../gestion-acciones";
@@ -123,7 +125,7 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
             ))}
           </div>
           {lista.length ? (
-            <ul className="mt-3 divide-y divide-marino/10">
+            <VerMas inicial={15} className="mt-3 divide-y divide-marino/10">
               {lista.map((c) => (
                 <li key={c.id}>
                   <Link href={enlace({ cliente: c.id })} scroll={false} className={`-mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-marino/5 ${c.id === elegidoId ? "bg-naranja/10" : ""}`}>
@@ -149,7 +151,7 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
                   </Link>
                 </li>
               ))}
-            </ul>
+            </VerMas>
           ) : null}
           {lista.length && (cuantos ?? 0) > lista.length ? (
             <p className="mt-2 text-xs text-marino/60">
@@ -259,14 +261,9 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
 
             <div className="flex flex-wrap items-center gap-2">
               {elegido.telefono && elegido.saldo <= 0 ? (
-                <a
-                  href={enlaceWhatsapp(elegido.telefono, `Hola ${elegido.nombre.split(" ")[0]}, te escribo de ${a.comercio.nombre}.`)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-lg bg-[#25d366] px-3 py-1.5 text-xs font-semibold text-white"
-                >
+                <BotonWhatsapp telefono={elegido.telefono} texto={`Hola ${elegido.nombre.split(" ")[0]}, te escribo de ${a.comercio.nombre}.`} className="rounded-lg bg-[#25d366] px-3 py-1.5 text-xs font-semibold text-white">
                   WhatsApp
-                </a>
+                </BotonWhatsapp>
               ) : null}
               <FormCliente key={`editar-${elegido.id}`} cliente={elegido} textoBoton="Editar cliente" />
               {puede(a, "productos") && elegido.saldo === 0 ? (

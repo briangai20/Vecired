@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { VerMas } from "@/components/panel/ver-mas";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
@@ -82,14 +83,14 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
         <section className="caja p-4 sm:p-5">
           <h2 className="text-base font-bold">Últimas compras</h2>
           {compras?.length ? (
-            <div className="mt-1 divide-y divide-marino/10">
+            <VerMas como="div" inicial={8} className="mt-1 divide-y divide-marino/10">
               {compras.map((c) => (
                 <DetalleCompra
                   key={c.id}
                   compra={{ ...c, total: Number(c.total), proveedor: c.proveedor?.nombre ?? null, items: c.compra_items.map((i) => ({ ...i, costo_unitario: Number(i.costo_unitario) })) }}
                 />
               ))}
-            </div>
+            </VerMas>
           ) : (
             <p className="mt-2 text-sm text-marino/65">Todavía no cargaste compras.</p>
           )}

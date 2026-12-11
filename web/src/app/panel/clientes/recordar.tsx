@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import { DIAS_FIADO_VIEJO, mensajeFiado, type Tono } from "@/lib/panel/fiado";
-import { enlaceWhatsapp } from "@/lib/panel/gestion";
+
 
 // Recordarle el fiado a un cliente por WhatsApp: el mensaje se arma solo
 // (amable o más firme si la deuda es vieja), se puede corregir antes de
@@ -124,9 +125,9 @@ export function RecordarFiado({
             </button>
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
-            <a href={enlaceWhatsapp(cliente.telefono, texto)} target="_blank" rel="noopener noreferrer" onClick={anotar} className="rounded-lg bg-[#25d366] px-3 py-2 text-sm font-semibold text-white">
+            <BotonWhatsapp telefono={cliente.telefono} texto={texto} alEnviar={() => anotar()} className="rounded-lg bg-[#25d366] px-3 py-2 text-sm font-semibold text-white">
               {cliente.telefono ? `Mandar a ${cliente.nombre.trim().split(/\s+/)[0]}` : "Abrir WhatsApp"}
-            </a>
+            </BotonWhatsapp>
             <button type="button" onClick={copiar} className="rounded-lg border border-marino/20 bg-white px-3 py-2 text-sm font-semibold hover:bg-marino/5">
               {copiado ? "¡Copiado!" : "Copiar"}
             </button>

@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
+import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { BotonImprimir } from "@/app/panel/comprobante/[numero]/imprimir";
 import { Bloqueado } from "@/components/panel/partes";
 import { plata } from "@/lib/formato";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
-import { enlaceWhatsapp, MEDIOS } from "@/lib/panel/gestion";
+import { MEDIOS } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 
 export const metadata: Metadata = { title: "Resumen del cierre" };
 
-type Detalle = { porMedio?: Record<string, number>; vendido?: number; fiado?: number; cobrado?: number; entradas?: number; salidas?: number; devuelto?: number };
+type Detalle = { porMedio?: Record<string, number>; vendido?: number; fiado?: number; cobrado?: number; entradas?: number; salidas?: number; devuelto?: number; absorbido?: number };
 
 // Resumen de un cierre de caja: para imprimir, guardar en PDF o mandar por
 // WhatsApp (al socio, al dueño o a uno mismo).
@@ -35,7 +36,7 @@ export default async function PaginaCierre({ params }: { params: Promise<{ id: s
   const dif = contado - esperado;
   const textoDif = dif === 0 ? "Cerró justo" : dif > 0 ? `Sobraron ${plata(dif)}` : `Faltaron ${plata(-dif)}`;
   const medios = MEDIOS.filter((m) => d.porMedio?.[m.v]);
-  const entro = (d.vendido ?? 0) - (d.fiado ?? 0) + (d.cobrado ?? 0) + (d.entradas ?? 0) - (d.salidas ?? 0) - (d.devuelto ?? 0);
+  const entro = (d.vendido ?? 0) - (d.fiado ?? 0) + (d.cobrado ?? 0) + (d.entradas ?? 0) - (d.salidas ?? 0) - (d.devuelto ?? 0) - (d.absorbido ?? 0);
 
   const filas: [string, string, string?][] = [
     ["Vendido en el local", plata(Number(ci.total_ventas))],
@@ -43,6 +44,7 @@ export default async function PaginaCierre({ params }: { params: Promise<{ id: s
     ...(d.cobrado ? [["Cobros de fiados", `+${plata(d.cobrado)}`] as [string, string]] : []),
     ...(d.entradas ? [["Ingresos de plata", `+${plata(d.entradas)}`] as [string, string]] : []),
     ...(d.salidas ? [["Gastos y retiros", `−${plata(d.salidas)}`] as [string, string]] : []),
+    ...(d.absorbido ? [["Absorbido por el comercio (sin cambio)", `−${plata(d.absorbido)}`] as [string, string]] : []),
     ...(d.devuelto ? [["Devoluciones", `−${plata(d.devuelto)}`] as [string, string]] : []),
   ];
 
@@ -61,9 +63,9 @@ export default async function PaginaCierre({ params }: { params: Promise<{ id: s
     <div className="mx-auto max-w-sm">
       <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         <BotonImprimir />
-        <a href={enlaceWhatsapp(null, texto)} target="_blank" rel="noopener noreferrer" className="rounded-xl bg-[#25d366] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1ebe5a]">
+        <BotonWhatsapp telefono={null} texto={texto} className="rounded-xl bg-[#25d366] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1ebe5a]">
           Mandar por WhatsApp
-        </a>
+        </BotonWhatsapp>
         <Link href="/panel/caja" className="rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-marino/5">
           Volver a la caja
         </Link>

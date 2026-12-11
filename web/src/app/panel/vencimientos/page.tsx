@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { VerMas } from "@/components/panel/ver-mas";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BotonEnviar } from "@/components/boton-enviar";
@@ -72,7 +73,7 @@ export default async function PaginaVencimientos() {
                   <h2 className={`text-base font-bold ${g.color}`}>
                     {g.titulo} <span className="font-normal text-marino/55">({items.length})</span>
                   </h2>
-                  <ul className="mt-2 divide-y divide-marino/10">
+                  <VerMas inicial={10} className="mt-2 divide-y divide-marino/10">
                     {items.map((v) => {
                       const p = v.producto!;
                       const stock = p.modo === "exacto" ? (p.stock ?? 0) : null;
@@ -128,7 +129,7 @@ export default async function PaginaVencimientos() {
                         </li>
                       );
                     })}
-                  </ul>
+                  </VerMas>
                 </section>
               );
             })

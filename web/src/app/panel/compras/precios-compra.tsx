@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
 import { plataExacta } from "@/lib/formato";
-import { CampoPrecio } from "./campo-precio";
+import { BotonVerMas } from "@/components/panel/ver-mas";
+import { BarraGuardar, CampoPrecio, usePreciosPendientes } from "./campo-precio";
 
 export type PrecioCompra = { id: number; nombre: string; codigo: string | null; proveedor: number | null; precio: number | null; actualizado: string | null };
 
@@ -18,6 +19,8 @@ export function PreciosCompra({ productos, proveedores }: { productos: PrecioCom
   const [busca, setBusca] = useState("");
   const [de, setDe] = useState("");
   const [sinPrecio, setSinPrecio] = useState(false);
+  const [cuantos, setCuantos] = useState(30);
+  const pendientes = usePreciosPendientes(productos);
   const nombreDe = new Map(proveedores.map((p) => [p.id, p.nombre]));
   const palabras = palabrasBuscadas(busca);
   const lista = productos.filter(
@@ -46,19 +49,23 @@ export function PreciosCompra({ productos, proveedores }: { productos: PrecioCom
         </label>
         <button
           type="button"
-          onClick={() => setEditando((e) => !e)}
+          onClick={() => {
+            if (editando && pendientes.cuantos && !confirm("Tenés precios sin guardar. ¿Salir sin guardarlos?")) return;
+            if (editando) pendientes.descartar();
+            setEditando((e) => !e);
+          }}
           className={`ml-auto rounded-lg px-3 py-2 text-sm font-semibold ${editando ? "boton" : "border border-marino/20 hover:bg-marino/5"}`}
         >
-          {editando ? "Listo" : "Editar precios"}
+          {editando ? "Terminar de editar" : "Editar precios"}
         </button>
       </div>
       <p className="mt-2 text-xs text-marino/60">
         {conPrecio} de {productos.length} productos tienen precio de compra.
-        {editando ? " Escribí el precio y se guarda solo al pasar al siguiente." : ""}
+        {editando ? " Escribí los precios y tocá “Guardar cambios” abajo." : ""}
       </p>
 
       <ul className="mt-2 divide-y divide-marino/10">
-        {lista.slice(0, 300).map((p) => (
+        {lista.slice(0, cuantos).map((p) => (
           <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
             <span className="min-w-0 flex-1 basis-48">
               <span className="block truncate font-semibold">{p.nombre}</span>
@@ -69,14 +76,15 @@ export function PreciosCompra({ productos, proveedores }: { productos: PrecioCom
               </span>
             </span>
             {editando ? (
-              <CampoPrecio key={`${p.id}-${p.precio}`} producto={p.id} nombre={p.nombre} precio={p.precio} />
+              <CampoPrecio producto={p.id} nombre={p.nombre} precio={p.precio} pendientes={pendientes} />
             ) : (
               <span className={`shrink-0 font-bold ${p.precio == null ? "font-normal text-marino/40" : ""}`}>{p.precio == null ? "sin precio" : plataExacta(p.precio)}</span>
             )}
           </li>
         ))}
       </ul>
-      {lista.length > 300 ? <p className="mt-2 text-xs text-marino/60">Mostrando 300 de {lista.length}. Buscá para encontrar el resto.</p> : null}
+      {lista.length > cuantos ? <BotonVerMas faltan={lista.length - cuantos} alTocar={() => setCuantos((n) => n + 30)} /> : null}
+      <BarraGuardar pendientes={pendientes} />
       {!lista.length ? <p className="mt-2 text-sm text-marino/60">No hay productos con esa búsqueda.</p> : null}
     </div>
   );

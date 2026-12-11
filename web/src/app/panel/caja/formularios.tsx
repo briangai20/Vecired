@@ -18,6 +18,7 @@ export function FormMovimiento() {
             ["gasto", "Gasto"],
             ["retiro", "Retiro"],
             ["ingreso", "Ingreso"],
+            ["absorbido", "Absorbido (sin cambio)"],
           ] as const
         ).map(([v, t], i) => (
           <label key={v} className="flex items-center gap-1 rounded-lg border border-marino/15 px-2.5 py-1.5 has-[:checked]:border-naranja-vivo has-[:checked]:bg-naranja/20">
@@ -57,7 +58,7 @@ export function FormMovimiento() {
 }
 
 // Cierre de caja: cuánto efectivo debería haber, cuánto se contó y la diferencia.
-type DatosCierre = { desde: string; efectivoTurno: number; fondo: number; total: number; detalle: string };
+type DatosCierre = { desde: string; efectivoTurno: number; fondo: number; total: number; detalle: string; absorbido?: number };
 
 export function FormCierre(datos: DatosCierre) {
   const [estado, accion, guardando] = useActionState(cerrarCaja, {});
@@ -91,19 +92,22 @@ function CamposCierre({
   fondo,
   total,
   detalle,
+  absorbido = 0,
   accion,
   guardando,
   error,
 }: DatosCierre & { accion: (d: FormData) => void; guardando: boolean; error?: string }) {
   const [fondoTxt, setFondo] = useState(String(fondo));
   const [contado, setContado] = useState("");
-  const esperado = efectivoEsperado(efectivoTurno, Number(fondoTxt) || 0);
+  const [reajuste, setReajuste] = useState("");
+  const nReajuste = Math.max(0, Number(reajuste.replace(",", ".")) || 0);
+  const esperado = efectivoEsperado(efectivoTurno, Number(fondoTxt) || 0) - nReajuste;
   const nContado = contado === "" ? null : Number(contado);
   const dif = nContado == null || Number.isNaN(nContado) ? null : diferenciaCierre(nContado, esperado);
   return (
     <form action={accion} className="space-y-2 text-xs">
       <input type="hidden" name="desde" value={desde} />
-      <input type="hidden" name="esperado" value={esperado} />
+      <input type="hidden" name="esperado" value={esperado + nReajuste} />
       <input type="hidden" name="total" value={total} />
       <input type="hidden" name="detalle" value={detalle} />
       <div className="grid grid-cols-3 items-end gap-2">
@@ -120,6 +124,24 @@ function CamposCierre({
           <input name="deja" type="number" min={0} defaultValue={fondo} className="campo mt-1 py-1.5" />
         </label>
       </div>
+      <details className="rounded-lg bg-[#b45309]/8 px-2.5 py-2" open={!!reajuste || (dif != null && dif < 0)}>
+        <summary className="cursor-pointer font-semibold text-[#92400e]">
+          Reajuste: plata que absorbió el comercio{absorbido ? ` (ya anotado: ${plata(absorbido)})` : ""}
+        </summary>
+        <p className="mt-1 text-marino/70">
+          Si no tenías cambio y le bonificaste algo a un cliente sin anotarlo en la venta, ponelo acá: se descuenta del efectivo esperado y queda registrado.
+        </p>
+        <div className="mt-1.5 grid grid-cols-[7rem_1fr] gap-2">
+          <label>
+            Monto
+            <input name="reajuste" type="number" min={0} step="0.01" value={reajuste} onChange={(e) => setReajuste(e.target.value)} className="campo mt-1 py-1.5" />
+          </label>
+          <label>
+            Por qué
+            <input name="motivo_reajuste" maxLength={90} placeholder="Ej.: no tenía cambio para $2.000" className="campo mt-1 py-1.5" />
+          </label>
+        </div>
+      </details>
       <p className="text-sm">
         Efectivo esperado: <b>{plata(esperado)}</b>.{" "}
         {dif == null ? null : dif === 0 ? (

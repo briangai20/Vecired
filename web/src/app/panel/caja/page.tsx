@@ -12,6 +12,7 @@ import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
 import { borrarMovimientoCaja } from "../gestion-acciones";
+import { VerMas } from "@/components/panel/ver-mas";
 import { FormCierre, FormMovimiento } from "./formularios";
 
 export const metadata: Metadata = { title: "Ventas y caja" };
@@ -43,22 +44,26 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
   const [{ data: ventasDia }, { data: ventasTurno }, { data: cobros }, { data: movsCaja }, { data: semana }, { data: cierres }, { data: devolucionesTurno }] = await Promise.all([
     supabase
       .from("ventas")
-      .select("id, numero, total, medio_pago, creada_en, anulada_en, cliente:clientes(nombre), venta_items(nombre, cantidad), devoluciones(total)")
+      .select("id, numero, total, medio_pago, creada_en, anulada_en, absorbido, autor_id, cliente:clientes(nombre), venta_items(nombre, cantidad), devoluciones(total)")
       .eq("comercio_id", c)
       .gte("creada_en", inicioDia)
       .lt("creada_en", finDia)
       .order("creada_en", { ascending: false })
       .limit(1000),
-    paginado((d, h) => supabase.from("ventas").select("total, medio_pago, cliente:clientes(nombre)").eq("comercio_id", c).gte("creada_en", desde).is("anulada_en", null).order("id").range(d, h)),
+    paginado((d, h) => supabase.from("ventas").select("total, medio_pago, absorbido, cliente:clientes(nombre)").eq("comercio_id", c).gte("creada_en", desde).is("anulada_en", null).order("id").range(d, h)),
     paginado((d, h) => supabase.from("cuenta_movimientos").select("monto, medio_pago, cliente:clientes(nombre)").eq("comercio_id", c).eq("tipo", "pago").gte("creado_en", desde).order("id").range(d, h)),
     supabase.from("caja_movimientos").select("id, tipo, monto, medio_pago, concepto, creado_en").eq("comercio_id", c).gte("creado_en", desde).order("creado_en", { ascending: false }),
     paginado((d, h) => supabase.from("ventas").select("total, creada_en").eq("comercio_id", c).gte("creada_en", hace7).is("anulada_en", null).order("id").range(d, h)),
     supabase.from("caja_cierres").select("id, hasta, total_ventas, efectivo_esperado, efectivo_contado, nota").eq("comercio_id", c).order("hasta", { ascending: false }).limit(10),
     paginado((d, h) => supabase.from("devoluciones").select("total, medio_pago").eq("comercio_id", c).gte("creada_en", desde).order("id").range(d, h)),
   ]);
+  // Quién vendió cada cosa: solo lo ve el dueño.
+  const esDueno = a.rol === "dueno";
+  const { data: personas } = esDueno ? await supabase.rpc("personas_comercio", { p_comercio: c }) : { data: [] };
+  const nombreDe = new Map((personas ?? []).map((p) => [p.usuario_id, p.nombre]));
 
   // Caja del turno
-  const { porMedio, vendido, fiado, cobrado, entradas, salidas, devuelto, entro, efectivo: efectivoTurno } = cuentaTurno({
+  const { porMedio, vendido, fiado, cobrado, entradas, salidas, devuelto, absorbido, entro, efectivo: efectivoTurno } = cuentaTurno({
     ventas: ventasTurno ?? [],
     cobros: cobros ?? [],
     movimientos: movsCaja ?? [],
@@ -125,7 +130,7 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
               </div>
             </div>
             {ventasDia?.length ? (
-              <ul className="mt-3 divide-y divide-marino/10">
+              <VerMas inicial={10} className="mt-3 divide-y divide-marino/10">
                 {ventasDia.map((v) => (
                   <li key={v.id} className={`py-2 text-sm ${v.anulada_en ? "opacity-55" : ""}`}>
                     <div className="flex items-baseline justify-between gap-2">
@@ -138,11 +143,13 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
                     <p className="text-xs text-marino/50">
                       {v.anulada_en ? "Anulada" : nombreMedio(v.medio_pago)}
                       {v.cliente ? ` · ${v.cliente.nombre}` : ""}
+                      {Number(v.absorbido) ? <span className="text-[#b45309]"> · absorbido {plata(Number(v.absorbido))}</span> : null}
+                      {esDueno && v.autor_id ? ` · vendió ${nombreDe.get(v.autor_id) ?? "otra cuenta"}` : ""}
                       {v.devoluciones.length ? <span className="text-[#c92a2a]"> · Devolvieron {plata(v.devoluciones.reduce((t, d) => t + Number(d.total), 0))}</span> : null}
                     </p>
                   </li>
                 ))}
-              </ul>
+              </VerMas>
             ) : (
               <p className="mt-3 text-sm text-marino/65">No hubo ventas en el local ese día.</p>
             )}
@@ -200,6 +207,12 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
                   <dd className="font-semibold">−{plata(salidas)}</dd>
                 </div>
               ) : null}
+              {absorbido ? (
+                <div className="flex justify-between text-[#b45309]">
+                  <dt>Absorbido por el comercio (sin cambio)</dt>
+                  <dd className="font-semibold">−{plata(absorbido)}</dd>
+                </div>
+              ) : null}
               {devuelto ? (
                 <div className="flex justify-between text-[#c92a2a]">
                   <dt>Devoluciones</dt>
@@ -232,7 +245,8 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
                 efectivoTurno={efectivoTurno}
                 fondo={fondo}
                 total={vendido}
-                detalle={JSON.stringify({ porMedio, vendido, fiado, cobrado, entradas, salidas, devuelto })}
+                absorbido={absorbido}
+                detalle={JSON.stringify({ porMedio, vendido, fiado, cobrado, entradas, salidas, devuelto, absorbido })}
               />
             </div>
           </section>
@@ -241,13 +255,13 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
             <h2 className="text-base font-bold">Gastos, retiros e ingresos</h2>
             <FormMovimiento />
             {movsCaja?.length ? (
-              <ul className="divide-y divide-marino/10">
+              <VerMas inicial={8} className="divide-y divide-marino/10">
                 {movsCaja.map((m) => (
                   <li key={m.id} className="flex items-center gap-2 py-1.5 text-xs">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{m.concepto}</span>
                       <span className="text-marino/55">
-                        {m.tipo === "ingreso" ? "Ingreso" : m.tipo === "retiro" ? "Retiro" : "Gasto"} · {nombreMedio(m.medio_pago)} · {hora(m.creado_en)}
+                        {m.tipo === "ingreso" ? "Ingreso" : m.tipo === "retiro" ? "Retiro" : m.tipo === "absorbido" ? "Absorbido" : "Gasto"} · {nombreMedio(m.medio_pago)} · {hora(m.creado_en)}
                       </span>
                     </span>
                     <span className={`font-bold ${m.tipo === "ingreso" ? "text-[#15803d]" : "text-[#c92a2a]"}`}>
@@ -262,7 +276,7 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
                     </form>
                   </li>
                 ))}
-              </ul>
+              </VerMas>
             ) : null}
           </section>
 

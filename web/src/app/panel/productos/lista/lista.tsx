@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { enlaceWhatsapp } from "@/lib/panel/gestion";
+import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
+
 import { armarLista, precioLista } from "@/lib/panel/lista-precios";
 
 type Producto = {
@@ -215,9 +216,9 @@ export function ListaPrecios({
                 <button type="button" onClick={copiar} className="rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-marino/5">
                   {copiado ? "✓ Copiada" : "Copiar"}
                 </button>
-                <a href={enlaceWhatsapp(null, texto)} target="_blank" rel="noopener" className="boton rounded-xl px-4 py-2.5 text-sm font-semibold">
+                <BotonWhatsapp telefono={null} texto={texto} className="boton rounded-xl px-4 py-2.5 text-sm font-semibold">
                   Mandar por WhatsApp
-                </a>
+                </BotonWhatsapp>
               </div>
               <p className="text-xs text-marino/60">Se abre WhatsApp para que elijas a quién (o a un grupo). También la podés pegar en tu estado.</p>
               {clientes.length ? (
@@ -234,9 +235,9 @@ export function ListaPrecios({
                     </select>
                   </label>
                   {elCliente ? (
-                    <a href={enlaceWhatsapp(elCliente.telefono, texto)} target="_blank" rel="noopener" className="boton mt-2 inline-block rounded-xl px-4 py-2.5 text-sm font-semibold">
+                    <BotonWhatsapp telefono={elCliente.telefono} texto={texto} className="boton mt-2 inline-block rounded-xl px-4 py-2.5 text-sm font-semibold">
                       Mandársela a {elCliente.nombre.split(" ")[0]}
-                    </a>
+                    </BotonWhatsapp>
                   ) : null}
                 </div>
               ) : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useConCodigo } from "@/components/panel/codigo";
 import { useState, useTransition } from "react";
 import { plata } from "@/lib/formato";
 import { mediosDevolucion, totalADevolver } from "@/lib/panel/devoluciones";
@@ -20,6 +21,7 @@ export function Devolver({ venta, items, abierto }: { venta: { id: number; medio
   const [motivo, setMotivo] = useState("");
   const [msj, setMsj] = useState<{ error?: string; ok?: string }>({});
   const [enviando, empezar] = useTransition();
+  const conCodigo = useConCodigo();
 
   const quedan = new Map(items.map((i) => [i.id, i.quedan]));
   const total = totalADevolver(items, cant, quedan);
@@ -30,12 +32,12 @@ export function Devolver({ venta, items, abierto }: { venta: { id: number; medio
   function enviar() {
     setMsj({});
     empezar(async () => {
-      const r = await devolverVenta({
+      const r = await conCodigo(() => devolverVenta({
         venta: venta.id,
         items: items.filter((i) => (cant[i.id] ?? 0) > 0).map((i) => ({ item: i.id, cantidad: Math.min(cant[i.id], i.quedan), stock: i.producto && !sinStock[i.id] })),
         medio,
         motivo,
-      });
+      }));
       if (r.error) return setMsj({ error: r.error });
       setMsj({ ok: r.ok });
       setCant({});

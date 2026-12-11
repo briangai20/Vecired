@@ -1,5 +1,6 @@
 "use client";
 
+import { useConCodigo } from "@/components/panel/codigo";
 import { PlanillaModelo } from "@/components/planilla-modelo";
 import { useState, useTransition } from "react";
 import { useListo } from "@/components/use-listo";
@@ -26,9 +27,11 @@ const CAMPOS: { dato: Dato; titulo: string; ayuda?: string }[] = [
   { dato: "nombre", titulo: "Producto", ayuda: "Obligatorio" },
   { dato: "codigo", titulo: "Código", ayuda: "Sirve para actualizar la lista más adelante" },
   { dato: "stock", titulo: "Stock" },
+  { dato: "minimo", titulo: "Stock mínimo", ayuda: "Te avisamos cuando baja de ahí" },
   { dato: "proveedor", titulo: "Proveedor", ayuda: "A quién se lo comprás: arma solo los pedidos en Qué reponer" },
   { dato: "marca", titulo: "Marca" },
-  { dato: "medida", titulo: "Medida" },
+  { dato: "medida", titulo: "Talle o medida" },
+  { dato: "color", titulo: "Color" },
   { dato: "material", titulo: "Material" },
   { dato: "descripcion", titulo: "Descripción" },
 ];
@@ -55,10 +58,12 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
   const [matriz, setMatriz] = useState<Celda[][] | null>(null);
   const [tabla, setTabla] = useState<Tabla | null>(null);
   const [mapa, setMapa] = useState<Mapa>({});
+  const [calcular, setCalcular] = useState(false);
   const [archivo, setArchivo] = useState("");
   const [aviso, setAviso] = useState("");
   const [resultado, setResultado] = useState<ResultadoImportacion | null>(null);
   const [guardando, startTransition] = useTransition();
+  const conCodigo = useConCodigo();
 
   async function elegir(f: File) {
     setResultado(null);
@@ -107,13 +112,14 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
   const nuevos = pares.filter((p) => !p.existente).length;
   const actualizar = pares.length - nuevos;
   const calcula = mapa.precio === undefined && mapa.costo !== undefined && mapa.margen !== undefined;
-  const modoPrecio = mapa.precio !== undefined ? String(mapa.precio) : mapa.costo !== undefined || mapa.margen !== undefined ? CALCULAR : "";
+  // "Calcular" solo si se eligió o hay columna de margen: el costo solo se carga como precio de compra.
+  const modoPrecio = mapa.precio !== undefined ? String(mapa.precio) : calcular || mapa.margen !== undefined ? CALCULAR : "";
   const ejemploCalculo = calcula ? pares.find((p) => typeof p.fila.precio === "number") : undefined;
 
   function confirmar() {
     if (!lectura) return;
     startTransition(async () => {
-      const r = await importarProductos(comercioId, lectura.filas);
+      const r = await conCodigo(() => importarProductos(comercioId, lectura.filas));
       setResultado(r);
       if (!r.error) {
         setTabla(null);
@@ -169,6 +175,7 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
           <span>
             ¡Listo! Agregamos {resultado.agregados} producto{resultado.agregados === 1 ? "" : "s"} y actualizamos {resultado.actualizados}.
             {resultado.conProveedor ? ` A ${resultado.conProveedor} les asignamos su proveedor.` : ""}
+            {resultado.conCosto ? ` Cargamos el precio de compra de ${resultado.conCosto}.` : ""}
             {resultado.proveedoresNuevos?.length
               ? ` Sumamos ${resultado.proveedoresNuevos.length === 1 ? "el proveedor" : `${resultado.proveedoresNuevos.length} proveedores`} ${resultado.proveedoresNuevos.slice(0, 5).join(", ")}${resultado.proveedoresNuevos.length > 5 ? "…" : ""}: el teléfono y los días que pasa los podés agregar cuando quieras en Compras.`
               : ""}
@@ -199,11 +206,12 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
                   value={modoPrecio}
                   onChange={(e) => {
                     const v = e.target.value;
+                    setCalcular(v === CALCULAR);
                     if (v === CALCULAR) {
                       // Al pasar a "calcular" se sugieren las columnas de costo y margen si las hay.
                       const sugerido = tabla.mapa;
                       asignar({ precio: undefined, costo: mapa.costo ?? sugerido.costo, margen: mapa.margen ?? sugerido.margen });
-                    } else asignar({ precio: v === "" ? undefined : Number(v), costo: undefined, margen: undefined });
+                    } else asignar({ precio: v === "" ? undefined : Number(v), margen: undefined });
                   }}
                   className="campo mt-1"
                 >
@@ -223,6 +231,12 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
                     {elegirColumna("margen", false)}
                   </label>
                 </>
+              ) : null}
+              {modoPrecio !== CALCULAR ? (
+                <label className="block text-xs">
+                  Precio de costo <span className="text-(--t-tenue)">· lo que le pagás al proveedor</span>
+                  {elegirColumna("costo")}
+                </label>
               ) : null}
               {CAMPOS.slice(2).map((c) => (
                 <label key={c.dato} className="block text-xs">
@@ -263,6 +277,7 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
                     <tr className="text-(--t-suave)">
                       <th className="p-2">Producto</th>
                       <th className="p-2">Precio</th>
+                      {mapa.costo !== undefined ? <th className="p-2">Costo</th> : null}
                       <th className="p-2">Stock</th>
                       {mapa.proveedor !== undefined ? <th className="p-2">Proveedor</th> : null}
                       <th className="p-2">Qué pasa</th>
@@ -276,6 +291,7 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
                           {f.codigo ? <span className="text-(--t-tenue)"> · {f.codigo}</span> : null}
                         </td>
                         <td className="p-2 whitespace-nowrap">{f.precio === undefined ? "—" : plata(f.precio)}</td>
+                        {mapa.costo !== undefined ? <td className="p-2 whitespace-nowrap">{f.costo == null ? "—" : plata(f.costo)}</td> : null}
                         <td className="p-2">{textoStock(f)}</td>
                         {mapa.proveedor !== undefined ? <td className="p-2">{f.proveedor ?? "—"}</td> : null}
                         <td className="p-2">{existente ? "Se actualiza" : "Nuevo"}</td>

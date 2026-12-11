@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Bloqueado } from "@/components/panel/partes";
 import { plata } from "@/lib/formato";
-import { accesoPanel, estadoSeccion, puede } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
 import { quedanPorDevolver, textoDevolucion } from "@/lib/panel/devoluciones";
-import { enlaceWhatsapp, nombreMedio } from "@/lib/panel/gestion";
+import { nombreMedio } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { Devolver } from "./devolver";
@@ -47,7 +48,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
   const devoluciones = [...(v.devoluciones ?? [])].sort((x, y) => x.id - y.id);
   const devuelto = devoluciones.reduce((t, d) => t + Number(d.total), 0);
   const quedan = quedanPorDevolver(items, devoluciones.flatMap((d) => d.devolucion_items));
-  const puedeDevolver = !v.anulada_en && puede(a, "productos") && [...quedan.values()].some((n) => n > 0);
+  const puedeDevolver = !v.anulada_en && [...quedan.values()].some((n) => n > 0);
   const fechaCorta = (f: string) => new Date(f).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
   return (
@@ -127,10 +128,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
                   </div>
                 ))}
                 {d.motivo ? <p className="text-marino/60">Motivo: {d.motivo}</p> : null}
-                <a
-                  href={enlaceWhatsapp(
-                    v.cliente?.telefono,
-                    textoDevolucion({
+                <BotonWhatsapp telefono={v.cliente?.telefono} texto={textoDevolucion({
                       comercio: c.nombre,
                       numero: v.numero,
                       fecha: new Date(d.creada_en).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "numeric" }),
@@ -139,14 +137,9 @@ export default async function PaginaComprobante({ params, searchParams }: { para
                       items: d.devolucion_items,
                       total: d.total,
                       motivo: d.motivo,
-                    }),
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-1 inline-block rounded-lg bg-[#25d366] px-2.5 py-1 text-[11px] font-semibold text-white print:hidden"
-                >
+                    })} className="mt-1 inline-block rounded-lg bg-[#25d366] px-2.5 py-1 text-[11px] font-semibold text-white print:hidden">
                   {v.cliente?.telefono ? `Mandársela a ${v.cliente.nombre.split(" ")[0]} por WhatsApp` : "Mandar por WhatsApp"}
-                </a>
+                </BotonWhatsapp>
               </div>
             ))}
             <div className="mt-2 flex items-baseline justify-between border-t border-dashed border-marino/30 pt-2">

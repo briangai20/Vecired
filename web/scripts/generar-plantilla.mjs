@@ -17,10 +17,17 @@ hoja.columns = [
   { header: "Código", key: "codigo", width: 14 },
   { header: "Producto", key: "producto", width: 40 },
   { header: "Marca", key: "marca", width: 16 },
+  { header: "Talle o medida", key: "medida", width: 15 },
+  { header: "Color", key: "color", width: 13 },
   { header: "Precio de venta", key: "precio", width: 17 },
+  { header: "Precio de costo", key: "costo", width: 17 },
   { header: "Stock", key: "stock", width: 12 },
+  { header: "Stock mínimo", key: "minimo", width: 14 },
+  { header: "Proveedor", key: "proveedor", width: 22 },
   { header: "Descripción", key: "descripcion", width: 46 },
 ];
+const COLUMNAS = hoja.columns.length;
+const COL_STOCK = 9;
 
 const titulos = hoja.getRow(1);
 titulos.height = 24;
@@ -35,9 +42,14 @@ const NOTAS = [
   "Opcional. Tu código interno o el de barras. Si lo ponés, la próxima vez que subas la lista actualizamos ese producto aunque le cambies el nombre.",
   "OBLIGATORIO. El nombre como lo buscaría un vecino: qué es, medida, color, cantidad.",
   "Opcional.",
+  "Opcional. El talle (S, M, 38, 40…) o la medida (1/2\", 20 m, 500 g). Sirve para filtrar en el mostrador.",
+  "Opcional. Sirve para filtrar en el mostrador.",
   "El precio al público, en pesos. Podés escribir 2300 o $ 2.300,50. Si lo dejás vacío aparece \"A consultar\".",
+  "Opcional. Lo que le pagás al proveedor por unidad. Lo ves solo vos: sirve para saber cuánto ganás y armar los pedidos.",
   "Un número (cuántas unidades tenés), o una de estas palabras: hay · poco · no hay · consultar · a pedido.",
-  "Opcional. Detalles que ayuden a elegir: material, talle, compatibilidad.",
+  "Opcional. Cuando el stock baja hasta este número, te avisamos para reponer.",
+  "Opcional. A quién se lo comprás: arma solos los pedidos en Qué reponer.",
+  "Opcional. Detalles que ayuden a elegir: material, compatibilidad.",
 ];
 NOTAS.forEach((nota, i) => {
   hoja.getCell(1, i + 1).note = { texts: [{ text: nota }], margins: { insetmode: "auto" } };
@@ -45,9 +57,9 @@ NOTAS.forEach((nota, i) => {
 
 // Ejemplos: empiezan con "Ejemplo:" y VeciRed los saltea al cargar, así que no hace falta borrarlos.
 const EJEMPLOS = [
-  ["T-440", "Ejemplo: Tornillos 4x40 mm (caja x100)", "Fischer", 2300, 20, "Acero galvanizado"],
-  ["CI-20", "Ejemplo: Cinta aisladora 20 m negra", "3M", 1100.5, "poco", ""],
-  ["", "Ejemplo: Llave de paso 1/2\"", "", null, "a pedido", "Se consigue en 48 h"],
+  ["T-440", "Ejemplo: Tornillos 4x40 mm (caja x100)", "Fischer", "4x40 mm", "", 2300, 1400, 20, 5, "Bulonera Norte", "Acero galvanizado"],
+  ["RE-M", "Ejemplo: Remera lisa algodón", "Básica", "M", "Negro", 12000, 7000, 8, 2, "Textil Sur", ""],
+  ["CI-20", "Ejemplo: Cinta aisladora 20 m", "3M", "20 m", "Negro", 1100.5, 650, "poco", null, "", ""],
 ];
 EJEMPLOS.forEach((fila) => {
   const r = hoja.addRow(fila);
@@ -59,13 +71,14 @@ EJEMPLOS.forEach((fila) => {
 // Filas listas para completar, con formato de precio y bordes suaves.
 for (let i = 0; i < 300; i++) hoja.addRow([]);
 hoja.getColumn("precio").numFmt = '"$" #,##0.00';
+hoja.getColumn("costo").numFmt = '"$" #,##0.00';
 hoja.getColumn("codigo").numFmt = "@"; // que "00123" no pierda los ceros
 for (let r = 2; r <= hoja.rowCount; r++) {
-  for (let c = 1; c <= 6; c++) {
+  for (let c = 1; c <= COLUMNAS; c++) {
     hoja.getCell(r, c).border = { bottom: { style: "hair", color: { argb: "FFD1D5DB" } } };
   }
   // Ayuda al escribir el stock: muestra las opciones válidas al pararse en la celda.
-  hoja.getCell(r, 5).dataValidation = {
+  hoja.getCell(r, COL_STOCK).dataValidation = {
     type: "custom",
     allowBlank: true,
     formulae: ["TRUE"],
@@ -106,9 +119,14 @@ const columnas = [
   ["Código", "Opcional. Si lo usás, la próxima vez que subas la lista actualizamos cada producto por su código."],
   ["Producto", "Obligatorio. El nombre como lo buscaría un vecino: \"Collar reflectivo ajustable talle M\"."],
   ["Marca", "Opcional."],
+  ["Talle o medida", "Opcional. S, M, L, 38, 1/2\", 20 m, 500 g… Sirve para filtrar en el mostrador."],
+  ["Color", "Opcional. Sirve para filtrar en el mostrador."],
   ["Precio de venta", "El precio al público en pesos: 2300 o $ 2.300,50. Vacío = \"A consultar\"."],
+  ["Precio de costo", "Opcional. Lo que le pagás al proveedor. Lo ves solo vos: queda como precio de compra para calcular la ganancia y armar pedidos."],
   ["Stock", "Un número (por ejemplo 12), o una palabra: hay · poco · no hay · consultar · a pedido."],
-  ["Descripción", "Opcional. Material, medidas, talle, compatibilidad."],
+  ["Stock mínimo", "Opcional. Cuando el stock baja hasta este número, te avisamos para reponer."],
+  ["Proveedor", "Opcional. A quién se lo comprás: con esto se arman solos los pedidos."],
+  ["Descripción", "Opcional. Material, compatibilidad, detalles."],
 ];
 columnas.forEach((c, i) => {
   const r = ayuda.addRow(c);

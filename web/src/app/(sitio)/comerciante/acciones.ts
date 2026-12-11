@@ -10,6 +10,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 import { emparejar, MAX_FILAS, nombreNormal, type FilaProducto } from "@/lib/importar";
 import { cuitValido, soloDigitos } from "@/lib/cuit";
 import { errorWhatsapp, numeroWhatsapp } from "@/lib/whatsapp";
+import { mensajeCodigo } from "@/lib/panel/codigos";
 import type { Enum, TablesInsert, TablesUpdate } from "@/lib/supabase/tipos";
 
 // Un comprador pasa su cuenta a comerciante para sumar su comercio (sigue
@@ -32,6 +33,8 @@ export type Estado = { error?: string; ok?: string; campos?: Record<string, stri
 function explicarError(error: { message: string; code?: string }, que: string) {
   const m = error.message.toLowerCase();
   console.error(`[guardar ${que}]`, error.code, error.message);
+  const codigo = mensajeCodigo(error.message);
+  if (codigo) return codigo;
   if (error.code === "P0001") return error.message;
   // Columna o tabla que todavía no existe (falta aplicar supabase/13_logo_y_verificacion.sql).
   if (["42703", "PGRST204", "42P01", "PGRST205"].includes(error.code ?? "") || m.includes("logo_url") || m.includes("verificaciones_comercio")) {
@@ -193,6 +196,7 @@ function leerProducto(d: FormData) {
     marca: opcional(d, "marca"),
     medida: opcional(d, "medida")?.slice(0, 60) ?? null,
     material: opcional(d, "material")?.slice(0, 60) ?? null,
+    color: opcional(d, "color")?.slice(0, 40) ?? null,
     grupo: opcional(d, "grupo"),
     descripcion: opcional(d, "descripcion"),
     codigo: opcional(d, "codigo"),
@@ -206,7 +210,8 @@ function leerProducto(d: FormData) {
 }
 
 const errorProducto = (e: { message: string; code?: string }) =>
-  e.code === "P0001" ? e.message : "No pudimos guardar el producto. Probá de nuevo.";
+  mensajeCodigo(e.message) ??
+  (e.code === "P0001" ? e.message : "No pudimos guardar el producto. Probá de nuevo.");
 
 export async function guardarProducto(d: FormData) {
   const supabase = await comerciante();
@@ -248,7 +253,7 @@ export async function guardarVarios(formularios: [string, string][][]): Promise<
   return { guardados, errores };
 }
 
-export type AccionLote = "sumar" | "fijar" | "precio" | "pausar" | "activar";
+export type AccionLote = "sumar" | "fijar" | "precio" | "margen" | "minimo" | "pausar" | "activar";
 
 // Cambios en bloque sobre los productos tildados: sumar o restar stock,
 // fijar el stock, cambiar el precio en % (redondeado al peso), pausar o activar.
@@ -258,11 +263,20 @@ export async function cambiarEnBloque(ids: number[], accion: AccionLote, valor: 
   if (!lista.length) return { cambiados: 0, salteados: 0, error: "Tildá al menos un producto." };
   if ((accion === "sumar" || accion === "fijar" || accion === "precio") && !Number.isFinite(valor)) return { cambiados: 0, salteados: 0, error: "Poné un número." };
   if (accion === "precio" && (valor <= -90 || valor > 500)) return { cambiados: 0, salteados: 0, error: "El cambio de precio va de -90% a +500%." };
+  if (accion === "margen" && (valor < 0 || valor > 1000)) return { cambiados: 0, salteados: 0, error: "El margen va de 0% a 1000%." };
+  if ((accion === "minimo" || accion === "margen") && !Number.isFinite(valor)) return { cambiados: 0, salteados: 0, error: "Poné un número." };
   // Solo trae productos propios (reglas de la base).
-  const { data: productos, error } = await supabase.from("productos").select("id, modo, stock, precio").in("id", lista);
+  const { data: productos, error } = await supabase.from("productos").select("id, modo, stock, precio, comercio_id").in("id", lista);
   if (error) return { cambiados: 0, salteados: 0, error: "No pudimos leer los productos. Probá de nuevo." };
+  // Precio según el costo: el precio de compra (o el último costo de una compra) + el margen.
+  const costo = new Map<number, number>();
+  if (accion === "margen" && productos?.length) {
+    const { data: costos } = await supabase.rpc("ultimos_costos", { p_comercio: productos[0].comercio_id });
+    for (const c of costos ?? []) if (Number(c.costo_unitario) > 0) costo.set(c.producto_id, Number(c.costo_unitario));
+  }
   let cambiados = 0;
   let salteados = 0;
+  let primerError: string | undefined;
   for (const p of productos ?? []) {
     let cambios: TablesUpdate<"productos"> | null = null;
     if (accion === "pausar") cambios = { activo: false };
@@ -270,16 +284,22 @@ export async function cambiarEnBloque(ids: number[], accion: AccionLote, valor: 
     else if (accion === "fijar") cambios = { modo: "exacto", stock: Math.max(0, Math.round(valor)), semaforo: null };
     else if (accion === "sumar") cambios = { modo: "exacto", stock: Math.max(0, (p.modo === "exacto" ? (p.stock ?? 0) : 0) + Math.round(valor)), semaforo: null };
     else if (accion === "precio") cambios = p.precio == null ? null : { precio: Math.max(0, Math.round(p.precio * (1 + valor / 100))) };
+    else if (accion === "margen") cambios = costo.has(p.id) ? { precio: Math.round(costo.get(p.id)! * (1 + valor / 100)) } : null;
+    else if (accion === "minimo") cambios = { stock_minimo: Math.max(0, Math.min(99999, Math.round(valor))) };
     if (!cambios) {
       salteados++;
       continue;
     }
     const { error: e } = await supabase.from("productos").update(cambios).eq("id", p.id);
-    if (e) salteados++;
-    else cambiados++;
+    if (e) {
+      salteados++;
+      primerError ??= errorProducto(e);
+      // Sin código no va a poder con ninguno: se corta acá.
+      if (mensajeCodigo(e.message)) break;
+    } else cambiados++;
   }
   refresh();
-  return { cambiados, salteados };
+  return { cambiados, salteados, ...(primerError && !cambiados ? { error: primerError } : {}) };
 }
 
 // "Sigue igual": confirma el stock sin cambiarlo, para que no aparezca "Stock sin confirmar".
@@ -443,7 +463,7 @@ export async function refrescarPanel() {
   refresh();
 }
 
-export type ResultadoImportacion = { error?: string; agregados?: number; actualizados?: number; proveedoresNuevos?: string[]; conProveedor?: number };
+export type ResultadoImportacion = { error?: string; agregados?: number; actualizados?: number; proveedoresNuevos?: string[]; conProveedor?: number; conCosto?: number };
 
 // Carga masiva desde la planilla (ya interpretada en el navegador con
 // lib/importar.ts). Agrega los productos nuevos y actualiza los que ya
@@ -466,6 +486,7 @@ export async function importarProductos(comercioId: number, filas: FilaProducto[
       marca: corto(f.marca, 80),
       medida: corto(f.medida, 60),
       material: corto(f.material, 60),
+      color: corto(f.color, 40),
       grupo: corto(f.grupo, 120),
       descripcion: corto(f.descripcion, 1000),
       proveedor: corto(f.proveedor, 80),
@@ -473,6 +494,8 @@ export async function importarProductos(comercioId: number, filas: FilaProducto[
       modo: MODOS.includes(f.modo as string) ? (f.modo as Enum<"modo_stock">) : undefined,
       stock: typeof f.stock === "number" && f.stock >= 0 && f.stock < 1e6 ? Math.floor(f.stock) : null,
       semaforo: SEMAFOROS.includes(f.semaforo as string) ? (f.semaforo as Enum<"semaforo">) : null,
+      costo: typeof f.costo === "number" && f.costo >= 0 && f.costo < 1e9 ? Math.round(f.costo * 100) / 100 : null,
+      minimo: typeof f.minimo === "number" && f.minimo >= 0 && f.minimo <= 99999 ? Math.round(f.minimo) : f.minimo === null ? null : undefined,
     }))
     .filter((f) => f.nombre);
 
@@ -525,6 +548,8 @@ export async function importarProductos(comercioId: number, filas: FilaProducto[
           ...(f.marca ? { marca: f.marca } : {}),
           ...(f.medida ? { medida: f.medida } : {}),
           ...(f.material ? { material: f.material } : {}),
+          ...(f.color ? { color: f.color } : {}),
+          ...(f.minimo !== undefined && f.minimo !== null ? { stock_minimo: f.minimo } : {}),
           ...(f.grupo ? { grupo: f.grupo } : {}),
           ...(f.descripcion ? { descripcion: f.descripcion } : {}),
           // Si la planilla no trae proveedor, queda el que tenía.
@@ -541,6 +566,8 @@ export async function importarProductos(comercioId: number, filas: FilaProducto[
         marca: f.marca,
         medida: f.medida,
         material: f.material,
+        color: f.color,
+        stock_minimo: f.minimo ?? null,
         grupo: f.grupo,
         descripcion: f.descripcion,
         proveedor_id: provDe(f) ?? null,
@@ -553,17 +580,52 @@ export async function importarProductos(comercioId: number, filas: FilaProducto[
     }
   }
 
+  // Precio de costo de cada fila, para guardarlo después como precio de compra.
+  const costoDe = new Map<string, number>();
+  for (const f of limpias) if (f.costo != null) costoDe.set(f.codigo ? `c:${f.codigo}` : `n:${nombreNormal(f.nombre)}`, f.costo);
+  const claveDe = (p: { codigo: string | null; nombre: string }) => (p.codigo && costoDe.has(`c:${p.codigo}`) ? `c:${p.codigo}` : `n:${nombreNormal(p.nombre)}`);
+
+  let creados: { id: number; codigo: string | null; nombre: string }[] = [];
   if (nuevos.length) {
-    const { error } = await supabase.from("productos").insert(nuevos);
+    const { data, error } = await supabase.from("productos").insert(nuevos).select("id, codigo, nombre");
     if (error) return { error: "No pudimos agregar los productos nuevos. Revisá que no haya códigos repetidos y probá de nuevo." };
+    creados = data ?? [];
   }
   let actualizados = 0;
+  let errorCambios: string | undefined;
   for (let i = 0; i < cambios.length; i += 25) {
     const tanda = await Promise.all(cambios.slice(i, i + 25).map((c) => supabase.from("productos").update(c.datos).eq("id", c.id)));
     actualizados += tanda.filter((r) => !r.error).length;
+    const e = tanda.find((r) => r.error)?.error;
+    if (e) {
+      errorCambios ??= errorProducto(e);
+      // Si pide código, ninguno va a pasar: se corta y se pide.
+      if (mensajeCodigo(e.message)) return { error: errorProducto(e), agregados: nuevos.length, actualizados };
+    }
+  }
+  // Precios de compra (costo) de la planilla.
+  let conCosto = 0;
+  if (costoDe.size) {
+    const filasCosto = [
+      ...creados.map((p) => ({ id: p.id, clave: claveDe(p) })),
+      ...cambios.map((c) => {
+        const e = (existentes ?? []).find((x) => x.id === c.id)!;
+        return { id: c.id, clave: claveDe({ codigo: (c.datos.codigo as string | undefined) ?? e.codigo, nombre: (c.datos.nombre as string | undefined) ?? e.nombre }) };
+      }),
+    ]
+      .filter((x) => costoDe.has(x.clave))
+      .map((x) => ({ producto_id: x.id, comercio_id: comercioId, precio: costoDe.get(x.clave)!, actualizado_en: new Date().toISOString() }));
+    for (let i = 0; i < filasCosto.length; i += 500) {
+      const { error } = await supabase.from("precios_compra").upsert(filasCosto.slice(i, i + 500), { onConflict: "producto_id" });
+      if (error) {
+        refresh();
+        return { error: errorProducto(error), agregados: nuevos.length, actualizados };
+      }
+      conCosto += Math.min(500, filasCosto.length - i);
+    }
   }
   refresh();
-  return { agregados: nuevos.length, actualizados, proveedoresNuevos, conProveedor };
+  return { agregados: nuevos.length, actualizados, proveedoresNuevos, conProveedor, conCosto, ...(errorCambios && !actualizados && cambios.length ? { error: errorCambios } : {}) };
 }
 
 // Responder (o cambiar, o borrar con texto vacío) la respuesta a una reseña.
@@ -732,6 +794,7 @@ export async function registrarVenta(
   items: ItemVenta[],
   medio: MedioPago,
   cliente?: number | null, // obligatorio si es fiado: va a la cuenta del cliente
+  absorbido = 0, // lo que el comercio no cobró porque no tenía cambio
 ): Promise<{ numero?: number; total?: number; faltantes?: number; error?: string }> {
   const supabase = await comerciante();
   if (!items.length) return { error: "Agregá al menos un producto." };
@@ -740,7 +803,9 @@ export async function registrarVenta(
     cantidad: Math.max(1, Math.min(9999, Math.round(i.cantidad))),
     precio: i.precio == null || !Number.isFinite(i.precio) ? null : Math.max(0, i.precio),
   }));
-  const { data, error } = await supabase.rpc("registrar_venta", { p_comercio: comercioId, p_items: limpios, p_medio: medio, p_cliente: cliente ?? null });
+  const { data, error } = await supabase.rpc("registrar_venta", { p_comercio: comercioId, p_items: limpios, p_medio: medio, p_cliente: cliente ?? null,
+    p_absorbido: Number.isFinite(absorbido) && absorbido > 0 ? Math.round(absorbido * 100) / 100 : 0,
+  });
   if (error) return { error: explicarError(error, "la venta") };
   refresh();
   const r = data?.[0];

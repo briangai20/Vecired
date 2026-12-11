@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import { useState, useTransition } from "react";
 import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
-import { enlaceWhatsapp } from "@/lib/panel/gestion";
+
 import { cuandoPedido, pedidoVigente, type PedidoAnotado } from "@/lib/panel/pedidos";
 import { anotarPedido, desmarcarPedido } from "../gestion-acciones";
 import { ElegirProveedor, type Proveedor } from "./elegir-proveedor";
@@ -145,7 +146,7 @@ export function PedidoProveedor({
       {!proveedor && bajos.length > 1 ? (
         <div className="mt-3 rounded-xl bg-naranja/8 px-3 py-2 text-sm">
           <p className="font-semibold">¿A quién se los pedís?</p>
-          <p className="text-xs text-marino/65">Elegí el proveedor de cada uno abajo, o de todos juntos acá. Se guarda solo.</p>
+          <p className="text-xs text-marino/65">Elegí el proveedor de todos juntos acá y tocá Guardar, o el de cada uno en la lista de abajo.</p>
           <ElegirProveedor className="mt-1.5" productos={bajos.map((p) => p.id)} proveedores={proveedores} etiqueta="Proveedor de todos estos productos" varios />
         </div>
       ) : null}
@@ -234,15 +235,9 @@ export function PedidoProveedor({
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {elegidos.length ? (
-          <a
-            href={enlaceWhatsapp(proveedor?.whatsapp, texto)}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => anotar(elegidos)}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#25d366] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1ebe5a]"
-          >
+          <BotonWhatsapp telefono={proveedor?.whatsapp} texto={texto} alEnviar={() => anotar(elegidos)} className="inline-flex items-center gap-2 rounded-xl bg-[#25d366] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1ebe5a]">
             Mandar pedido por WhatsApp
-          </a>
+          </BotonWhatsapp>
         ) : (
           <span className="rounded-xl bg-marino/10 px-4 py-2 text-sm font-semibold text-marino/50">Elegí qué pedir</span>
         )}

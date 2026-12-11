@@ -17,24 +17,32 @@ export default async function PaginaMostrador() {
   const estado = estadoSeccion(a, SECCIONES.find((s) => s.id === "mostrador")!);
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
   const conFiado = incluye(a, "gestion");
+  const esDueno = a.rol === "dueno";
   const supabase = await supabaseServidor();
   const ahora = new Date();
-  const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }] = await Promise.all([
+  const hoy = fechaAR(ahora);
+  // Las ventas de los últimos 7 días: las de hoy se listan y todas sirven para buscar una devolución.
+  const hace7 = new Date(new Date(`${hoy}T00:00:00-03:00`).getTime() - 6 * 86_400_000).toISOString();
+  const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }] = await Promise.all([
     paginado((d, h) => supabase
       .from("productos")
-      .select("id, nombre, precio, stock, stock_minimo, modo, codigo, marca, grupo, medida, material, activo")
+      .select("id, nombre, precio, stock, stock_minimo, modo, codigo, marca, grupo, medida, material, color, activo")
       .eq("comercio_id", a.comercio.id)
       .order("nombre").range(d, h)),
     supabase
       .from("ventas")
-      .select("id, numero, total, medio_pago, creada_en, anulada_en, cliente:clientes(nombre), venta_items(nombre, cantidad)")
+      .select("id, numero, total, medio_pago, creada_en, anulada_en, absorbido, autor_id, cliente:clientes(nombre), venta_items(nombre, cantidad), devoluciones(total)")
       .eq("comercio_id", a.comercio.id)
-      .gte("creada_en", `${fechaAR(ahora)}T00:00:00-03:00`)
+      .gte("creada_en", hace7)
       .order("creada_en", { ascending: false })
-      .limit(200),
-    conFiado ? paginado((d, h) => supabase.from("clientes").select("id, nombre, limite, telefono").eq("comercio_id", a.comercio.id).order("nombre").range(d, h)) : Promise.resolve({ data: [] }),
+      .limit(600),
+    // El cliente se puede elegir con cualquier medio de pago (los saldos, solo con fiado).
+    paginado((d, h) => supabase.from("clientes").select("id, nombre, limite, telefono").eq("comercio_id", a.comercio.id).order("nombre").range(d, h)),
     conFiado ? paginado((d, h) => supabase.from("saldos_clientes").select("cliente_id, saldo").eq("comercio_id", a.comercio.id).order("cliente_id").range(d, h)) : Promise.resolve({ data: [] }),
+    // Quién vendió: solo lo ve el dueño.
+    esDueno ? supabase.rpc("personas_comercio", { p_comercio: a.comercio.id }) : Promise.resolve({ data: [] }),
   ]);
+  const nombreDe = new Map((personas ?? []).map((p) => [p.usuario_id, p.nombre]));
   const saldo = new Map((saldos ?? []).map((s) => [s.cliente_id, Number(s.saldo)]));
   const hora = (f: string) => new Date(f).toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit" });
   return (
@@ -49,6 +57,7 @@ export default async function PaginaMostrador() {
           comercioNombre={a.comercio.nombre}
           puedeAnular={puede(a, "productos")}
           conFiado={conFiado}
+          verVendedor={esDueno}
           clientes={(clientes ?? []).map((c) => ({ id: c.id, nombre: c.nombre, limite: c.limite == null ? null : Number(c.limite), saldo: saldo.get(c.id) ?? 0, telefono: c.telefono }))}
           productos={(productos ?? []).map((p) => ({
             id: p.id,
@@ -59,7 +68,11 @@ export default async function PaginaMostrador() {
             exacto: p.modo === "exacto",
             codigo: p.codigo,
             grupo: p.grupo,
-            texto: [p.nombre, p.marca, p.codigo, p.grupo, p.medida, p.material].filter(Boolean).join(" "),
+            marca: p.marca,
+            medida: p.medida,
+            color: p.color,
+            material: p.material,
+            texto: [p.nombre, p.marca, p.codigo, p.grupo, p.medida, p.material, p.color].filter(Boolean).join(" "),
             activo: p.activo,
           }))}
           ventasHoy={(ventas ?? []).map(
@@ -71,6 +84,11 @@ export default async function PaginaMostrador() {
               hora: hora(v.creada_en),
               anulada: !!v.anulada_en,
               cliente: v.cliente?.nombre ?? null,
+              fecha: fechaAR(new Date(v.creada_en)),
+              hoy: fechaAR(new Date(v.creada_en)) === hoy,
+              absorbido: Number(v.absorbido) || 0,
+              devuelto: (v.devoluciones ?? []).reduce((t, d) => t + Number(d.total), 0),
+              vendedor: esDueno && v.autor_id ? (nombreDe.get(v.autor_id) ?? "Otra cuenta") : null,
               detalle: (v.venta_items ?? []).map((i) => `${i.cantidad} × ${i.nombre}`).join(", "),
             }),
           )}

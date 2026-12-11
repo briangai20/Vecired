@@ -20,6 +20,18 @@ describe("cuentaTurno", () => {
     expect(c).toMatchObject({ vendido: 1800, fiado: 300, cobrado: 200, entradas: 50, salidas: 500, entro: 1250, efectivo: 750 });
   });
 
+  it("lo absorbido por falta de cambio no entra a la caja", () => {
+    const c = cuentaTurno({
+      ventas: [{ total: 1050, medio_pago: "efectivo", absorbido: 50 }],
+      cobros: [],
+      movimientos: [{ tipo: "absorbido", monto: 20, medio_pago: "efectivo", concepto: "sin cambio" } as never],
+    });
+    expect(c.absorbido).toBe(70);
+    expect(c.efectivo).toBe(980);
+    expect(c.entro).toBe(980);
+    expect(c.vendido).toBe(1050);
+  });
+
   it("lo fiado no entra a la caja", () => {
     const c = cuentaTurno({ ventas: [{ total: 800, medio_pago: "fiado" }], cobros: [], movimientos: [] });
     expect(c.porMedio).toEqual({});
@@ -34,7 +46,7 @@ describe("cuentaTurno", () => {
   });
 
   it("sin movimientos da todo en cero", () => {
-    expect(cuentaTurno({ ventas: [], cobros: [], movimientos: [] })).toEqual({ porMedio: {}, vendido: 0, fiado: 0, cobrado: 0, entradas: 0, salidas: 0, devuelto: 0, entro: 0, efectivo: 0 });
+    expect(cuentaTurno({ ventas: [], cobros: [], movimientos: [] })).toEqual({ porMedio: {}, vendido: 0, fiado: 0, cobrado: 0, entradas: 0, salidas: 0, devuelto: 0, absorbido: 0, entro: 0, efectivo: 0 });
   });
 });
 

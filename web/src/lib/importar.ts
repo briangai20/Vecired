@@ -19,6 +19,7 @@ export type FilaProducto = {
   marca: string | null;
   medida?: string | null;
   material?: string | null;
+  color?: string | null;
   grupo: string | null;
   descripcion: string | null;
   proveedor?: string | null; // a quién se le compra: sirve para armar los pedidos
@@ -27,6 +28,8 @@ export type FilaProducto = {
   modo?: Enum<"modo_stock">;
   stock?: number | null;
   semaforo?: Enum<"semaforo"> | null;
+  costo?: number | null; // precio de compra (undefined = la planilla no lo trae)
+  minimo?: number | null; // stock mínimo para avisar
 };
 
 export type ResultadoLectura = { filas: FilaProducto[]; errores: string[] };
@@ -35,7 +38,7 @@ export const MAX_FILAS = 2000;
 
 // Datos que se pueden sacar de una columna. "costo" y "margen" sirven para
 // calcular el precio de venta cuando la planilla no lo trae.
-export type Dato = "codigo" | "nombre" | "marca" | "medida" | "material" | "grupo" | "descripcion" | "precio" | "costo" | "margen" | "stock" | "proveedor";
+export type Dato = "codigo" | "nombre" | "marca" | "medida" | "material" | "color" | "grupo" | "descripcion" | "precio" | "costo" | "margen" | "stock" | "minimo" | "proveedor";
 export type Mapa = Partial<Record<Dato, number>>; // índice de columna
 
 export type Tabla = {
@@ -62,8 +65,10 @@ const SINONIMOS: Record<Dato, string[]> = {
   nombre: ["nombre", "producto", "produto", "productos", "nombre del producto", "articulo", "articulos", "item", "detalle"],
   marca: ["marca", "fabricante"],
   proveedor: ["proveedor", "proveedores", "distribuidor", "distribuidora", "prov", "mayorista", "se compra a", "comprar a"],
-  medida: ["medida", "medidas", "tamano", "talle", "dimension", "dimensiones", "calibre", "largo"],
+  medida: ["medida", "medidas", "tamano", "talle", "talles", "talla", "dimension", "dimensiones", "calibre", "largo"],
   material: ["material", "materiales", "composicion"],
+  color: ["color", "colores", "tono", "colour"],
+  minimo: ["minimo", "stock minimo", "stock min", "min", "minimo stock", "punto de pedido", "punto de reposicion", "alerta"],
   grupo: ["grupo", "variantes", "grupo de variantes", "familia"],
   descripcion: ["descripcion", "descripcion del producto", "descripcion del articulo", "observaciones", "comentario", "caracteristicas"],
   precio: ["precio", "precio venta", "precio de venta", "precio final", "precio al publico", "precio publico", "pvp", "venta", "precio unitario", "importe", "valor", "precio lista"],
@@ -116,11 +121,8 @@ function mapear(titulos: string[]): Mapa {
     mapa.nombre = mapa.descripcion;
     delete mapa.descripcion;
   }
-  // Con precio de venta no hace falta calcularlo.
-  if (mapa.precio !== undefined) {
-    delete mapa.costo;
-    delete mapa.margen;
-  }
+  // Con precio de venta no hace falta calcularlo (el costo se carga igual como precio de compra).
+  if (mapa.precio !== undefined) delete mapa.margen;
   return mapa;
 }
 
@@ -281,6 +283,7 @@ export function interpretarPlanilla(matriz: Celda[][], tabla: Tabla, mapa: Mapa 
       marca: texto(dato("marca")).slice(0, 80) || null,
       medida: texto(dato("medida")).slice(0, 60) || null,
       material: texto(dato("material")).slice(0, 60) || null,
+      color: texto(dato("color")).slice(0, 40) || null,
       grupo: texto(dato("grupo")).slice(0, 120) || null,
       descripcion: texto(dato("descripcion")).slice(0, 1000) || null,
       ...(mapa.proveedor !== undefined ? { proveedor: texto(dato("proveedor")).replace(/\s+/g, " ").slice(0, 80) || null } : {}),
@@ -302,6 +305,21 @@ export function interpretarPlanilla(matriz: Celda[][], tabla: Tabla, mapa: Mapa 
           errores.push(`Fila ${n} (${nombre}): no pudimos calcular el precio con costo "${texto(dato("costo"))}" y margen "${texto(dato("margen"))}" (lo dejamos "A consultar").`);
         }
       }
+    }
+
+    // El precio de costo se guarda como precio de compra del producto.
+    if (mapa.costo !== undefined) {
+      const c = leerPrecio(dato("costo"));
+      if (c === "error") {
+        errores.push(`Fila ${n} (${nombre}): el costo "${texto(dato("costo"))}" no es un número (no lo cargamos).`);
+        fila.costo = null;
+      } else fila.costo = c;
+    }
+    if (mapa.minimo !== undefined) {
+      const t = texto(dato("minimo"));
+      const m = typeof dato("minimo") === "number" ? Number(dato("minimo")) : Number(t.replace(",", "."));
+      if (t && (!Number.isFinite(m) || m < 0)) errores.push(`Fila ${n} (${nombre}): el mínimo "${t}" no es un número (no lo cargamos).`);
+      else fila.minimo = t ? Math.round(m) : null;
     }
 
     if (mapa.stock !== undefined) {

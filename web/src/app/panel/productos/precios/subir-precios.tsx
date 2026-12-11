@@ -1,5 +1,6 @@
 "use client";
 
+import { useConCodigo } from "@/components/panel/codigo";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { plata } from "@/lib/formato";
@@ -51,6 +52,7 @@ export function SubirPrecios({
   const [paraEtiquetas, setParaEtiquetas] = useState(0);
   const [deshacer, setDeshacer] = useState<{ id: number; precio: number }[] | null>(null);
   const [trabajando, empezar] = useTransition();
+  const conCodigo = useConCodigo();
 
   const grupos = [...new Set(productos.map((p) => p.grupo).filter(Boolean))].sort((x, y) => x.localeCompare(y, "es"));
   const marcas = [...new Set(productos.map((p) => p.marca).filter(Boolean))].sort((x, y) => x.localeCompare(y, "es"));
@@ -88,7 +90,7 @@ export function SubirPrecios({
   function guardar(lista: { id: number; precio: number }[], esDeshacer = false) {
     setAviso(null);
     empezar(async () => {
-      const r = await cambiarPrecios(lista);
+      const r = await conCodigo(() => cambiarPrecios(lista));
       if (r.error) {
         setAviso({ texto: r.error, error: true });
         if (!esDeshacer && r.antes?.length) setDeshacer(r.antes);

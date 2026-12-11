@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import { BotonEnviar } from "@/components/boton-enviar";
 import { borrarProveedor } from "../../../gestion-acciones";
 import { plataExacta } from "@/lib/formato";
-import { enlaceWhatsapp, textoDias } from "@/lib/panel/gestion";
-import { CampoPrecio } from "../../campo-precio";
+import { textoDias } from "@/lib/panel/gestion";
+import { VerMas } from "@/components/panel/ver-mas";
+import { BarraGuardar, CampoPrecio, usePreciosPendientes } from "../../campo-precio";
 import { FormProveedor, type Proveedor } from "../../form-proveedor";
 
 type Producto = { id: number; nombre: string; codigo: string | null; precio: number | null; actualizado: string | null };
@@ -15,6 +17,7 @@ type Producto = { id: number; nombre: string; codigo: string | null; precio: num
 export function FichaProveedor({ comercio, proveedor: pv, productos }: { comercio: string; proveedor: Proveedor; productos: Producto[] }) {
   const [editando, setEditando] = useState(false);
   const conPrecio = productos.filter((p) => p.precio != null);
+  const pendientes = usePreciosPendientes(productos);
 
   return (
     <>
@@ -26,21 +29,20 @@ export function FichaProveedor({ comercio, proveedor: pv, productos }: { comerci
           </div>
           <div className="flex flex-wrap gap-2">
             {pv.whatsapp ? (
-              <a
-                href={enlaceWhatsapp(pv.whatsapp, `Hola${pv.contacto ? ` ${pv.contacto}` : ""}, te escribo de ${comercio}.`)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-xl bg-[#25d366] px-4 py-2 text-sm font-semibold text-white"
-              >
+              <BotonWhatsapp telefono={pv.whatsapp} texto={`Hola${pv.contacto ? ` ${pv.contacto}` : ""}, te escribo de ${comercio}.`} className="rounded-xl bg-[#25d366] px-4 py-2 text-sm font-semibold text-white">
                 WhatsApp
-              </a>
+              </BotonWhatsapp>
             ) : null}
             <button
               type="button"
-              onClick={() => setEditando((e) => !e)}
+              onClick={() => {
+                if (editando && pendientes.cuantos && !confirm("Tenés precios sin guardar. ¿Salir sin guardarlos?")) return;
+                if (editando) pendientes.descartar();
+                setEditando((e) => !e);
+              }}
               className={`rounded-xl px-4 py-2 text-sm font-semibold ${editando ? "boton" : "border border-marino/20 hover:bg-marino/5"}`}
             >
-              {editando ? "Listo" : "Editar"}
+              {editando ? "Terminar de editar" : "Editar"}
             </button>
           </div>
         </div>
@@ -81,9 +83,9 @@ export function FichaProveedor({ comercio, proveedor: pv, productos }: { comerci
             {productos.length} {productos.length === 1 ? "producto" : "productos"} · {conPrecio.length} con precio de compra
           </p>
         </div>
-        {editando ? <p className="mt-1 text-xs text-marino/60">Escribí el precio de compra y se guarda solo al pasar al siguiente.</p> : null}
+        {editando ? <p className="mt-1 text-xs text-marino/60">Escribí los precios de compra y tocá “Guardar cambios” abajo.</p> : null}
         {productos.length ? (
-          <ul className="mt-2 divide-y divide-marino/10">
+          <VerMas inicial={30} paso={30} className="mt-2 divide-y divide-marino/10">
             {productos.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                 <span className="min-w-0">
@@ -91,18 +93,19 @@ export function FichaProveedor({ comercio, proveedor: pv, productos }: { comerci
                   {p.codigo ? <span className="text-xs text-marino/60">{p.codigo}</span> : null}
                 </span>
                 {editando ? (
-                  <CampoPrecio key={`${p.id}-${p.precio}`} producto={p.id} nombre={p.nombre} precio={p.precio} />
+                  <CampoPrecio producto={p.id} nombre={p.nombre} precio={p.precio} pendientes={pendientes} />
                 ) : (
                   <span className={`shrink-0 font-bold ${p.precio == null ? "font-normal text-marino/40" : ""}`}>{p.precio == null ? "sin precio" : plataExacta(p.precio)}</span>
                 )}
               </li>
             ))}
-          </ul>
+          </VerMas>
         ) : (
           <p className="mt-2 text-sm text-marino/65">
             Todavía no tiene productos asignados. Asignáselos en Qué reponer → “Mínimos y proveedores”, o con la columna “Proveedor” al cargar tu planilla.
           </p>
         )}
+        <BarraGuardar pendientes={pendientes} />
       </section>
     </>
   );

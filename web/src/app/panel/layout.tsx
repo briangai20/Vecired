@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { LogoVeciRed } from "@/components/logo";
 import { AvisosComercio } from "@/components/panel/avisos-comercio";
+import { ProveedorCodigo } from "@/components/panel/codigo";
 import { MarcoPanel } from "@/components/panel/marco";
 import type { SeccionMenu } from "@/components/panel/menu-panel";
 import { accesoPanel, estadoSeccion, NOMBRE_ROL, puede } from "@/lib/panel/acceso";
@@ -34,7 +35,7 @@ async function Marco({ children }: { children: React.ReactNode }) {
   }
   const { acceso } = r;
   const supabase = await supabaseServidor();
-  const [{ count: pendientes }, { count: preguntas }, { count: resenas }, reponer, { count: vencen }] = await Promise.all([
+  const [{ count: pendientes }, { count: preguntas }, { count: resenas }, reponer, { count: vencen }, { data: codigos }] = await Promise.all([
     supabase.from("reservas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).eq("estado", "pendiente"),
     supabase.from("preguntas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).is("respuesta", null).is("respuesta_borrada_en", null),
     supabase.from("resenas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).is("respuesta", null).is("respuesta_borrada_en", null),
@@ -44,7 +45,10 @@ async function Marco({ children }: { children: React.ReactNode }) {
     puede(acceso, "productos")
       ? supabase.from("vencimientos").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).is("retirado_en", null).lte("vence", sumarDias(hoyAR().fecha, DIAS_AVISO))
       : { count: 0 },
+    // ¿El comercio tiene códigos de autorización? (supabase/44_codigos_registro_y_caja.sql)
+    supabase.rpc("estado_codigos", { p_comercio: acceso.comercio.id }),
   ]);
+  const hayCodigos = !!(codigos as { dueno?: boolean; encargado?: boolean } | null)?.dueno || !!(codigos as { encargado?: boolean } | null)?.encargado;
   const secciones: SeccionMenu[] = SECCIONES.map((s) => ({
     ...s,
     disponible: estadoSeccion(acceso, s),
@@ -55,7 +59,9 @@ async function Marco({ children }: { children: React.ReactNode }) {
       <div className="print:hidden">
         <AvisosComercio comercio={acceso.comercio} />
       </div>
-      {children}
+      <ProveedorCodigo hayCodigos={hayCodigos} puedeConfigurar={acceso.rol === "dueno"}>
+        {children}
+      </ProveedorCodigo>
     </MarcoPanel>
   );
 }

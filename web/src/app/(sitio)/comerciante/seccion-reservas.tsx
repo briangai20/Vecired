@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import type { Enum } from "@/lib/supabase/tipos";
 import { enlaceWhatsapp } from "@/lib/whatsapp";
+import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import { cambiarReserva, marcarNoVino, ofrecerAlternativas } from "./acciones";
 import { CancelarReprogramada } from "./cancelar-reprogramada";
 import { BotonesReserva, ConfirmarRetiro, EstadoReserva, ReservaEnVivo, SiEstado } from "./reserva-en-vivo";
@@ -229,7 +230,8 @@ function Cliente({
   comercio: string;
 }) {
   const nombre = comprador?.nombre || "Cliente";
-  const whatsapp = enlaceWhatsapp(comprador?.telefono, `Hola ${nombre.split(" ")[0]}, te escribimos de ${comercio} por tu reserva de "${producto}" en VeciRed.`);
+  const whatsapp = enlaceWhatsapp(comprador?.telefono);
+  const mensaje = `Hola ${nombre.split(" ")[0]}, te escribimos de ${comercio} por tu reserva de "${producto}" en VeciRed.`;
   return (
     <div className="mt-3 flex items-center gap-3 rounded-xl bg-(--t-capa) p-3">
       <FotoPerfil url={comprador?.foto_url} nombre={nombre} className="h-12 w-12 text-base" />
@@ -239,9 +241,9 @@ function Cliente({
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-(--t-suave)">
             <span>{comprador.telefono}</span>
             {whatsapp ? (
-              <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-(--t-borde) px-3 py-1.5 font-medium text-(--t-texto) transition hover:border-(--t-borde-fuerte) hover:bg-(--t-capa-2)">
+              <BotonWhatsapp telefono={comprador.telefono} texto={mensaje} titulo={`Mensaje para ${nombre.split(" ")[0]}`} className="rounded-lg border border-(--t-borde) px-3 py-1.5 font-medium text-(--t-texto) transition hover:border-(--t-borde-fuerte) hover:bg-(--t-capa-2)">
                 WhatsApp
-              </a>
+              </BotonWhatsapp>
             ) : null}
             <a href={`tel:${comprador.telefono.replace(/[^\d+]/g, "")}`} className="rounded-lg border border-(--t-borde) px-3 py-1.5 font-medium text-(--t-texto) transition hover:border-(--t-borde-fuerte) hover:bg-(--t-capa-2)">
               Llamar

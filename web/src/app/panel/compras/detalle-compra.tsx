@@ -1,5 +1,6 @@
 "use client";
 
+import { useConCodigo } from "@/components/panel/codigo";
 import { useState, useTransition } from "react";
 import { plataExacta } from "@/lib/formato";
 import { FACTURA_VACIA, nombreComprobante, nombrePago, tieneFactura, type DatosFactura } from "@/lib/panel/factura";
@@ -140,12 +141,13 @@ function EditarFactura({ compra: c, listo }: { compra: Compra; listo: () => void
   const [remito, setRemito] = useState(c.remito ?? "");
   const [error, setError] = useState<string | null>(null);
   const [guardando, empezar] = useTransition();
+  const conCodigo = useConCodigo();
 
   function guardar() {
     setError(null);
     empezar(async () => {
       try {
-        const r = await guardarFactura(c.id, remito, datos);
+        const r = await conCodigo(() => guardarFactura(c.id, remito, datos));
         if (r.error) setError(r.error);
         else listo();
       } catch {

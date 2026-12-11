@@ -1,5 +1,6 @@
 "use client";
 
+import { useConCodigo } from "@/components/panel/codigo";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { coincideAprox, coincideExacto, corregir, palabrasBuscadas, palabrasDe, vocabulario } from "@/lib/busqueda";
 import { cambiarEnBloque, guardarVarios, type AccionLote } from "./acciones";
@@ -8,12 +9,14 @@ const ACCIONES: { valor: AccionLote; texto: string; numero?: string }[] = [
   { valor: "sumar", texto: "Sumar/restar stock", numero: "Unidades (ej.: 10 o -5)" },
   { valor: "fijar", texto: "Fijar stock", numero: "Unidades" },
   { valor: "precio", texto: "Precio en %", numero: "% (ej.: 10 o -5)" },
+  { valor: "margen", texto: "Precio = costo + margen", numero: "% de ganancia sobre el costo (ej.: 40)" },
+  { valor: "minimo", texto: "Stock mínimo (para avisar)", numero: "Mínimo" },
   { valor: "pausar", texto: "Pausar (ocultar)" },
   { valor: "activar", texto: "Activar (mostrar)" },
 ];
 
 // Lo que va escrito adentro del campo del número (en el celular no entra la etiqueta).
-const PISTA: Partial<Record<AccionLote, string>> = { sumar: "±10", fijar: "Cant.", precio: "±%" };
+const PISTA: Partial<Record<AccionLote, string>> = { sumar: "±10", fijar: "Cant.", precio: "±%", margen: "%", minimo: "Mín." };
 
 const DE_A = 20; // productos que se muestran al principio (después, "Ver más")
 
@@ -36,6 +39,7 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
   const [valor, setValor] = useState("");
   const [aviso, setAviso] = useState<{ texto: string; error?: boolean } | null>(null);
   const [trabajando, empezar] = useTransition();
+  const conCodigo = useConCodigo();
   const [texto, setTexto] = useState("");
   const [filtros, setFiltros] = useState<Filtros>(SIN_FILTROS);
   const [cuantos, setCuantos] = useState(DE_A);
@@ -97,11 +101,11 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
     if (pide && (valor.trim() === "" || !Number.isFinite(numero))) return setAviso({ texto: "Poné un número.", error: true });
     setAviso(null);
     empezar(async () => {
-      const r = await cambiarEnBloque(ids, accion, numero);
+      const r = await conCodigo(() => cambiarEnBloque(ids, accion, numero));
       if (r.error) return setAviso({ texto: r.error, error: true });
       tildarTodos(false);
       setValor("");
-      setAviso({ texto: `Listo: ${r.cambiados} ${r.cambiados === 1 ? "producto cambiado" : "productos cambiados"}${r.salteados ? ` (${r.salteados} sin precio o sin cambios)` : ""}.` });
+      setAviso({ texto: `Listo: ${r.cambiados} ${r.cambiados === 1 ? "producto cambiado" : "productos cambiados"}${r.salteados ? ` (${r.salteados} ${accion === "margen" ? "sin precio de compra" : "sin precio o sin cambios"})` : ""}.` });
     });
   }
 
@@ -111,7 +115,7 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
     setAviso(null);
     empezar(async () => {
       const datos = forms.map((f) => [...new FormData(f).entries()].filter((e): e is [string, string] => typeof e[1] === "string"));
-      const r = await guardarVarios(datos);
+      const r = await conCodigo(() => guardarVarios(datos), (x) => x.errores.find((e) => e.includes("🔒")));
       for (const f of forms) delete f.dataset.cambiado;
       contar();
       setAviso(

@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BotonEnviar } from "@/components/boton-enviar";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
 import { cuantoPedir, hayQueReponer, hoyAR, textoDias } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
-import { minimoParaTodos } from "../gestion-acciones";
 import { ListaMinimos } from "./lista-minimos";
+import { MinimoParaTodos } from "./minimo-todos";
 import { PedidoProveedor } from "./pedido";
 
 export const metadata: Metadata = { title: "Qué reponer" };
@@ -24,14 +23,29 @@ export default async function PaginaReponer() {
   const estado = estadoSeccion(a, SECCIONES.find((s) => s.id === "reponer")!);
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
   const supabase = await supabaseServidor();
-  const [{ data: productos }, { data: proveedores }, { data: compras }, { data: pedidos }] = await Promise.all([
+  const hace30 = new Date(new Date(`${hoyAR().fecha}T00:00:00-03:00`).getTime() - 30 * 86_400_000).toISOString();
+  const [{ data: productos }, { data: proveedores }, { data: compras }, { data: pedidos }, { data: vendidos }] = await Promise.all([
     paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, modo, proveedor_id, activo").eq("comercio_id", a.comercio.id).eq("modo", "exacto").order("nombre").range(d, h)),
     supabase.from("proveedores").select("id, nombre, contacto, whatsapp, dias").eq("comercio_id", a.comercio.id).order("nombre"),
     // La última compra de cada proveedor: al cargarla se borra el "Ya lo pedí".
     supabase.from("compras").select("proveedor_id, creada_en").eq("comercio_id", a.comercio.id).order("creada_en", { ascending: false }).limit(300),
     // "Ya lo pedí" de cada proveedor (lo ve todo el equipo).
     supabase.from("pedidos_proveedor").select("proveedor_id, items, creado_en").eq("comercio_id", a.comercio.id),
+    // Lo vendido en el local en 30 días, para sugerir mínimos solos.
+    paginado((d, h) =>
+      supabase
+        .from("venta_items")
+        .select("producto_id, cantidad, ventas!inner(comercio_id, creada_en, anulada_en)")
+        .eq("ventas.comercio_id", a.comercio.id)
+        .gte("ventas.creada_en", hace30)
+        .is("ventas.anulada_en", null)
+        .not("producto_id", "is", null)
+        .order("id")
+        .range(d, h),
+    ),
   ]);
+  const vendido30 = new Map<number, number>();
+  for (const v of vendidos ?? []) if (v.producto_id) vendido30.set(v.producto_id, (vendido30.get(v.producto_id) ?? 0) + Number(v.cantidad));
   const pedidoDe = new Map((pedidos ?? []).map((p) => [p.proveedor_id, { en: p.creado_en, items: p.items }]));
   const ps = productos ?? [];
   const provs = proveedores ?? [];
@@ -64,21 +78,21 @@ export default async function PaginaReponer() {
         }
       />
 
-      {sinMinimo ? (
-        <div className="caja mb-4 flex flex-wrap items-center gap-3 border-l-4 border-naranja p-4">
+      {ps.length ? (
+        <div className={`caja mb-4 flex flex-wrap items-center gap-3 p-4 ${sinMinimo ? "border-l-4 border-naranja" : ""}`}>
           <p className="min-w-0 flex-1 basis-64 text-sm">
-            <b>{sinMinimo === 1 ? "1 producto no tiene" : `${sinMinimo} productos no tienen`} stock mínimo.</b> Sin mínimo, te avisamos recién cuando se termina; con mínimo,
-            antes.
+            {sinMinimo ? (
+              <>
+                <b>{sinMinimo === 1 ? "1 producto no tiene" : `${sinMinimo} productos no tienen`} stock mínimo.</b> Sin mínimo, te avisamos recién cuando se termina; con
+                mínimo, antes.
+              </>
+            ) : (
+              <>
+                <b>El mismo mínimo para todos.</b> Si preferís, ponéselo a todos los productos de una vez.
+              </>
+            )}
           </p>
-          <form action={minimoParaTodos} className="flex items-center gap-2 text-sm">
-            <label className="flex items-center gap-1.5">
-              Ponerles
-              <input name="minimo" type="number" min={1} max={9999} defaultValue={3} className="campo w-20 py-1.5" />
-            </label>
-            <BotonEnviar enviando="Guardando…" className="boton rounded-xl px-3 py-2 text-sm font-semibold">
-              a todos
-            </BotonEnviar>
-          </form>
+          <MinimoParaTodos sinMinimo={sinMinimo} total={ps.length} />
         </div>
       ) : null}
 
@@ -128,10 +142,10 @@ export default async function PaginaReponer() {
         <details className="caja mt-5 p-4 sm:p-5" open={sinMinimo === ps.length}>
           <summary className="cursor-pointer text-base font-bold">Mínimos y proveedores de cada producto</summary>
           <p className="mt-1 text-sm text-marino/65">
-            El mínimo es la cantidad con la que querés que te avisemos. El proveedor sirve para armar el pedido. Todo se guarda solo, sin tocar ningún botón.
+            El mínimo es la cantidad con la que querés que te avisemos. El proveedor sirve para armar el pedido. Lo que cambies queda marcado y se guarda recién cuando tocás “Guardar cambios”.
           </p>
           <ListaMinimos
-            productos={ps.map((p) => ({ id: p.id, nombre: p.nombre, stock: p.stock ?? 0, minimo: p.stock_minimo, proveedor: p.proveedor_id }))}
+            productos={ps.map((p) => ({ id: p.id, nombre: p.nombre, stock: p.stock ?? 0, minimo: p.stock_minimo, proveedor: p.proveedor_id, vendido30: vendido30.get(p.id) ?? 0 }))}
             proveedores={listaProveedores}
           />
         </details>

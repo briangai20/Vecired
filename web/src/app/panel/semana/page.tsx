@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bloqueado, Dato, Encabezado } from "@/components/panel/partes";
 import { plata } from "@/lib/formato";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
 import { DIAS_FIADO_VIEJO } from "@/lib/panel/fiado";
-import { enlaceWhatsapp, hoyAR } from "@/lib/panel/gestion";
+import { hoyAR } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { lunesDe, nombreSemana, resumenSemana, sumarDias, textoSemana } from "@/lib/panel/semana";
 import { supabaseServidor } from "@/lib/supabase/servidor";
@@ -128,9 +129,9 @@ export default async function PaginaSemana({ searchParams }: { searchParams: Pro
 
       <section className="caja mt-5 space-y-4 p-4 sm:p-5 print:hidden">
         <div className="flex flex-wrap gap-2">
-          <a href={enlaceWhatsapp(null, texto)} target="_blank" rel="noopener noreferrer" className="rounded-xl bg-[#25d366] px-4 py-2.5 text-sm font-semibold text-white">
+          <BotonWhatsapp telefono={null} texto={texto} className="rounded-xl bg-[#25d366] px-4 py-2.5 text-sm font-semibold text-white">
             Mandar por WhatsApp
-          </a>
+          </BotonWhatsapp>
           <BotonImprimir />
         </div>
         {a.rol === "dueno" ? <RecibirPorMail inicial={usuario.user?.user_metadata?.resumen_semanal !== false} mail={usuario.user?.email ?? null} /> : null}

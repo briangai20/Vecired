@@ -4,7 +4,11 @@ import { useActionState, useEffect, useMemo, useRef, useState, useTransition } f
 import { coincideExacto, normalizar, palabrasBuscadas } from "@/lib/busqueda";
 import { plata } from "@/lib/formato";
 import Link from "next/link";
-import { enlaceWhatsapp, MEDIOS, nombreMedio } from "@/lib/panel/gestion";
+import { useRouter } from "next/navigation";
+import { MEDIOS, nombreMedio } from "@/lib/panel/gestion";
+import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
+import { BotonVerMas } from "@/components/panel/ver-mas";
+import { useConCodigo } from "@/components/panel/codigo";
 import { anularVenta, registrarVenta, type ItemVenta, type MedioPago } from "@/app/(sitio)/comerciante/acciones";
 import { guardarCliente } from "@/app/panel/gestion-acciones";
 import { esFaltaDeConexion, idPendiente, sumarPendiente } from "@/lib/panel/ventas-pendientes";
@@ -23,6 +27,10 @@ export type ProductoMostrador = {
   texto: string; // nombre, marca, código… para buscar
   activo: boolean;
   minimo: number | null;
+  marca?: string | null;
+  medida?: string | null; // también el talle
+  color?: string | null;
+  material?: string | null;
 };
 export type VentaHoy = {
   id: number;
@@ -33,13 +41,30 @@ export type VentaHoy = {
   anulada: boolean;
   detalle: string;
   cliente?: string | null;
+  fecha?: string; // AAAA-MM-DD (para separar las de hoy)
+  hoy?: boolean;
+  vendedor?: string | null; // solo se lo pasan al dueño
+  absorbido?: number;
+  devuelto?: number;
 };
 export type ClienteMostrador = { id: number; nombre: string; saldo: number; limite: number | null; telefono?: string | null };
 type Ultima = { numero: number; total: number; medio: MedioPago; lineas: { nombre: string; cantidad: number; precio: number }[]; cliente: { nombre: string; telefono?: string | null } | null };
 
 type Linea = { clave: string; producto?: ProductoMostrador; nombre: string; cantidad: number; precio: number };
 
-const MAX_GRILLA = 240; // con más, se pide escribir para no dibujar miles de botones
+const POR_TANDA = 25; // productos que se ven de entrada (después, "Ver más")
+
+type Orden = "nombre" | "barato" | "caro" | "stock";
+type Filtros = { grupo: string; marca: string; medida: string; color: string; material: string; stock: "" | "con" | "bajo" | "sin"; hasta: string; orden: Orden };
+const SIN_FILTROS: Filtros = { grupo: "", marca: "", medida: "", color: "", material: "", stock: "", hasta: "", orden: "nombre" };
+// Los filtros por característica (se muestran solo si hay al menos dos opciones).
+const CARACTERISTICAS: { k: "grupo" | "marca" | "medida" | "color" | "material"; t: string }[] = [
+  { k: "marca", t: "Marca" },
+  { k: "medida", t: "Talle o medida" },
+  { k: "color", t: "Color" },
+  { k: "material", t: "Material" },
+  { k: "grupo", t: "Variantes" },
+];
 
 // Venta de mostrador: todos los productos a la vista para tocar (o buscar, o
 // leer el código de barras con la pistola), elegir cómo pagó (o fiarle a un
@@ -52,6 +77,7 @@ export function Mostrador({
   clientes,
   puedeAnular = true,
   conFiado = true,
+  verVendedor = false,
 }: {
   comercioId: number;
   comercioNombre: string;
@@ -60,9 +86,17 @@ export function Mostrador({
   clientes: ClienteMostrador[];
   puedeAnular?: boolean; // los empleados no anulan ventas (el dueño y los encargados, sí)
   conFiado?: boolean;
+  verVendedor?: boolean; // solo el dueño ve quién hizo cada venta
 }) {
   const [busca, setBusca] = useState("");
-  const [rubro, setRubro] = useState<string>("");
+  const [filtros, setFiltros] = useState<Filtros>(SIN_FILTROS);
+  const [verFiltros, setVerFiltros] = useState(false);
+  const [cuantos, setCuantos] = useState(POR_TANDA);
+  const [devolver, setDevolver] = useState(false);
+  const [verHoy, setVerHoy] = useState(8);
+  // Lo que el comercio no cobra porque no tiene cambio (queda anotado y lo descuenta la caja).
+  const [absorbido, setAbsorbido] = useState("");
+  const conCodigo = useConCodigo();
   const [lineas, setLineas] = useState<Linea[]>([]);
   const [medio, setMedio] = useState<MedioPago>("efectivo");
   // Con cuánto paga (solo efectivo), para calcular el vuelto.
@@ -82,23 +116,51 @@ export function Mostrador({
   const todosClientes = useMemo(() => [...clientes, ...extraClientes.filter((e) => !clientes.some((c) => c.id === e.id))], [clientes, extraClientes]);
   const cliente = todosClientes.find((c) => c.id === clienteId) ?? null;
 
-  const rubros = useMemo(() => {
-    const cuenta = new Map<string, number>();
-    for (const p of productos) if (p.grupo) cuenta.set(p.grupo, (cuenta.get(p.grupo) ?? 0) + 1);
-    return [...cuenta.entries()].sort((a, b) => a[0].localeCompare(b[0], "es"));
+  // Opciones de cada filtro, con cuántos productos tiene cada una.
+  const opciones = useMemo(() => {
+    const o = {} as Record<(typeof CARACTERISTICAS)[number]["k"], [string, number][]>;
+    for (const { k } of CARACTERISTICAS) {
+      const cuenta = new Map<string, number>();
+      for (const p of productos) {
+        const v = (p[k] ?? "").trim();
+        if (v) cuenta.set(v, (cuenta.get(v) ?? 0) + 1);
+      }
+      o[k] = [...cuenta.entries()].sort((a, b) => a[0].localeCompare(b[0], "es", { numeric: true }));
+    }
+    return o;
   }, [productos]);
+  const filtrosUsados = CARACTERISTICAS.filter(({ k }) => filtros[k]).length + (filtros.stock ? 1 : 0) + (filtros.hasta ? 1 : 0);
 
-  // Todos los productos (los visibles en la web primero), filtrados por lo que se escribe y el rubro.
+  // Todos los productos (los visibles en la web primero), filtrados por lo que se escribe y los filtros.
   const filtrados = useMemo(() => {
     const palabras = palabrasBuscadas(busca);
+    const hasta = Number(filtros.hasta) || 0;
+    const estado = (p: ProductoMostrador) => (!p.exacto ? "con" : (p.stock ?? 0) <= 0 ? "sin" : (p.stock ?? 0) <= (p.minimo ?? 0) ? "bajo" : "con");
     return productos
-      .filter((p) => (!rubro || p.grupo === rubro) && (!palabras.length || coincideExacto(p.texto, palabras)))
-      .sort((a, b) => Number(b.activo) - Number(a.activo) || a.nombre.localeCompare(b.nombre, "es"));
-  }, [busca, rubro, productos]);
-  const enGrilla = filtrados.slice(0, MAX_GRILLA);
+      .filter(
+        (p) =>
+          CARACTERISTICAS.every(({ k }) => !filtros[k] || (p[k] ?? "").trim() === filtros[k]) &&
+          (!filtros.stock || (filtros.stock === "con" ? estado(p) !== "sin" : estado(p) === filtros.stock)) &&
+          (!hasta || (p.precio ?? 0) <= hasta) &&
+          (!palabras.length || coincideExacto(p.texto, palabras)),
+      )
+      .sort((a, b) => {
+        if (filtros.orden === "barato") return (a.precio ?? Infinity) - (b.precio ?? Infinity);
+        if (filtros.orden === "caro") return (b.precio ?? -1) - (a.precio ?? -1);
+        if (filtros.orden === "stock") return (a.exacto ? (a.stock ?? 0) : Infinity) - (b.exacto ? (b.stock ?? 0) : Infinity);
+        return Number(b.activo) - Number(a.activo) || a.nombre.localeCompare(b.nombre, "es");
+      });
+  }, [busca, filtros, productos]);
+  const enLista = filtrados.slice(0, cuantos);
+  const filtrar = <K extends keyof Filtros>(k: K, v: Filtros[K]) => {
+    setFiltros((x) => ({ ...x, [k]: v }));
+    setCuantos(POR_TANDA);
+  };
 
   const total = lineas.reduce((t, l) => t + l.precio * l.cantidad, 0);
-  const vuelto = medio === "efectivo" ? calcularVuelto(total, Number(pagaCon)) : null;
+  const nAbsorbido = Math.max(0, Math.min(total, Number(absorbido.replace(",", ".")) || 0));
+  const aCobrar = total - nAbsorbido;
+  const vuelto = medio === "efectivo" ? calcularVuelto(aCobrar, Number(pagaCon)) : null;
   const unidades = lineas.reduce((t, l) => t + l.cantidad, 0);
   const cantidadDe = (id: number) => lineas.find((l) => l.producto?.id === id)?.cantidad ?? 0;
 
@@ -150,6 +212,7 @@ export function Mostrador({
   function cobrar() {
     if (!lineas.length) return;
     if (medio === "fiado" && !cliente) return setAviso({ tono: "mal", texto: "Para fiar, elegí a qué cliente." });
+    const abs = medio === "fiado" ? 0 : nAbsorbido;
     setAviso(null);
     const items: ItemVenta[] = lineas.map((l) => (l.producto ? { producto: l.producto.id, cantidad: l.cantidad, precio: l.precio } : { nombre: l.nombre, cantidad: l.cantidad, precio: l.precio }));
     // Sin internet (o si se corta al mandarla): queda guardada en este equipo
@@ -178,7 +241,7 @@ export function Mostrador({
     empezar(async () => {
       let r: Awaited<ReturnType<typeof registrarVenta>>;
       try {
-        r = await registrarVenta(comercioId, items, medio, clienteId);
+        r = await conCodigo(() => registrarVenta(comercioId, items, medio, clienteId, abs));
       } catch (e) {
         if (esFaltaDeConexion(e)) return guardarSinConexion(true);
         return setAviso({ tono: "mal", texto: "No pudimos registrar la venta. Probá de nuevo." });
@@ -202,12 +265,13 @@ export function Mostrador({
       setLineas([]);
       setMedio("efectivo");
       setPagaCon("");
+      setAbsorbido("");
       setClienteId(null);
       setAviso({
         tono: "bien",
         texto: `Venta N.º ${String(r.numero ?? "").padStart(5, "0")} registrada: ${plata(r.total ?? 0)}${medio === "fiado" && cliente ? `, fiada a ${cliente.nombre}` : ""}.${
           r.faltantes ? ` Ojo: vendiste ${r.faltantes} ${r.faltantes === 1 ? "unidad" : "unidades"} que no figuraban en el stock: revisá el stock de esos productos.` : ""
-        }${vuelto ? ` Vuelto: ${plata(vuelto)}.` : ""}${bajos.length ? ` Hay que reponer: ${bajos.join(", ")}.` : ""}`,
+        }${abs ? ` El comercio absorbió ${plata(abs)} por no tener cambio (queda anotado en la caja).` : ""}${vuelto ? ` Vuelto: ${plata(vuelto)}.` : ""}${bajos.length ? ` Hay que reponer: ${bajos.join(", ")}.` : ""}`,
       });
       campo.current?.focus();
     });
@@ -217,14 +281,15 @@ export function Mostrador({
     if (!anulando) return;
     const v = anulando;
     empezar(async () => {
-      const r = await anularVenta(v.id);
+      const r = await conCodigo(() => anularVenta(v.id));
       setAnulando(null);
       setUltima(null);
       setAviso(r.error ? { tono: "mal", texto: r.error } : { tono: "bien", texto: `Venta N.º ${String(v.numero).padStart(5, "0")} anulada. El stock volvió.` });
     });
   }
 
-  const hoyValidas = ventasHoy.filter((v) => !v.anulada);
+  const deHoy = ventasHoy.filter((v) => v.hoy !== false);
+  const hoyValidas = deHoy.filter((v) => !v.anulada);
   const totalHoy = hoyValidas.reduce((t, v) => t + v.total, 0);
 
   // Atajos de teclado (en la compu): F2 busca, Alt + número elige cómo pagó,
@@ -260,93 +325,150 @@ export function Mostrador({
       <VentasPendientes comercioId={comercioId} />
       {/* Productos para elegir */}
       <div className="min-w-0">
-        <label className="block text-xs text-(--t-suave)" htmlFor="buscar-mostrador">
-          Tocá un producto para sumarlo, buscalo o leé el código de barras
-        </label>
-        <div className="mt-1 flex gap-2">
-        <input
-          id="buscar-mostrador"
-          ref={campo}
-          type="search"
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
-              e.preventDefault();
-              enter();
-            } else if (e.key === "Escape" && busca) {
-              e.preventDefault();
-              setBusca("");
-            }
-          }}
-          aria-keyshortcuts="F2"
-          autoComplete="off"
-          placeholder="Nombre, marca o código…"
-          className="campo min-w-0 flex-1 text-base"
-        />
-        <BotonLector onCodigo={porCamara} className="flex shrink-0 items-center gap-1.5 rounded-xl border border-marino/20 bg-white px-3 text-sm font-semibold text-marino hover:bg-marino/5" />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="block text-xs text-(--t-suave)" htmlFor="buscar-mostrador">
+            Tocá un producto para sumarlo, buscalo o leé el código de barras
+          </label>
+          <button
+            type="button"
+            onClick={() => setDevolver(!devolver)}
+            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${devolver ? "border-[#c92a2a] bg-[#c92a2a]/10 text-[#a61e1e]" : "border-(--t-borde) hover:bg-(--t-capa-2)"}`}
+          >
+            ↩ Devolución de un producto
+          </button>
         </div>
-        {rubros.length > 1 ? (
-          <div className="sin-barra -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1" role="radiogroup" aria-label="Rubro">
-            {[["", `Todos (${productos.length})`] as const, ...rubros.map(([r, n]) => [r, `${r} (${n})`] as const)].map(([r, t]) => (
-              <button
-                key={r || "todos"}
-                type="button"
-                role="radio"
-                aria-checked={rubro === r}
-                onClick={() => setRubro(r)}
-                className={`shrink-0 rounded-full border px-3 py-1 text-xs whitespace-nowrap transition ${rubro === r ? "border-marino bg-marino font-semibold text-white" : "border-(--t-borde) hover:bg-(--t-capa-2)"}`}
-              >
+        {devolver ? <BuscarParaDevolver ventas={ventasHoy} alCerrar={() => setDevolver(false)} /> : null}
+        <div className="mt-1 flex gap-2">
+          <input
+            id="buscar-mostrador"
+            ref={campo}
+            type="search"
+            value={busca}
+            onChange={(e) => {
+              setBusca(e.target.value);
+              setCuantos(POR_TANDA);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
+                e.preventDefault();
+                enter();
+              } else if (e.key === "Escape" && busca) {
+                e.preventDefault();
+                setBusca("");
+              }
+            }}
+            aria-keyshortcuts="F2"
+            autoComplete="off"
+            placeholder="Nombre, marca, talle, color o código…"
+            className="campo min-w-0 flex-1 text-base"
+          />
+          <button
+            type="button"
+            onClick={() => setVerFiltros(!verFiltros)}
+            aria-expanded={verFiltros}
+            className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold ${verFiltros || filtrosUsados ? "border-naranja-vivo bg-naranja/15 text-marino" : "border-marino/20 bg-white text-marino hover:bg-marino/5"}`}
+          >
+            Filtros{filtrosUsados ? ` (${filtrosUsados})` : ""}
+          </button>
+          <BotonLector onCodigo={porCamara} className="flex shrink-0 items-center gap-1.5 rounded-xl border border-marino/20 bg-white px-3 text-sm font-semibold text-marino hover:bg-marino/5" />
+        </div>
+
+        {verFiltros ? (
+          <div className="mt-2 grid grid-cols-2 gap-2 rounded-2xl border border-(--t-borde) bg-(--t-hundido) p-3 text-xs sm:grid-cols-3 lg:grid-cols-4">
+            {CARACTERISTICAS.filter(({ k }) => opciones[k].length > 1 || filtros[k]).map(({ k, t }) => (
+              <label key={k} className="min-w-0">
                 {t}
-              </button>
+                <select value={filtros[k]} onChange={(e) => filtrar(k, e.target.value)} className="campo mt-1 py-1.5">
+                  <option value="">Todos</option>
+                  {opciones[k].map(([v, n]) => (
+                    <option key={v} value={v}>
+                      {v} ({n})
+                    </option>
+                  ))}
+                </select>
+              </label>
             ))}
+            <label className="min-w-0">
+              Stock
+              <select value={filtros.stock} onChange={(e) => filtrar("stock", e.target.value as Filtros["stock"])} className="campo mt-1 py-1.5">
+                <option value="">Todos</option>
+                <option value="con">Con stock</option>
+                <option value="bajo">Por debajo del mínimo</option>
+                <option value="sin">Sin stock</option>
+              </select>
+            </label>
+            <label className="min-w-0">
+              Precio hasta
+              <input value={filtros.hasta} onChange={(e) => filtrar("hasta", e.target.value.replace(/\D/g, "").slice(0, 9))} inputMode="numeric" placeholder="$" className="campo mt-1 py-1.5" />
+            </label>
+            <label className="min-w-0">
+              Ordenar
+              <select value={filtros.orden} onChange={(e) => filtrar("orden", e.target.value as Orden)} className="campo mt-1 py-1.5">
+                <option value="nombre">Por nombre</option>
+                <option value="barato">Más baratos primero</option>
+                <option value="caro">Más caros primero</option>
+                <option value="stock">Menos stock primero</option>
+              </select>
+            </label>
+            {filtrosUsados || filtros.orden !== "nombre" ? (
+              <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="self-end py-2 text-left font-semibold underline">
+                Sacar filtros
+              </button>
+            ) : null}
           </div>
         ) : null}
 
         {productos.length ? (
-          <div className="mt-3 max-h-[34rem] overflow-x-hidden overflow-y-auto rounded-2xl border border-(--t-borde) bg-(--t-hundido) p-2 pt-3 xl:max-h-[calc(100vh-17rem)]">
-            {enGrilla.length ? (
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
-                {enGrilla.map((p) => {
+          <div className="mt-3">
+            <p className="mb-1.5 text-xs text-(--t-suave)">
+              {filtrados.length === productos.length ? `${productos.length} productos` : `${filtrados.length} de ${productos.length} productos`}
+            </p>
+            {enLista.length ? (
+              <ul className="divide-y divide-(--t-borde) overflow-hidden rounded-2xl border border-(--t-borde) bg-white">
+                {enLista.map((p) => {
                   const lleva = cantidadDe(p.id);
                   const sin = p.exacto && (p.stock ?? 0) <= 0;
                   const bajo = p.exacto && !sin && (p.stock ?? 0) <= (p.minimo ?? 0);
+                  const datos = [p.marca, p.medida, p.color, p.material, p.codigo].filter(Boolean).join(" · ");
                   return (
                     <li key={p.id}>
                       <button
                         type="button"
                         onClick={() => agregar(p)}
-                        className={`relative flex h-full min-h-[5.5rem] w-full flex-col justify-between rounded-xl border bg-white p-2.5 text-left text-marino shadow-sm transition hover:border-naranja-vivo hover:shadow active:scale-[0.98] ${
-                          lleva ? "border-naranja-vivo ring-2 ring-naranja-vivo/40" : "border-marino/10"
-                        } ${p.activo ? "" : "opacity-70"}`}
+                        className={`flex w-full items-center gap-3 px-3 py-2.5 text-left text-marino transition hover:bg-naranja/8 active:bg-naranja/15 ${lleva ? "bg-naranja/10" : ""} ${p.activo ? "" : "opacity-70"}`}
                       >
-                        {lleva ? (
-                          <span className="absolute -top-2 -right-1.5 grid h-6 min-w-6 place-items-center rounded-full bg-naranja-vivo px-1.5 text-xs font-black text-white shadow">{lleva}</span>
-                        ) : null}
-                        <span className="line-clamp-2 text-[13px] leading-snug font-semibold">{p.nombre}</span>
-                        <span className="mt-1.5 flex flex-wrap items-center justify-between gap-x-1 gap-y-0.5">
-                          <span className="text-base leading-tight font-black whitespace-nowrap">{plata(p.precio)}</span>
-                          <span
-                            className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap ${
-                              sin ? "bg-[#c92a2a]/12 text-[#c92a2a]" : bajo ? "bg-[#c2410c]/12 text-[#c2410c]" : "bg-marino/5 text-marino/60"
-                            }`}
-                          >
-                            {p.exacto ? (sin ? "Sin stock" : `${bajo ? "Quedan " : ""}${p.stock}`) : "s/cant."}
-                          </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold">{p.nombre}</span>
+                          {datos ? <span className="block truncate text-xs text-marino/60">{datos}</span> : null}
+                        </span>
+                        <span
+                          className={`hidden shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap sm:inline ${
+                            sin ? "bg-[#c92a2a]/12 text-[#c92a2a]" : bajo ? "bg-[#c2410c]/12 text-[#c2410c]" : "bg-marino/5 text-marino/60"
+                          }`}
+                        >
+                          {p.exacto ? (sin ? "Sin stock" : `${bajo ? "Quedan " : "Stock "}${p.stock}`) : "s/cant."}
+                        </span>
+                        <span className="w-24 shrink-0 text-right text-base font-black whitespace-nowrap">{plata(p.precio)}</span>
+                        <span
+                          aria-hidden
+                          className={`grid h-8 min-w-8 shrink-0 place-items-center rounded-lg px-1.5 text-sm font-black ${lleva ? "bg-naranja-vivo text-white" : "bg-marino/8 text-marino"}`}
+                        >
+                          {lleva || "+"}
                         </span>
                       </button>
+                      {sin || bajo ? (
+                        <span className={`-mt-1.5 block px-3 pb-1.5 text-[11px] font-semibold sm:hidden ${sin ? "text-[#c92a2a]" : "text-[#c2410c]"}`}>
+                          {sin ? "Sin stock" : `Quedan ${p.stock}`}
+                        </span>
+                      ) : null}
                     </li>
                   );
                 })}
               </ul>
             ) : (
-              <p className="px-3 py-6 text-center text-sm text-(--t-suave)">No encontramos ese producto. Podés sumarlo como ítem suelto.</p>
+              <p className="rounded-2xl border border-(--t-borde) px-3 py-6 text-center text-sm text-(--t-suave)">No encontramos ese producto. Podés sumarlo como ítem suelto.</p>
             )}
-            {filtrados.length > MAX_GRILLA ? (
-              <p className="px-2 pt-2 text-center text-xs text-(--t-suave)">
-                Mostrando {MAX_GRILLA} de {filtrados.length}. Escribí o elegí un rubro para encontrar el resto.
-              </p>
-            ) : null}
+            {filtrados.length > cuantos ? <BotonVerMas faltan={filtrados.length - cuantos} alTocar={() => setCuantos((n) => n + POR_TANDA)} /> : null}
           </div>
         ) : (
           <p className="mt-3 rounded-2xl border border-dashed border-(--t-borde) px-3 py-8 text-center text-sm text-(--t-suave)">
@@ -434,7 +556,51 @@ export function Mostrador({
             <span className="text-sm text-(--t-suave)">
               Total{unidades ? ` · ${unidades} ${unidades === 1 ? "unidad" : "unidades"}` : ""}
             </span>
-            <span className="text-3xl font-black">{plata(total)}</span>
+            <span className="text-3xl font-black">{plata(aCobrar)}</span>
+          </div>
+          {nAbsorbido && medio !== "fiado" ? (
+            <p className="text-right text-xs text-[#b45309]">
+              {plata(total)} − {plata(nAbsorbido)} que absorbe el comercio
+            </p>
+          ) : null}
+
+          {/* Cliente: en cualquier medio de pago (de entrada, consumidor final) */}
+          <div className="mt-3 rounded-xl border border-(--t-borde) bg-white/60 p-2.5 text-xs">
+            <div className="flex items-end gap-2">
+              <label className="min-w-0 flex-1">
+                {medio === "fiado" ? "¿A quién se lo fiás?" : "Cliente"}
+                <select value={clienteId ?? ""} onChange={(e) => setClienteId(Number(e.target.value) || null)} className="campo mt-1 py-1.5">
+                  <option value="">{medio === "fiado" ? "Elegí un cliente…" : "Consumidor final"}</option>
+                  {todosClientes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nombre}
+                      {c.saldo > 0 ? ` · debe ${plata(c.saldo)}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {conFiado ? (
+                <button type="button" onClick={() => setNuevoCliente(!nuevoCliente)} className="shrink-0 rounded-lg border border-(--t-borde) px-2.5 py-2 font-semibold hover:bg-(--t-capa-2)">
+                  + Nuevo
+                </button>
+              ) : null}
+            </div>
+            {nuevoCliente ? (
+              <ClienteRapido
+                alGuardar={(c) => {
+                  setExtraClientes((xs) => [...xs, c]);
+                  setClienteId(c.id);
+                  setNuevoCliente(false);
+                }}
+              />
+            ) : null}
+            {cliente && conFiado ? (
+              <p className={`mt-2 ${pasaLimite ? "font-semibold text-[#c92a2a]" : "text-(--t-suave)"}`}>
+                {cliente.saldo > 0 ? `Ya debe ${plata(cliente.saldo)}.` : cliente.saldo < 0 ? `Tiene ${plata(-cliente.saldo)} a favor.` : "Está al día."}
+                {medio === "fiado" && total ? ` Con esta venta: ${plata(cliente.saldo + total)}.` : ""}
+                {pasaLimite ? ` Pasa su límite de ${plata(cliente.limite)}.` : ""}
+              </p>
+            ) : null}
           </div>
           <p className="mt-3 text-xs text-(--t-suave)">¿Cómo pagó?</p>
           <div role="radiogroup" aria-label="Medio de pago" className="mt-1 grid grid-cols-3 gap-1.5">
@@ -466,10 +632,10 @@ export function Mostrador({
                   placeholder="$"
                   className="campo w-24 px-2 py-1.5 text-right"
                 />
-                <button type="button" onClick={() => setPagaCon(String(Math.ceil(total)))} className={`rounded-lg border px-2 py-1.5 font-semibold ${Number(pagaCon) === Math.ceil(total) ? "border-naranja-vivo bg-naranja/25" : "border-(--t-borde) hover:bg-(--t-capa-2)"}`}>
+                <button type="button" onClick={() => setPagaCon(String(Math.ceil(aCobrar)))} className={`rounded-lg border px-2 py-1.5 font-semibold ${Number(pagaCon) === Math.ceil(aCobrar) ? "border-naranja-vivo bg-naranja/25" : "border-(--t-borde) hover:bg-(--t-capa-2)"}`}>
                   Justo
                 </button>
-                {pagosSugeridos(total).map((m) => (
+                {pagosSugeridos(aCobrar).map((m) => (
                   <button key={m} type="button" onClick={() => setPagaCon(String(m))} className={`rounded-lg border px-2 py-1.5 font-semibold ${Number(pagaCon) === m ? "border-naranja-vivo bg-naranja/25" : "border-(--t-borde) hover:bg-(--t-capa-2)"}`}>
                     {plata(m)}
                   </button>
@@ -481,52 +647,41 @@ export function Mostrador({
                     Vuelto: {plata(vuelto)}
                   </p>
                 ) : (
-                  <p className="mt-2 font-semibold text-[#c92a2a]">Faltan {plata(total - Number(pagaCon))}.</p>
+                  <div className="mt-2">
+                    <p className="font-semibold text-[#c92a2a]">Faltan {plata(aCobrar - Number(pagaCon))}.</p>
+                    {aCobrar - Number(pagaCon) <= Math.max(500, total * 0.1) ? (
+                      <button type="button" onClick={() => setAbsorbido(String(Math.round((nAbsorbido + aCobrar - Number(pagaCon)) * 100) / 100))} className="mt-1 text-left underline">
+                        ¿No tiene más? Que el comercio absorba esos {plata(aCobrar - Number(pagaCon))}
+                      </button>
+                    ) : null}
+                  </div>
                 )
               ) : null}
-            </div>
-          ) : null}
-
-          {conFiado && (medio === "fiado" || cliente) ? (
-            <div className="mt-3 rounded-xl border border-(--t-borde) bg-white/60 p-2.5 text-xs">
-              <div className="flex items-end gap-2">
-                <label className="min-w-0 flex-1">
-                  {medio === "fiado" ? "¿A quién se lo fiás?" : "Cliente (opcional)"}
-                  <select value={clienteId ?? ""} onChange={(e) => setClienteId(Number(e.target.value) || null)} className="campo mt-1 py-1.5">
-                    <option value="">Elegí un cliente…</option>
-                    {todosClientes.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nombre}
-                        {c.saldo > 0 ? ` · debe ${plata(c.saldo)}` : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button type="button" onClick={() => setNuevoCliente(!nuevoCliente)} className="shrink-0 rounded-lg border border-(--t-borde) px-2.5 py-2 font-semibold hover:bg-(--t-capa-2)">
-                  + Nuevo
-                </button>
-              </div>
-              {nuevoCliente ? (
-                <ClienteRapido
-                  alGuardar={(c) => {
-                    setExtraClientes((xs) => [...xs, c]);
-                    setClienteId(c.id);
-                    setNuevoCliente(false);
-                  }}
-                />
-              ) : null}
-              {cliente ? (
-                <p className={`mt-2 ${pasaLimite ? "font-semibold text-[#c92a2a]" : "text-(--t-suave)"}`}>
-                  {cliente.saldo > 0 ? `Ya debe ${plata(cliente.saldo)}.` : cliente.saldo < 0 ? `Tiene ${plata(-cliente.saldo)} a favor.` : "Está al día."}
-                  {medio === "fiado" && total ? ` Con esta venta: ${plata(cliente.saldo + total)}.` : ""}
-                  {pasaLimite ? ` Pasa su límite de ${plata(cliente.limite)}.` : ""}
-                </p>
-              ) : null}
+              <details className="mt-2" open={!!absorbido}>
+                <summary className="cursor-pointer text-(--t-suave)">¿No tenés cambio? Anotá lo que absorbe el comercio</summary>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <label htmlFor="absorbido">El comercio absorbe</label>
+                  <input
+                    id="absorbido"
+                    value={absorbido}
+                    onChange={(e) => setAbsorbido(e.target.value.replace(/[^\d.,]/g, "").slice(0, 9))}
+                    inputMode="decimal"
+                    placeholder="$"
+                    className="campo w-24 px-2 py-1.5 text-right"
+                  />
+                  {absorbido ? (
+                    <button type="button" onClick={() => setAbsorbido("")} className="underline">
+                      Sacar
+                    </button>
+                  ) : null}
+                </div>
+                <p className="mt-1 text-(--t-tenue)">Por ejemplo, si no tenés para darle el vuelto y le bonificás la diferencia. Queda anotado en la venta y se ve al cerrar la caja.</p>
+              </details>
             </div>
           ) : null}
 
           <button type="button" onClick={cobrar} disabled={!lineas.length || cobrando} aria-keyshortcuts="F4" className="boton mt-4 w-full rounded-xl py-3.5 text-base font-bold">
-            {cobrando ? "Registrando…" : !lineas.length ? "Cobrar" : medio === "fiado" ? `Anotar fiado ${plata(total)}` : `Cobrar ${plata(total)}`}
+            {cobrando ? "Registrando…" : !lineas.length ? "Cobrar" : medio === "fiado" ? `Anotar fiado ${plata(total)}` : `Cobrar ${plata(aCobrar)}`}
           </button>
           {lineas.length ? (
             <button
@@ -534,6 +689,7 @@ export function Mostrador({
               onClick={() => {
                 setLineas([]);
                 setPagaCon("");
+                setAbsorbido("");
               }}
               className="mt-2 w-full text-xs text-(--t-suave) underline"
             >
@@ -552,13 +708,13 @@ export function Mostrador({
           {ultima && ultima.numero && aviso?.tono === "bien" ? <Comprobante ultima={ultima} comercio={comercioNombre} /> : null}
         </div>
 
-        <details className="rounded-2xl border border-(--t-borde) p-3" open={ventasHoy.length > 0}>
+        <details className="rounded-2xl border border-(--t-borde) p-3" open={deHoy.length > 0}>
           <summary className="cursor-pointer text-sm font-semibold">
             Ventas de hoy · {plata(totalHoy)} <span className="font-normal text-(--t-suave)">({hoyValidas.length})</span>
           </summary>
-          {ventasHoy.length ? (
-            <ul className="mt-2 max-h-80 divide-y divide-(--t-borde) overflow-y-auto">
-              {ventasHoy.map((v) => (
+          {deHoy.length ? (
+            <ul className="mt-2 divide-y divide-(--t-borde)">
+              {deHoy.slice(0, verHoy).map((v) => (
                 <li key={v.id} className={`py-2 text-xs ${v.anulada ? "opacity-60" : ""}`}>
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="font-semibold">
@@ -571,19 +727,28 @@ export function Mostrador({
                     <span className="text-(--t-tenue)">
                       {v.anulada ? "Anulada" : nombreMedio(v.medio)}
                       {v.cliente ? ` · ${v.cliente}` : ""}
+                      {v.absorbido ? ` · absorbido ${plata(v.absorbido)}` : ""}
+                      {verVendedor && v.vendedor ? ` · vendió ${v.vendedor}` : ""}
                     </span>
                     <span className="flex items-center gap-3">
                       <Link href={`/panel/comprobante/${v.numero}`} className="text-(--t-suave) underline hover:text-(--t-texto)">
                         Comprobante
                       </Link>
-                      {v.anulada || !puedeAnular ? null : (
+                      {v.anulada ? null : (
                         <>
                           <Link href={`/panel/comprobante/${v.numero}?devolver=1`} className="text-(--t-suave) underline hover:text-(--t-texto)">
                             Devolver
                           </Link>
-                          <button type="button" onClick={() => setAnulando(v)} className="text-(--t-suave) underline hover:text-(--t-texto)">
-                            Anular
-                          </button>
+                          {v.devuelto ? null : (
+                            <button
+                              type="button"
+                              onClick={() => setAnulando(v)}
+                              title={puedeAnular ? undefined : "Pide el código del dueño o del encargado"}
+                              className="text-(--t-suave) underline hover:text-(--t-texto)"
+                            >
+                              Anular
+                            </button>
+                          )}
                         </>
                       )}
                     </span>
@@ -594,6 +759,9 @@ export function Mostrador({
           ) : (
             <p className="mt-2 text-xs text-(--t-tenue)">Todavía no vendiste nada hoy.</p>
           )}
+          {deHoy.length > verHoy ? (
+            <BotonVerMas faltan={deHoy.length - verHoy} alTocar={() => setVerHoy((n) => n + 10)} className="text-xs" />
+          ) : null}
         </details>
       </div>
 
@@ -603,7 +771,7 @@ export function Mostrador({
         <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 border-t border-marino/10 bg-white/95 px-4 py-2.5 [html[data-teclado]_&]:bottom-0 lg:bottom-0 lg:left-64 lg:pb-[calc(0.6rem+env(safe-area-inset-bottom))] text-marino shadow-[0_-6px_20px_rgb(0_0_0/0.12)] backdrop-blur xl:hidden">
           <button type="button" onClick={() => zonaCobro.current?.scrollIntoView({ behavior: "smooth", block: "start" })} className="flex w-full items-center justify-between gap-3">
             <span className="text-sm">
-              {unidades} {unidades === 1 ? "unidad" : "unidades"} · <b className="text-lg">{plata(total)}</b>
+              {unidades} {unidades === 1 ? "unidad" : "unidades"} · <b className="text-lg">{plata(aCobrar)}</b>
             </span>
             <span className="boton rounded-xl px-4 py-2 text-sm font-bold">Ver venta y cobrar</span>
           </button>
@@ -667,17 +835,76 @@ function Comprobante({ ultima, comercio }: { ultima: Ultima; comercio: string })
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
       <span className="text-(--t-suave)">Comprobante:</span>
-      <a
-        href={enlaceWhatsapp(ultima.cliente?.telefono, texto)}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="rounded-lg bg-[#25d366] px-3 py-1.5 font-semibold text-white hover:bg-[#1ebe5a]"
-      >
+      <BotonWhatsapp telefono={ultima.cliente?.telefono} texto={texto} titulo="Comprobante por WhatsApp" className="rounded-lg bg-[#25d366] px-3 py-1.5 font-semibold text-white hover:bg-[#1ebe5a]">
         {ultima.cliente?.telefono ? `WhatsApp a ${ultima.cliente.nombre.split(" ")[0]}` : "Por WhatsApp"}
-      </a>
+      </BotonWhatsapp>
       <a href={`/panel/comprobante/${ultima.numero}?imprimir=1`} target="_blank" rel="noopener" className="rounded-lg border border-(--t-borde) px-3 py-1.5 font-semibold hover:bg-(--t-capa-2)">
         Imprimir
       </a>
+    </div>
+  );
+}
+
+// Devolución desde el mostrador: se busca la venta (por número, producto o
+// cliente, de los últimos días) y se abre su comprobante para elegir qué
+// devuelven. Ahí vuelve el stock, sale la plata de la caja (o baja lo que
+// debe el cliente) y queda todo registrado.
+function BuscarParaDevolver({ ventas, alCerrar }: { ventas: VentaHoy[]; alCerrar: () => void }) {
+  const router = useRouter();
+  const [busca, setBusca] = useState("");
+  const [numero, setNumero] = useState("");
+  const palabras = palabrasBuscadas(busca);
+  const lista = ventas.filter((v) => !v.anulada && (!palabras.length || coincideExacto(`${v.numero} ${v.detalle} ${v.cliente ?? ""}`, palabras)));
+  const [cuantas, setCuantas] = useState(6);
+  return (
+    <div className="mt-2 rounded-2xl border border-[#c92a2a]/30 bg-[#c92a2a]/5 p-3 text-sm">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="font-bold">Devolución de un producto</p>
+          <p className="text-xs text-(--t-suave)">Buscá la venta. Al devolver, el producto vuelve al stock (si está sano), la plata sale de la caja y queda todo registrado.</p>
+        </div>
+        <button type="button" onClick={alCerrar} aria-label="Cerrar" className="grid h-7 w-7 shrink-0 place-items-center rounded-lg hover:bg-(--t-capa-2)">
+          ✕
+        </button>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Producto o cliente…" aria-label="Buscar la venta" className="campo min-w-0 flex-1 basis-40 py-1.5" />
+        <form
+          className="flex gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (Number(numero) > 0) router.push(`/panel/comprobante/${Number(numero)}?devolver=1`);
+          }}
+        >
+          <input value={numero} onChange={(e) => setNumero(e.target.value.replace(/\D/g, "").slice(0, 7))} inputMode="numeric" placeholder="N.º de venta" aria-label="Número de venta" className="campo w-28 py-1.5" />
+          <button className="boton rounded-lg px-3 py-1.5 text-xs font-semibold">Ir</button>
+        </form>
+      </div>
+      {lista.length ? (
+        <ul className="mt-2 divide-y divide-(--t-borde) rounded-xl bg-white">
+          {lista.slice(0, cuantas).map((v) => (
+            <li key={v.id}>
+              <Link href={`/panel/comprobante/${v.numero}?devolver=1`} className="flex items-center gap-2 px-3 py-2 text-xs hover:bg-(--t-capa-2)">
+                <span className="min-w-0 flex-1">
+                  <span className="font-semibold">
+                    N.º {String(v.numero).padStart(5, "0")} · {v.hoy === false && v.fecha ? `${v.fecha.slice(8)}/${v.fecha.slice(5, 7)} ` : ""}
+                    {v.hora}
+                  </span>
+                  <span className="block truncate text-(--t-suave)">
+                    {v.detalle}
+                    {v.cliente ? ` · ${v.cliente}` : ""}
+                  </span>
+                </span>
+                <span className="font-bold">{plata(v.total)}</span>
+                <span className="rounded-lg bg-[#c92a2a] px-2 py-1 font-semibold text-white">Devolver</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-xs text-(--t-suave)">No hay ventas de los últimos 7 días con esa búsqueda. Si es más vieja, poné el número de venta del ticket.</p>
+      )}
+      {lista.length > cuantas ? <BotonVerMas faltan={lista.length - cuantas} alTocar={() => setCuantas((n) => n + 10)} className="bg-white text-xs" /> : null}
     </div>
   );
 }

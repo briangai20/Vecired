@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { plata } from "@/lib/formato";
 import { accesoPanel, puede } from "@/lib/panel/acceso";
+import { mensajeCodigo } from "@/lib/panel/codigos";
 import { limpiarFactura, type DatosFactura } from "@/lib/panel/factura";
 import type { Medio, Momento, RolTarea } from "@/lib/panel/gestion";
 import type { Permiso } from "@/lib/panel/secciones";
@@ -24,6 +25,8 @@ async function con(permiso: Permiso) {
 
 function motivo(e: { message: string; code?: string }, que: string) {
   console.error(`[gestión: ${que}]`, e.code, e.message);
+  const codigo = mensajeCodigo(e.message);
+  if (codigo) return codigo;
   if (e.code === "P0001") return e.message;
   if (e.code === "42501" || e.message.includes("row-level security")) return `No tenés permiso para ${que}.`;
   if (e.code === "23514") return `Algún dato de ${que} no es válido. Revisalo.`;
@@ -152,42 +155,9 @@ export async function guardarFactura(compra: number, remito: string, factura: Pa
   return { ok: "Factura guardada." };
 }
 
-// Precio de compra de un producto (vacío = se borra). Es solo del comercio.
-export async function guardarPrecioCompra(producto: number, precio: number | null): Promise<Resultado> {
-  const { a, supabase } = await con("productos");
-  const id = Math.round(Number(producto));
-  if (precio == null) {
-    const { error } = await supabase.from("precios_compra").delete().eq("producto_id", id).eq("comercio_id", a.comercio.id);
-    if (error) return { error: motivo(error, "borrar el precio") };
-  } else {
-    if (!Number.isFinite(precio) || precio < 0 || precio >= 1e10) return { error: "Poné un precio válido." };
-    const { error } = await supabase
-      .from("precios_compra")
-      .upsert({ producto_id: id, comercio_id: a.comercio.id, precio: Math.round(precio * 100) / 100, actualizado_en: new Date().toISOString() }, { onConflict: "producto_id" });
-    if (error) return { error: motivo(error, "guardar el precio") };
-  }
-  refresh();
-  return { ok: "Guardado" };
-}
-
 // ---------------------------------------------------------------------
 // Reponer: stock mínimo y proveedor de cada producto
 // ---------------------------------------------------------------------
-// Le pone (o le saca, con null) el proveedor a uno o varios productos de una vez.
-export async function asignarProveedor(productos: number[], proveedor: number | null): Promise<Resultado> {
-  const { a, supabase } = await con("productos");
-  const ids = [...new Set(productos.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 2000);
-  if (!ids.length) return { error: "Elegí al menos un producto." };
-  if (proveedor != null) {
-    // Tiene que ser un proveedor de este comercio.
-    const { data } = await supabase.from("proveedores").select("id").eq("id", proveedor).eq("comercio_id", a.comercio.id).maybeSingle();
-    if (!data) return { error: "Ese proveedor ya no está. Recargá la página." };
-  }
-  const { error } = await supabase.from("productos").update({ proveedor_id: proveedor }).in("id", ids).eq("comercio_id", a.comercio.id);
-  if (error) return { error: motivo(error, "asignar el proveedor") };
-  refresh();
-  return { ok: "Guardado" };
-}
 
 // Suma un proveedor con solo el nombre (el resto se completa después en Compras).
 // Si ya hay uno con ese nombre, devuelve ese.
@@ -202,23 +172,72 @@ export async function proveedorRapido(nombre: string): Promise<Resultado> {
   return { id: data.id, ok: limpio };
 }
 
-// Guarda el mínimo de un producto (vacío = sin mínimo).
-export async function guardarMinimoDe(producto: number, minimo: number | null): Promise<Resultado> {
+// Pone el mismo mínimo a todos los productos con cantidad exacta: solo a los
+// que no tienen ("sin") o a todos, aunque ya tengan otro ("todos").
+export async function minimoParaTodos(_: Resultado, d: FormData): Promise<Resultado> {
   const { a, supabase } = await con("productos");
-  const valor = minimo == null || !Number.isFinite(minimo) ? null : Math.max(0, Math.min(99999, Math.round(minimo)));
-  const { error } = await supabase.from("productos").update({ stock_minimo: valor }).eq("id", producto).eq("comercio_id", a.comercio.id);
-  if (error) return { error: motivo(error, "guardar el mínimo") };
+  const n = num(d, "minimo");
+  if (n == null || Number.isNaN(n) || n < 0) return { error: "Poné un número." };
+  const minimo = Math.min(99999, Math.round(n));
+  const todos = d.get("a") === "todos";
+  let consulta = supabase.from("productos").update({ stock_minimo: minimo }, { count: "exact" }).eq("comercio_id", a.comercio.id).eq("modo", "exacto");
+  if (!todos) consulta = consulta.is("stock_minimo", null);
+  const { error, count } = await consulta;
+  if (error) return { error: motivo(error, "guardar los mínimos") };
   refresh();
-  return { ok: "Guardado" };
+  return { ok: `Listo: ${count ?? 0} ${count === 1 ? "producto quedó" : "productos quedaron"} con mínimo ${minimo}.` };
 }
 
-// Pone el mismo mínimo a todos los que todavía no tienen.
-export async function minimoParaTodos(d: FormData) {
+// "Guardar cambios" de la lista de mínimos y proveedores: todo junto, recién
+// cuando el comerciante lo confirma.
+export async function guardarCambiosReponer(cambios: { id: number; minimo?: number | null; proveedor?: number | null }[]): Promise<Resultado> {
   const { a, supabase } = await con("productos");
-  const minimo = Math.max(1, Math.min(99999, Math.round(num(d, "minimo") || 0)));
-  const { error } = await supabase.from("productos").update({ stock_minimo: minimo }).eq("comercio_id", a.comercio.id).eq("modo", "exacto").is("stock_minimo", null);
-  if (error) throw new Error(motivo(error, "guardar los mínimos"));
+  const lista = (Array.isArray(cambios) ? cambios : []).filter((c) => Number.isInteger(c?.id) && c.id > 0).slice(0, 3000);
+  if (!lista.length) return { error: "No hay cambios para guardar." };
+  const provs = [...new Set(lista.map((c) => c.proveedor).filter((p): p is number => typeof p === "number"))];
+  if (provs.length) {
+    const { data } = await supabase.from("proveedores").select("id").eq("comercio_id", a.comercio.id).in("id", provs);
+    if ((data ?? []).length !== provs.length) return { error: "Algún proveedor ya no está. Recargá la página." };
+  }
+  // Se agrupan los cambios iguales para guardarlos de a muchos.
+  const grupos = new Map<string, { datos: { stock_minimo?: number | null; proveedor_id?: number | null }; ids: number[] }>();
+  for (const c of lista) {
+    const datos: { stock_minimo?: number | null; proveedor_id?: number | null } = {};
+    if ("minimo" in c) datos.stock_minimo = c.minimo == null || !Number.isFinite(c.minimo) ? null : Math.max(0, Math.min(99999, Math.round(c.minimo)));
+    if ("proveedor" in c) datos.proveedor_id = c.proveedor ?? null;
+    if (!Object.keys(datos).length) continue;
+    const clave = JSON.stringify(datos);
+    const g = grupos.get(clave) ?? { datos, ids: [] };
+    g.ids.push(c.id);
+    grupos.set(clave, g);
+  }
+  for (const g of grupos.values()) {
+    for (let i = 0; i < g.ids.length; i += 500) {
+      const { error } = await supabase.from("productos").update(g.datos).in("id", g.ids.slice(i, i + 500)).eq("comercio_id", a.comercio.id);
+      if (error) return { error: motivo(error, "guardar los cambios") };
+    }
+  }
   refresh();
+  return { ok: `Listo: guardamos ${lista.length} ${lista.length === 1 ? "cambio" : "cambios"}.` };
+}
+
+// "Guardar cambios" de la lista de precios de compra (null = sin precio).
+export async function guardarPreciosCompra(cambios: { id: number; precio: number | null }[]): Promise<Resultado> {
+  const { a, supabase } = await con("productos");
+  const lista = (Array.isArray(cambios) ? cambios : []).filter((c) => Number.isInteger(c?.id) && c.id > 0).slice(0, 3000);
+  if (lista.some((c) => c.precio != null && (!Number.isFinite(c.precio) || c.precio < 0 || c.precio >= 1e10))) return { error: "Hay un precio que no es válido." };
+  const borrar = lista.filter((c) => c.precio == null).map((c) => c.id);
+  const poner = lista.filter((c) => c.precio != null).map((c) => ({ producto_id: c.id, comercio_id: a.comercio.id, precio: Math.round(c.precio! * 100) / 100, actualizado_en: new Date().toISOString() }));
+  if (borrar.length) {
+    const { error } = await supabase.from("precios_compra").delete().in("producto_id", borrar).eq("comercio_id", a.comercio.id);
+    if (error) return { error: motivo(error, "borrar los precios") };
+  }
+  if (poner.length) {
+    const { error } = await supabase.from("precios_compra").upsert(poner, { onConflict: "producto_id" });
+    if (error) return { error: motivo(error, "guardar los precios") };
+  }
+  refresh();
+  return { ok: `Listo: guardamos ${lista.length} ${lista.length === 1 ? "precio" : "precios"}.` };
 }
 
 // ---------------------------------------------------------------------
@@ -269,7 +288,8 @@ export async function cobrarCliente(_: Resultado, d: FormData): Promise<Resultad
 // ---------------------------------------------------------------------
 export async function movimientoCaja(_: Resultado, d: FormData): Promise<Resultado> {
   const { a, supabase } = await con("numeros");
-  const tipo = d.get("tipo") === "ingreso" ? "ingreso" : d.get("tipo") === "retiro" ? "retiro" : "gasto";
+  const t = d.get("tipo");
+  const tipo = t === "ingreso" ? "ingreso" : t === "retiro" ? "retiro" : t === "absorbido" ? "absorbido" : "gasto";
   const monto = num(d, "monto");
   const concepto = txt(d, "concepto", 120);
   if (!monto || Number.isNaN(monto) || monto <= 0) return { error: "Poné el monto." };
@@ -277,13 +297,14 @@ export async function movimientoCaja(_: Resultado, d: FormData): Promise<Resulta
   const { error } = await supabase.from("caja_movimientos").insert({ comercio_id: a.comercio.id, tipo, monto, medio_pago: medio(d), concepto, autor_id: a.usuario.id });
   if (error) return { error: motivo(error, "anotar el movimiento") };
   refresh();
-  return { ok: tipo === "ingreso" ? "Ingreso anotado." : tipo === "retiro" ? "Retiro anotado." : "Gasto anotado." };
+  return { ok: tipo === "ingreso" ? "Ingreso anotado." : tipo === "retiro" ? "Retiro anotado." : tipo === "absorbido" ? "Anotado lo que absorbió el comercio." : "Gasto anotado." };
 }
 
 export async function borrarMovimientoCaja(d: FormData) {
   const { a, supabase } = await con("numeros");
   const { error } = await supabase.from("caja_movimientos").delete().eq("id", Number(d.get("id"))).eq("comercio_id", a.comercio.id);
-  if (error) throw new Error(motivo(error, "borrar el movimiento"));
+  // Si pide código, la pantalla lo pide y avisa que se vuelva a tocar.
+  if (error) redirect(`/panel/caja?error=${encodeURIComponent(motivo(error, "borrar el movimiento"))}`);
   refresh();
 }
 
@@ -293,11 +314,28 @@ export async function cerrarCaja(_: Resultado, d: FormData): Promise<Resultado> 
   if (contado == null || Number.isNaN(contado) || contado < 0) return { error: "Poné cuánto efectivo contaste." };
   const fondo = Math.max(0, num(d, "fondo") || 0);
   const deja = Math.max(0, num(d, "deja") || 0);
-  const esperado = Number(d.get("esperado")) || 0;
+  let esperado = Number(d.get("esperado")) || 0;
   let detalle: Record<string, unknown> = {};
   try {
     detalle = JSON.parse(String(d.get("detalle") ?? "{}"));
   } catch {}
+  // Reajuste al cerrar: plata que el comercio absorbió (por ejemplo, vuelto
+  // que no tenía) y no se anotó en la venta. Queda como movimiento de la caja.
+  const reajuste = num(d, "reajuste");
+  if (reajuste != null && (Number.isNaN(reajuste) || reajuste < 0)) return { error: "El reajuste tiene que ser un número." };
+  if (reajuste) {
+    const { error: e } = await supabase.from("caja_movimientos").insert({
+      comercio_id: a.comercio.id,
+      tipo: "absorbido",
+      monto: reajuste,
+      medio_pago: "efectivo",
+      concepto: `Reajuste al cerrar: ${txt(d, "motivo_reajuste", 90) || "absorbido por falta de cambio"}`,
+      autor_id: a.usuario.id,
+    });
+    if (e) return { error: motivo(e, "anotar el reajuste") };
+    esperado -= reajuste;
+    detalle = { ...detalle, absorbido: (Number(detalle.absorbido) || 0) + reajuste };
+  }
   const { data: cierre, error } = await supabase
     .from("caja_cierres")
     .insert({
@@ -396,7 +434,7 @@ export type ItemDevolucion = { item: number; cantidad: number; stock: boolean };
 // devuelva más de lo vendido, suma al stock lo que vuelve sano y, si va a la
 // cuenta del cliente, baja lo que debe.
 export async function devolverVenta(d: { venta: number; items: ItemDevolucion[]; medio: string; motivo: string }): Promise<Resultado> {
-  const { supabase } = await con("productos");
+  const { supabase } = await con("vender");
   const items = d.items
     .filter((i) => Number.isInteger(i.item) && Number.isInteger(i.cantidad) && i.cantidad > 0 && i.cantidad <= 9999)
     .slice(0, 200)

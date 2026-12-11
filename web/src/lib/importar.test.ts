@@ -37,3 +37,18 @@ describe("columna de proveedor", () => {
     expect(interpretarPlanilla(matriz, tabla).filas[0]).not.toHaveProperty("proveedor");
   });
 });
+
+describe("planilla modelo con precio de costo", () => {
+  it("carga el precio de venta y también el de costo, el talle, el color y el mínimo", () => {
+    const matriz = [
+      ["Código", "Producto", "Marca", "Talle o medida", "Color", "Precio de venta", "Precio de costo", "Stock", "Stock mínimo"],
+      ["R1", "Remera lisa", "Básica", "M", "Negro", "$ 12.000", "7.500,50", 10, 3],
+      ["R2", "Remera lisa", "Básica", "L", "Blanco", 12000, "", 4, ""],
+    ];
+    const tabla = detectarTabla(matriz)!;
+    expect(tabla.mapa).toMatchObject({ precio: 5, costo: 6, medida: 3, color: 4, stock: 7, minimo: 8 });
+    const { filas } = interpretarPlanilla(matriz, tabla);
+    expect(filas[0]).toMatchObject({ precio: 12000, costo: 7500.5, medida: "M", color: "Negro", stock: 10, minimo: 3 });
+    expect(filas[1]).toMatchObject({ costo: null, minimo: null });
+  });
+});

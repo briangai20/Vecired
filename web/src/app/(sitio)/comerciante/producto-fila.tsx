@@ -97,7 +97,7 @@ export function ProductoFila({ p, comercioId, ahora }: { p?: Tabla<"productos">;
       <details data-mas className="mt-3 text-xs" open={!p}>
         <summary className="cursor-pointer text-(--t-suave)">
           {p ? <span className="sm:hidden">Más datos y fotos</span> : null}
-          <span className={p ? "max-sm:hidden" : ""}>Más datos (marca, medida, material, variantes, descripción)</span>
+          <span className={p ? "max-sm:hidden" : ""}>Más datos (marca, talle o medida, color, material, variantes, descripción)</span>
         </summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           {p ? (
@@ -111,8 +111,12 @@ export function ProductoFila({ p, comercioId, ahora }: { p?: Tabla<"productos">;
             <input name="marca" defaultValue={p?.marca ?? ""} className="campo mt-1" />
           </label>
           <label className="block">
-            Medida
+            Talle o medida
             <input name="medida" defaultValue={p?.medida ?? ""} maxLength={60} className="campo mt-1" placeholder="20 cm, talle M, 1/2 pulgada" />
+          </label>
+          <label className="block">
+            Color
+            <input name="color" defaultValue={p?.color ?? ""} maxLength={40} className="campo mt-1" placeholder="Negro, rojo, transparente" />
           </label>
           <label className="block">
             Material

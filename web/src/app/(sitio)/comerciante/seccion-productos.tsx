@@ -11,7 +11,7 @@ import { ProductoFila } from "./producto-fila";
 // Todo lo que se puede editar de un producto: si algo cambia, su formulario se
 // vuelve a armar con los valores nuevos.
 const claveProducto = (p: Tabla<"productos">) =>
-  [p.id, p.actualizado_en, p.nombre, p.precio, p.stock, p.modo, p.semaforo, p.activo, p.marca, p.medida, p.material, p.grupo, p.codigo, p.descripcion, p.foto_url, (p.fotos ?? []).length].join("|");
+  [p.id, p.actualizado_en, p.nombre, p.precio, p.stock, p.modo, p.semaforo, p.activo, p.marca, p.medida, p.material, p.color, p.grupo, p.codigo, p.descripcion, p.foto_url, (p.fotos ?? []).length].join("|");
 
 // Productos y stock del comercio: cargar (a mano, Excel o fotos), control de
 // stock e historial. La usan el panel de siempre y el panel nuevo.
@@ -95,7 +95,7 @@ export async function SeccionProductos({
                   const d = disponibilidad(p, ahora);
                   return {
                     id: p.id,
-                    texto: [p.nombre, p.marca, p.codigo, p.grupo, p.medida, p.material].filter(Boolean).join(" "),
+                    texto: [p.nombre, p.marca, p.codigo, p.grupo, p.medida, p.material, p.color].filter(Boolean).join(" "),
                     marca: p.marca?.trim() ?? "",
                     grupo: p.grupo?.trim() ?? "",
                     activo: p.activo ? "1" : "0",

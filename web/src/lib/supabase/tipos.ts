@@ -218,7 +218,7 @@ export type Database = {
         Relationships: []
       }
       ventas: {
-        Row: { id: number; comercio_id: number; numero: number; total: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro" | "fiado"; autor_id: string | null; creada_en: string; anulada_en: string | null; anulada_por: string | null; cliente_id: number | null }
+        Row: { id: number; comercio_id: number; numero: number; total: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro" | "fiado"; autor_id: string | null; creada_en: string; anulada_en: string | null; anulada_por: string | null; cliente_id: number | null; absorbido: number }
         Insert: never
         Update: never
         Relationships: [{ foreignKeyName: "ventas_cliente_id_fkey"; columns: ["cliente_id"]; isOneToOne: false; referencedRelation: "clientes"; referencedColumns: ["id"] }]
@@ -309,8 +309,14 @@ export type Database = {
         Relationships: [{ foreignKeyName: "cuenta_movimientos_cliente_id_fkey"; columns: ["cliente_id"]; isOneToOne: false; referencedRelation: "clientes"; referencedColumns: ["id"] }]
       }
       caja_movimientos: {
-        Row: { id: number; comercio_id: number; tipo: "gasto" | "retiro" | "ingreso"; monto: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro"; concepto: string; autor_id: string | null; creado_en: string }
-        Insert: { comercio_id: number; tipo: "gasto" | "retiro" | "ingreso"; monto: number; medio_pago?: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro"; concepto: string; autor_id?: string }
+        Row: { id: number; comercio_id: number; tipo: "gasto" | "retiro" | "ingreso" | "absorbido"; monto: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro"; concepto: string; autor_id: string | null; creado_en: string }
+        Insert: { comercio_id: number; tipo: "gasto" | "retiro" | "ingreso" | "absorbido"; monto: number; medio_pago?: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro"; concepto: string; autor_id?: string }
+        Update: never
+        Relationships: []
+      }
+      registro_cambios: {
+        Row: { id: number; comercio_id: number; usuario_id: string | null; autorizo: "dueno" | "encargado" | null; accion: string; detalle: string | null; creado_en: string }
+        Insert: never
         Update: never
         Relationships: []
       }
@@ -381,6 +387,7 @@ export type Database = {
           id: number
           marca: string | null
           material: string | null
+          color: string | null
           medida: string | null
           modo: Database["public"]["Enums"]["modo_stock"]
           nombre: string
@@ -402,6 +409,7 @@ export type Database = {
           id?: never
           marca?: string | null
           material?: string | null
+          color?: string | null
           medida?: string | null
           modo?: Database["public"]["Enums"]["modo_stock"]
           nombre: string
@@ -423,6 +431,7 @@ export type Database = {
           id?: never
           marca?: string | null
           material?: string | null
+          color?: string | null
           medida?: string | null
           modo?: Database["public"]["Enums"]["modo_stock"]
           nombre?: string
@@ -853,10 +862,17 @@ export type Database = {
       }
       puede_en: { Args: { p_comercio: number; p_permiso: string }; Returns: boolean }
       registrar_venta: {
-        Args: { p_comercio: number; p_items: Json; p_medio: string; p_cliente?: number | null }
+        Args: { p_comercio: number; p_items: Json; p_medio: string; p_cliente?: number | null; p_absorbido?: number }
         Returns: { venta_id: number; numero: number; total: number; faltantes: number }[]
       }
       anular_venta: { Args: { p_venta: number }; Returns: undefined }
+      // Códigos y registro (supabase/44_codigos_registro_y_caja.sql).
+      estado_codigos: { Args: { p_comercio: number }; Returns: Json }
+      desbloquear: { Args: { p_comercio: number; p_codigo: string }; Returns: { rol: "dueno" | "encargado"; hasta: string }[] }
+      bloquear: { Args: { p_comercio: number }; Returns: undefined }
+      fijar_codigo: { Args: { p_comercio: number; p_rol: string; p_codigo: string | null }; Returns: undefined }
+      fijar_exigir: { Args: { p_comercio: number; p_acciones: string[] }; Returns: undefined }
+      personas_comercio: { Args: { p_comercio: number }; Returns: { usuario_id: string; nombre: string; rol: string }[] }
       retirar_vencimiento: { Args: { p_id: number; p_tirar?: boolean; p_cantidad?: number | null }; Returns: undefined }
       devolver_venta: { Args: { p_venta: number; p_items: Json; p_medio: string; p_motivo?: string | null }; Returns: { devolucion_id: number; total: number }[] }
       registrar_compra: { Args: { p_comercio: number; p_proveedor: number | null; p_remito: string; p_items: Json; p_factura?: Json }; Returns: number }

@@ -24,7 +24,7 @@ export const PLANES: Record<Plan, { nombre: string; precio: number; funciones: F
   },
 };
 
-export type Icono = "inicio" | "reservas" | "mostrador" | "preguntas" | "resenas" | "caja" | "historial" | "ofertas" | "camion" | "grafico" | "ajustes" | "gente" | "estrella" | "tilde" | "fiado" | "alerta" | "plata" | "calendario";
+export type Icono = "inicio" | "reservas" | "mostrador" | "preguntas" | "resenas" | "caja" | "historial" | "ofertas" | "camion" | "grafico" | "ajustes" | "gente" | "estrella" | "tilde" | "fiado" | "alerta" | "plata" | "calendario" | "candado";
 
 export type Seccion = {
   id: string;
@@ -57,6 +57,7 @@ export const SECCIONES: Seccion[] = [
   { id: "estadisticas", nombre: "Estadísticas", icono: "grafico", grupo: "Números", href: "/panel/estadisticas", permiso: "numeros", estado: "nuevo" },
   { id: "caja", nombre: "Ventas y caja", corto: "Caja", icono: "plata", grupo: "Números", href: "/panel/caja", permiso: "numeros", funcion: "reportes", estado: "nuevo" },
   { id: "comercio", nombre: "Mi comercio", icono: "ajustes", grupo: "Cuenta", href: "/panel/comercio", permiso: "comercio", estado: "nuevo" },
+  { id: "seguridad", nombre: "Seguridad y registro", corto: "Seguridad", icono: "candado", grupo: "Cuenta", href: "/panel/seguridad", permiso: "plan", estado: "nuevo" },
   { id: "equipo", nombre: "Equipo", icono: "gente", grupo: "Cuenta", href: "/panel/equipo", permiso: "equipo", funcion: "equipo", estado: "nuevo" },
   { id: "plan", nombre: "Plan", icono: "estrella", grupo: "Cuenta", href: "/panel/plan", permiso: "plan", estado: "nuevo" },
 ];
