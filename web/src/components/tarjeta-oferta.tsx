@@ -16,7 +16,8 @@ export function TarjetaOferta({ o, className = "" }: { o: Oferta; className?: st
       href={p ? `/producto/${p.id}` : `/oferta/${o.id}`}
       className={`group flex overflow-hidden rounded-2xl border border-white/20 bg-marino text-white shadow-lg shadow-black/20 transition hover:border-white/60 ${className}`}
     >
-      <div className="relative w-2/5 shrink-0 bg-marino-claro">
+      {/* La foto no pasa de 12rem: si la tarjeta es ancha (una sola oferta), no queda estirada. */}
+      <div className="relative w-2/5 max-w-48 shrink-0 bg-marino-claro">
         {foto ? (
           <Image src={foto} alt={p?.nombre ?? o.titulo ?? "Oferta"} fill sizes="(min-width: 1024px) 15vw, 40vw" className="object-cover" />
         ) : (
@@ -35,7 +36,10 @@ export function TarjetaOferta({ o, className = "" }: { o: Oferta; className?: st
             {p.precio != null ? <span className="text-xs text-white/60 line-through">{plata(p.precio)}</span> : null}
           </p>
         ) : null}
-        <p className="mt-auto pt-2 text-xs break-words text-white/75">{o.comercio.nombre}</p>
+        <div className="mt-auto flex items-end justify-between gap-2 pt-2">
+          <p className="min-w-0 text-xs break-words text-white/75">{o.comercio.nombre}</p>
+          <span className="shrink-0 text-xs font-bold text-naranja-vivo group-hover:underline">Ver →</span>
+        </div>
       </div>
     </Link>
   );
