@@ -66,7 +66,7 @@ export function Catalogo({ comercio, items, inicial }: { comercio: string; items
           autoComplete="off"
           value={q}
           onChange={(e) => cambiar(e.target.value)}
-          placeholder={`Buscar un producto en ${comercio}`}
+          placeholder="Buscar un producto…"
           className="campo"
         />
       </form>

@@ -43,7 +43,7 @@ export function TarjetaProducto({
         {oferta != null ? <span className="absolute top-2 right-2 rounded-full bg-naranja px-2 py-0.5 text-[11px] font-black text-white shadow">Oferta</span> : null}
       </div>
       <div className="flex flex-1 flex-col p-2.5 text-white sm:p-3">
-        <p className="line-clamp-2 text-sm leading-snug font-medium">{nombre}</p>
+        <p className="line-clamp-3 text-sm leading-snug font-medium break-words">{nombre}</p>
         {oferta != null ? (
           <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
             <span className="text-base font-black text-white sm:text-lg">{plata(oferta)}</span>

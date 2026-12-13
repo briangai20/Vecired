@@ -178,7 +178,7 @@ export function Buscador({ className = "" }: { className?: string }) {
         onFocus={() => setAbierto(true)}
         onBlur={() => setAbierto(false)}
         onKeyDown={teclas}
-        placeholder="Buscá productos o comercios: tornillos, alimento para perro…"
+        placeholder="Buscá productos o comercios…"
         aria-label="Buscar productos o comercios"
         role="combobox"
         aria-expanded={mostrar}

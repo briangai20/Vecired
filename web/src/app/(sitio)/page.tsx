@@ -700,7 +700,7 @@ async function Resultados({ searchParams }: { searchParams: Params }) {
             A pie {t.aPie} min · En auto {t.enAuto} min
           </span>
         </div>
-        <p className="mt-2 line-clamp-2 text-xs break-words text-white/70">{c.direccion}</p>
+        <p className="mt-2 line-clamp-3 text-xs break-words text-white/70">{c.direccion}</p>
         <p className="mt-1 hidden text-xs text-white/70 sm:block">Horario {horario(franjasDe(c.id))}</p>
       </Link>
     );
