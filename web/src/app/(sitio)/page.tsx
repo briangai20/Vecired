@@ -119,8 +119,8 @@ export default function Inicio({ searchParams }: PageProps<"/">) {
         <TituloComercios searchParams={searchParams} />
       </Suspense>
       {/* Enseguida de la bienvenida, la búsqueda y el mapa; las vidrieras de productos van al final. */}
-      <div id="resultados" className="grid scroll-mt-32 gap-6 lg:grid-cols-[320px_1fr]">
-        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+      <div id="resultados" className="grid scroll-mt-[calc(var(--alto-encabezado)+1rem)] gap-6 lg:grid-cols-[320px_1fr]">
+        <aside className="space-y-4 lg:sticky lg:top-[calc(var(--alto-encabezado)+1rem)] lg:self-start">
           <Suspense fallback={<div className="tarjeta h-16 animate-pulse rounded-3xl lg:h-72" />}>
             <FiltrosConZonas searchParams={searchParams} />
           </Suspense>

@@ -28,7 +28,7 @@ export default function LayoutSitio({ children }: { children: React.ReactNode })
               quede por debajo y se vea nítido. En la compu la zona es 0 y no cambia nada. */}
           <header id="encabezado" className="fixed inset-x-0 top-0 z-40 border-b border-white/10 bg-marino pt-[calc(env(safe-area-inset-top)+min(env(safe-area-inset-top),2.25rem))] shadow-lg shadow-black/30">
             <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 lg:gap-5 lg:px-6">
-              <Link href="/" className="mr-auto flex min-w-0 items-center gap-2.5 sm:gap-3 lg:mr-0 lg:shrink-0">
+              <Link href="/" className="mr-auto flex min-w-0 items-center gap-2.5 sm:gap-3 lg:shrink-0 xl:mr-0">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/30">
                   <LogoVeciRed className="h-9 w-9" />
                 </span>
@@ -36,12 +36,13 @@ export default function LayoutSitio({ children }: { children: React.ReactNode })
                   <span className="block text-2xl leading-none font-black tracking-tight text-white">
                     Veci<span className="text-naranja-vivo">Red</span>
                   </span>
-                  <span className="mt-1 block text-xs leading-tight text-white lg:hidden xl:block">Conectá con el comercio de tu barrio</span>
+                  <span className="mt-1 block text-xs leading-tight text-white">Conectá con el comercio de tu barrio</span>
                 </span>
               </Link>
-              {/* En la compu el buscador va en el medio; en el celular, en una fila propia (abajo). */}
-              <Suspense fallback={<BuscadorCargando className="hidden flex-1 lg:block" />}>
-                <Buscador className="hidden flex-1 lg:block" />
+              {/* En la compu grande el buscador va en el medio; en el celular y la tablet, en una
+                  fila propia (abajo), así no queda angosto al lado del menú. */}
+              <Suspense fallback={<BuscadorCargando className="hidden flex-1 xl:block" />}>
+                <Buscador className="hidden flex-1 xl:block" />
               </Suspense>
               <nav className="hidden shrink-0 items-center gap-1 lg:flex" aria-label="Secciones">
                 <Suspense fallback={null}>
@@ -53,7 +54,7 @@ export default function LayoutSitio({ children }: { children: React.ReactNode })
                 <Avisos />
               </Suspense>
             </div>
-            <div className="mx-auto max-w-7xl px-4 pb-3 lg:hidden">
+            <div className="mx-auto max-w-7xl px-4 pb-3 lg:px-6 xl:hidden">
               <Suspense fallback={<BuscadorCargando />}>
                 <Buscador />
               </Suspense>

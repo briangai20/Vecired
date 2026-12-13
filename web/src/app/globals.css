@@ -20,7 +20,7 @@
 :root {
   --alto-encabezado: calc(125px + env(safe-area-inset-top) + min(env(safe-area-inset-top), 2.25rem));
 }
-@media (width >= 64rem) {
+@media (width >= 80rem) {
   :root {
     --alto-encabezado: calc(69px + env(safe-area-inset-top) + min(env(safe-area-inset-top), 2.25rem));
   }
