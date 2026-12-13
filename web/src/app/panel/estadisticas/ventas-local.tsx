@@ -141,7 +141,7 @@ export async function VentasLocal({ comercio, lapso, enlace }: { comercio: numbe
               <tbody className="divide-y divide-marino/10">
                 {top.map((f, i) => (
                   <tr key={f.nombre + i}>
-                    <td className="max-w-0 truncate py-1.5 pr-2" title={f.nombre}>{f.nombre}</td>
+                    <td className="py-1.5 pr-2 break-words">{f.nombre}</td>
                     <td className="py-1.5 text-right font-semibold">{f.unidades}</td>
                     <td className="py-1.5 text-right">{plata(f.vendido)}</td>
                     <td className={`py-1.5 text-right ${f.ganancia == null ? "text-marino/40" : f.ganancia < 0 ? "text-[#c92a2a]" : "text-[#15803d]"}`}>{f.ganancia == null ? "sin costo" : plata(f.ganancia)}</td>
@@ -160,7 +160,7 @@ export async function VentasLocal({ comercio, lapso, enlace }: { comercio: numbe
             <ul className="mt-2 divide-y divide-marino/10 text-sm">
               {quietos.slice(0, 10).map((p) => (
                 <li key={p.id} className="flex items-center justify-between gap-2 py-1.5">
-                  <span className="min-w-0 truncate">{conCodigo(p.nombre, p.id)}</span>
+                  <span className="min-w-0 break-words">{conCodigo(p.nombre, p.id)}</span>
                   <span className="shrink-0 text-xs text-marino/60">
                     {p.modo === "exacto" ? `${p.stock} en stock` : "sin cantidad"}
                     {p.parado ? ` · ${plata(p.parado)}` : ""}

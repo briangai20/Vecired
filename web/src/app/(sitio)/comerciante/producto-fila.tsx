@@ -55,9 +55,9 @@ export function ProductoFila({ p, comercioId, ahora }: { p?: Tabla<"productos">;
         {d ? <Stock d={d} /> : null}
       </div>
 
-      <div className={`mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5 ${p ? "max-sm:mt-2 max-sm:grid-cols-2 max-sm:gap-2" : ""}`}>
+      <div className={`mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 ${p ? "max-sm:mt-2 max-sm:grid-cols-2 max-sm:gap-2" : ""}`}>
         {!p ? (
-          <label className="block text-xs sm:col-span-2 lg:col-span-5">
+          <label className="block text-xs sm:col-span-2 lg:col-span-3 xl:col-span-5">
             Nombre
             <input name="nombre" required className="campo mt-1" placeholder="Taladro Bosch GSB 500 W" />
           </label>
