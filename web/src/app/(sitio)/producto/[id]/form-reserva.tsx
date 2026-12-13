@@ -61,7 +61,8 @@ export function FormReserva({ productoId, maximo, franjas, textoBoton, precio, p
           ))}
         </div>
       ) : null}
-      <div className="grid gap-3 sm:grid-cols-2">
+      {/* La cantidad ocupa poco: el resto del ancho es para el horario ("Mañana, 9:00 a 11:00" no se corta). */}
+      <div className="grid gap-3 sm:grid-cols-[5.5rem_1fr]">
         <label className="block text-xs">
           Cantidad
           <select name="cantidad" value={cantidad} onChange={(e) => setCantidad(Number(e.target.value))} className="campo mt-1">
