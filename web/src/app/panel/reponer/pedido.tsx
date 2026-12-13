@@ -227,7 +227,7 @@ export function PedidoProveedor({
         value={nota}
         onChange={(e) => setNota(e.target.value)}
         maxLength={200}
-        placeholder="Agregar algo al mensaje (opcional): ej. lo paso a buscar el jueves"
+        placeholder="Agregar algo al mensaje (opcional)"
         aria-label="Agregar algo al mensaje"
         className="campo mt-2 py-1.5 text-xs"
       />

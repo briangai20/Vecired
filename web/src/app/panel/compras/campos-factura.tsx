@@ -99,7 +99,7 @@ export function CamposFactura({
       ) : null}
       <label className="block text-xs">
         Nota (opcional)
-        <input value={datos.nota} onChange={(e) => cambiar({ nota: e.target.value })} maxLength={500} placeholder="Ej.: faltaron 2 cajas, las trae el jueves" className="campo mt-1 py-1.5" />
+        <input value={datos.nota} onChange={(e) => cambiar({ nota: e.target.value })} maxLength={500} placeholder="Ej.: faltaron 2 cajas" className="campo mt-1 py-1.5" />
       </label>
     </div>
   );

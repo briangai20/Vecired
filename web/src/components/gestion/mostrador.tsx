@@ -335,7 +335,8 @@ export function Mostrador({
           </button>
         </div>
         {devolver ? <BuscarParaDevolver ventas={ventasHoy} alCerrar={() => setDevolver(false)} /> : null}
-        <div className="mt-1 flex gap-2">
+        {/* En el celular el buscador va solo en su fila (entra el texto de ayuda entero); Filtros y Cámara, debajo. */}
+        <div className="mt-1 flex flex-wrap gap-2 sm:flex-nowrap">
           <input
             id="buscar-mostrador"
             ref={campo}
@@ -357,17 +358,17 @@ export function Mostrador({
             aria-keyshortcuts="F2"
             autoComplete="off"
             placeholder="Nombre, marca, talle, color o código…"
-            className="campo min-w-0 flex-1 text-base"
+            className="campo min-w-0 basis-full text-base sm:flex-1 sm:basis-auto"
           />
           <button
             type="button"
             onClick={() => setVerFiltros(!verFiltros)}
             aria-expanded={verFiltros}
-            className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold ${verFiltros || filtrosUsados ? "border-naranja-vivo bg-naranja/15 text-marino" : "border-marino/20 bg-white text-marino hover:bg-marino/5"}`}
+            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-sm font-semibold sm:flex-none sm:shrink-0 sm:py-0 ${verFiltros || filtrosUsados ? "border-naranja-vivo bg-naranja/15 text-marino" : "border-marino/20 bg-white text-marino hover:bg-marino/5"}`}
           >
             Filtros{filtrosUsados ? ` (${filtrosUsados})` : ""}
           </button>
-          <BotonLector onCodigo={porCamara} className="flex shrink-0 items-center gap-1.5 rounded-xl border border-marino/20 bg-white px-3 text-sm font-semibold text-marino hover:bg-marino/5" />
+          <BotonLector onCodigo={porCamara} textoSiempre className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-marino/20 bg-white px-3 py-2.5 text-sm font-semibold text-marino hover:bg-marino/5 sm:flex-none sm:shrink-0 sm:py-0" />
         </div>
 
         {verFiltros ? (
@@ -453,7 +454,7 @@ export function Mostrador({
                         className={`flex w-full items-center gap-3 px-3 py-2.5 text-left text-marino transition hover:bg-naranja/8 active:bg-naranja/15 ${lleva ? "bg-naranja/10" : ""} ${p.activo ? "" : "opacity-70"}`}
                       >
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold">{p.nombre}</span>
+                          <span className="line-clamp-2 block text-sm font-semibold break-words">{p.nombre}</span>
                           {datos ? <span className="block truncate text-xs text-marino/60">{datos}</span> : null}
                         </span>
                         <span

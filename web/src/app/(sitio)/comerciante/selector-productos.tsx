@@ -34,7 +34,7 @@ export function SelectorProductos({
       <p>
         {titulo} <span className="text-(--t-tenue)">({marcados.length} de {maximo} como máximo)</span>
       </p>
-      <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Escribí el nombre, la marca o el código…" className="campo mt-1" />
+      <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Nombre, marca o código…" className="campo mt-1" />
       <ul className="mt-2 max-h-56 divide-y divide-(--t-borde) overflow-y-auto">
         {visibles.map((p) => {
           const marcado = marcados.includes(p.id);

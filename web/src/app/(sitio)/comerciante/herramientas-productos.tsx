@@ -147,7 +147,7 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
               setCuantos(DE_A);
             }}
             aria-label="Buscar un producto"
-            placeholder="Buscar: nombre, marca o código"
+            placeholder="Nombre, marca o código"
             className="campo min-w-0 flex-1"
             autoComplete="off"
           />

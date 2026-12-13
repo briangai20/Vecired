@@ -97,7 +97,7 @@ export function ElegirProducto({
             elegir(opciones[activa].id);
           } else if (e.key === "Escape") setAbierto(false);
         }}
-        placeholder="Escribí el nombre, la marca o el código…"
+        placeholder="Nombre, marca o código…"
         role="combobox"
         aria-expanded={abierto}
         aria-controls={lista}

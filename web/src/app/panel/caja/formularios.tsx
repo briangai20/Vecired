@@ -44,7 +44,7 @@ export function FormMovimiento() {
         </label>
         <label className="col-span-2">
           Qué fue
-          <input name="concepto" required maxLength={120} placeholder="Ej.: artículos de limpieza, retiro del dueño, cambio" className="campo mt-1 py-1.5" />
+          <input name="concepto" required maxLength={120} placeholder="Ej.: limpieza, retiro del dueño" className="campo mt-1 py-1.5" />
         </label>
       </div>
       <div className="flex items-center gap-2">
@@ -138,7 +138,7 @@ function CamposCierre({
           </label>
           <label>
             Por qué
-            <input name="motivo_reajuste" maxLength={90} placeholder="Ej.: no tenía cambio para $2.000" className="campo mt-1 py-1.5" />
+            <input name="motivo_reajuste" maxLength={90} placeholder="Ej.: sin cambio" className="campo mt-1 py-1.5" />
           </label>
         </div>
       </details>

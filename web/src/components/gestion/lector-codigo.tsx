@@ -38,7 +38,8 @@ async function claseDetector(): Promise<ClaseDetector> {
 type Estado = { tipo: "iniciando" } | { tipo: "leyendo" } | { tipo: "error"; texto: string };
 type Lectura = { codigo: string; nombre: string | null; n: number };
 
-export function BotonLector({ onCodigo, className = "" }: { onCodigo: (codigo: string) => string | null; className?: string }) {
+// textoSiempre: muestra "Cámara" también en el celular (si el botón tiene lugar).
+export function BotonLector({ onCodigo, className = "", textoSiempre = false }: { onCodigo: (codigo: string) => string | null; className?: string; textoSiempre?: boolean }) {
   const [abierto, setAbierto] = useState(false);
   return (
     <>
@@ -47,7 +48,7 @@ export function BotonLector({ onCodigo, className = "" }: { onCodigo: (codigo: s
           <path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2" />
           <path d="M8 8v8M11 8v8M14 8v8M17 8v8" />
         </svg>
-        <span className="sr-only sm:not-sr-only">Cámara</span>
+        <span className={textoSiempre ? "" : "sr-only sm:not-sr-only"}>Cámara</span>
       </button>
       {abierto ? <Lector onCodigo={onCodigo} cerrar={() => setAbierto(false)} /> : null}
     </>
