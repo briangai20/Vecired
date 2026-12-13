@@ -13,6 +13,7 @@ import { anularVenta, registrarVenta, type ItemVenta, type MedioPago } from "@/a
 import { guardarCliente } from "@/app/panel/gestion-acciones";
 import { esFaltaDeConexion, idPendiente, sumarPendiente } from "@/lib/panel/ventas-pendientes";
 import { calcularVuelto, pagosSugeridos } from "@/lib/panel/vuelto";
+import { CARACTERISTICAS, caracteristicas, ordenarOpciones, type Caracteristica } from "@/lib/panel/caracteristicas";
 import { BotonLector } from "./lector-codigo";
 import { VentasPendientes } from "./pendientes";
 
@@ -55,16 +56,8 @@ type Linea = { clave: string; producto?: ProductoMostrador; nombre: string; cant
 const POR_TANDA = 25; // productos que se ven de entrada (después, "Ver más")
 
 type Orden = "nombre" | "barato" | "caro" | "stock";
-type Filtros = { grupo: string; marca: string; medida: string; color: string; material: string; stock: "" | "con" | "bajo" | "sin"; hasta: string; orden: Orden };
-const SIN_FILTROS: Filtros = { grupo: "", marca: "", medida: "", color: "", material: "", stock: "", hasta: "", orden: "nombre" };
-// Los filtros por característica (se muestran solo si hay al menos dos opciones).
-const CARACTERISTICAS: { k: "grupo" | "marca" | "medida" | "color" | "material"; t: string }[] = [
-  { k: "marca", t: "Marca" },
-  { k: "medida", t: "Talle o medida" },
-  { k: "color", t: "Color" },
-  { k: "material", t: "Material" },
-  { k: "grupo", t: "Variantes" },
-];
+type Filtros = Record<Caracteristica, string> & { grupo: string; stock: "" | "con" | "bajo" | "sin"; hasta: string; orden: Orden };
+const SIN_FILTROS: Filtros = { marca: "", talle: "", medida: "", color: "", material: "", grupo: "", stock: "", hasta: "", orden: "nombre" };
 
 // Venta de mostrador: todos los productos a la vista para tocar (o buscar, o
 // leer el código de barras con la pistola), elegir cómo pagó (o fiarle a un
@@ -116,20 +109,23 @@ export function Mostrador({
   const todosClientes = useMemo(() => [...clientes, ...extraClientes.filter((e) => !clientes.some((c) => c.id === e.id))], [clientes, extraClientes]);
   const cliente = todosClientes.find((c) => c.id === clienteId) ?? null;
 
+  // Marca, talle, medida, color y material de cada producto (de la ficha o, si falta, del nombre).
+  const datos = useMemo(() => new Map(productos.map((p) => [p.id, caracteristicas(p)])), [productos]);
   // Opciones de cada filtro, con cuántos productos tiene cada una.
   const opciones = useMemo(() => {
-    const o = {} as Record<(typeof CARACTERISTICAS)[number]["k"], [string, number][]>;
-    for (const { k } of CARACTERISTICAS) {
+    const o = {} as Record<Caracteristica | "grupo", [string, number][]>;
+    for (const k of [...CARACTERISTICAS.map((c) => c.k), "grupo" as const]) {
       const cuenta = new Map<string, number>();
       for (const p of productos) {
-        const v = (p[k] ?? "").trim();
+        const v = k === "grupo" ? (p.grupo ?? "").trim() : (datos.get(p.id)?.[k] ?? "");
         if (v) cuenta.set(v, (cuenta.get(v) ?? 0) + 1);
       }
-      o[k] = [...cuenta.entries()].sort((a, b) => a[0].localeCompare(b[0], "es", { numeric: true }));
+      o[k] = [...cuenta.entries()].sort((a, b) => (k === "grupo" ? a[0].localeCompare(b[0], "es", { numeric: true }) : ordenarOpciones(k, a[0], b[0])));
     }
     return o;
-  }, [productos]);
-  const filtrosUsados = CARACTERISTICAS.filter(({ k }) => filtros[k]).length + (filtros.stock ? 1 : 0) + (filtros.hasta ? 1 : 0);
+  }, [productos, datos]);
+  const filtrosUsados = CARACTERISTICAS.filter(({ k }) => filtros[k]).length + (filtros.grupo ? 1 : 0) + (filtros.stock ? 1 : 0) + (filtros.hasta ? 1 : 0);
+  const faltanDatos = CARACTERISTICAS.filter(({ k }) => !opciones[k].length).map(({ t }) => t.toLowerCase());
 
   // Todos los productos (los visibles en la web primero), filtrados por lo que se escribe y los filtros.
   const filtrados = useMemo(() => {
@@ -139,10 +135,11 @@ export function Mostrador({
     return productos
       .filter(
         (p) =>
-          CARACTERISTICAS.every(({ k }) => !filtros[k] || (p[k] ?? "").trim() === filtros[k]) &&
+          CARACTERISTICAS.every(({ k }) => !filtros[k] || datos.get(p.id)?.[k] === filtros[k]) &&
+          (!filtros.grupo || (p.grupo ?? "").trim() === filtros.grupo) &&
           (!filtros.stock || (filtros.stock === "con" ? estado(p) !== "sin" : estado(p) === filtros.stock)) &&
           (!hasta || (p.precio ?? 0) <= hasta) &&
-          (!palabras.length || coincideExacto(p.texto, palabras)),
+          (!palabras.length || coincideExacto(`${p.texto} ${Object.values(datos.get(p.id) ?? {}).join(" ")}`, palabras)),
       )
       .sort((a, b) => {
         if (filtros.orden === "barato") return (a.precio ?? Infinity) - (b.precio ?? Infinity);
@@ -150,7 +147,7 @@ export function Mostrador({
         if (filtros.orden === "stock") return (a.exacto ? (a.stock ?? 0) : Infinity) - (b.exacto ? (b.stock ?? 0) : Infinity);
         return Number(b.activo) - Number(a.activo) || a.nombre.localeCompare(b.nombre, "es");
       });
-  }, [busca, filtros, productos]);
+  }, [busca, filtros, productos, datos]);
   const enLista = filtrados.slice(0, cuantos);
   const filtrar = <K extends keyof Filtros>(k: K, v: Filtros[K]) => {
     setFiltros((x) => ({ ...x, [k]: v }));
@@ -375,11 +372,11 @@ export function Mostrador({
 
         {verFiltros ? (
           <div className="mt-2 grid grid-cols-2 gap-2 rounded-2xl border border-(--t-borde) bg-(--t-hundido) p-3 text-xs sm:grid-cols-3 lg:grid-cols-4">
-            {CARACTERISTICAS.filter(({ k }) => opciones[k].length > 1 || filtros[k]).map(({ k, t }) => (
+            {CARACTERISTICAS.map(({ k, t }) => (
               <label key={k} className="min-w-0">
                 {t}
-                <select value={filtros[k]} onChange={(e) => filtrar(k, e.target.value)} className="campo mt-1 py-1.5">
-                  <option value="">Todos</option>
+                <select value={filtros[k]} onChange={(e) => filtrar(k, e.target.value)} disabled={!opciones[k].length} className="campo mt-1 py-1.5 disabled:opacity-60">
+                  <option value="">{opciones[k].length ? "Todos" : "Sin datos"}</option>
                   {opciones[k].map(([v, n]) => (
                     <option key={v} value={v}>
                       {v} ({n})
@@ -388,6 +385,19 @@ export function Mostrador({
                 </select>
               </label>
             ))}
+            {opciones.grupo.length > 1 ? (
+              <label className="min-w-0">
+                Variantes de
+                <select value={filtros.grupo} onChange={(e) => filtrar("grupo", e.target.value)} className="campo mt-1 py-1.5">
+                  <option value="">Todos</option>
+                  {opciones.grupo.map(([v, n]) => (
+                    <option key={v} value={v}>
+                      {v} ({n})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
             <label className="min-w-0">
               Stock
               <select value={filtros.stock} onChange={(e) => filtrar("stock", e.target.value as Filtros["stock"])} className="campo mt-1 py-1.5">
@@ -414,6 +424,11 @@ export function Mostrador({
               <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="self-end py-2 text-left font-semibold underline">
                 Sacar filtros
               </button>
+            ) : null}
+            {faltanDatos.length ? (
+              <p className="col-span-full text-(--t-suave)">
+                Sin datos de {faltanDatos.join(", ").replace(/, ([^,]*)$/, " ni $1")}: cargalos en la ficha de cada producto (o en la planilla) y aparecen acá. La medida, el talle y el color también se leen del nombre, por ejemplo «Remera negra talle M» o «Comedero 19 x 7 cm».
+              </p>
             ) : null}
           </div>
         ) : null}
