@@ -13,6 +13,8 @@ export function CarruselOfertas({ children }: { children: ReactNode }) {
   const fila = useRef<HTMLDivElement>(null);
   const [actual, setActual] = useState(0);
   const [quieto, setQuieto] = useState(false);
+  // Con pocas ofertas ocupan todo el ancho (sin dejar un hueco al costado).
+  const ancho = items.length === 1 ? "w-full" : items.length === 2 ? "w-[85%] sm:w-[calc(50%-0.375rem)]" : "w-[85%] sm:w-[calc(50%-0.375rem)] lg:w-[calc(33.333%-0.5rem)]";
 
   const ir = (i: number) => {
     const f = fila.current;
@@ -44,7 +46,7 @@ export function CarruselOfertas({ children }: { children: ReactNode }) {
     <div onMouseEnter={() => setQuieto(true)} onMouseLeave={() => setQuieto(false)} onTouchStart={() => setQuieto(true)} onTouchEnd={() => setQuieto(false)}>
       <div ref={fila} onScroll={alCorrer} className="sin-barra -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         {items.map((hijo, i) => (
-          <div key={i} className="h-36 w-[85%] shrink-0 snap-start sm:h-40 sm:w-[calc(50%-0.375rem)] lg:w-[calc(33.333%-0.5rem)]">
+          <div key={i} className={`h-36 shrink-0 snap-start sm:h-40 ${ancho}`}>
             {hijo}
           </div>
         ))}
