@@ -107,7 +107,8 @@ export function Etiquetas({
       {/* Hoja A4 con márgenes chicos: las etiquetas se recortan por la línea punteada. */}
       <style>{"@page { size: A4; margin: 8mm; }"}</style>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_20rem] print:hidden">
+      {/* Con la tablet acostada (o una compu chica) va en una columna: en dos quedaba angosta. */}
+      <div className="grid gap-4 xl:grid-cols-[1fr_20rem] print:hidden">
         <section className="caja p-4 sm:p-5">
           <h2 className="text-base font-bold">1. Elegí los productos</h2>
           {deAntes?.size && !propios ? (
@@ -184,7 +185,7 @@ export function Etiquetas({
           ) : null}
         </section>
 
-        <section className="caja h-fit p-4 sm:p-5 lg:sticky lg:top-5">
+        <section className="caja h-fit p-4 sm:p-5 xl:sticky xl:top-5">
           <h2 className="text-base font-bold">2. Cómo las querés</h2>
           <fieldset className="mt-3 grid gap-2 text-sm">
             <legend className="sr-only">Tamaño</legend>

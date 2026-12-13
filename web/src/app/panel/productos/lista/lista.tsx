@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
+import { ColumnaPegajosa } from "@/components/panel/columna-pegajosa";
 
 import { armarLista, precioLista } from "@/lib/panel/lista-precios";
 
@@ -92,90 +93,93 @@ export function ListaPrecios({
   }
 
   const casilla = "h-4 w-4 accent-marino";
+  // Con la tablet acostada (o una compu chica) va en una columna: en dos quedaba angosta.
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[1fr_24rem]">
-      <section className="caja p-4 sm:p-5">
-        <h2 className="text-base font-bold">1. Qué productos van</h2>
-        <p className="mt-0.5 text-xs text-marino/60">Van los activos con precio. Filtrá por rubro o proveedor, o destildá los que no quieras mandar.</p>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar por nombre, marca o código" aria-label="Buscar producto" className="campo sm:col-span-2" />
-          {grupos.length ? (
-            <select value={grupo} onChange={(e) => setGrupo(e.target.value)} aria-label="Rubro" className="campo">
-              <option value="">Todos los rubros</option>
-              {grupos.map((g) => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </select>
-          ) : null}
-          {proveedores.length ? (
-            <select value={proveedor} onChange={(e) => setProveedor(e.target.value)} aria-label="Proveedor" className="campo">
-              <option value="">Todos los proveedores</option>
-              {proveedores.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nombre}
-                </option>
-              ))}
-            </select>
-          ) : null}
-        </div>
-        <label className="mt-2 flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={conSinStock} onChange={(e) => setConSinStock(e.target.checked)} className={casilla} />
-          Incluir los que no tienen stock
-        </label>
+    <div className="grid items-start gap-4 xl:grid-cols-[1fr_24rem]">
+      <ColumnaPegajosa desde="xl">
+        <section className="caja p-4 sm:p-5">
+          <h2 className="text-base font-bold">1. Qué productos van</h2>
+          <p className="mt-0.5 text-xs text-marino/60">Van los activos con precio. Filtrá por rubro o proveedor, o destildá los que no quieras mandar.</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar por nombre, marca o código" aria-label="Buscar producto" className="campo sm:col-span-2" />
+            {grupos.length ? (
+              <select value={grupo} onChange={(e) => setGrupo(e.target.value)} aria-label="Rubro" className="campo">
+                <option value="">Todos los rubros</option>
+                {grupos.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            {proveedores.length ? (
+              <select value={proveedor} onChange={(e) => setProveedor(e.target.value)} aria-label="Proveedor" className="campo">
+                <option value="">Todos los proveedores</option>
+                {proveedores.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nombre}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+          </div>
+          <label className="mt-2 flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={conSinStock} onChange={(e) => setConSinStock(e.target.checked)} className={casilla} />
+            Incluir los que no tienen stock
+          </label>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-marino/70">
-          <span>
-            {enLista.length} de {filtrados.length} {filtrados.length === 1 ? "producto" : "productos"} en la lista
-          </span>
-          <span className="flex gap-3">
-            <button type="button" onClick={() => setSacados(new Set())} className="font-semibold underline">
-              Tildar todos
-            </button>
-            <button type="button" onClick={() => setSacados(new Set(filtrados.map((p) => p.id)))} className="font-semibold underline">
-              Destildar todos
-            </button>
-          </span>
-        </div>
-        {filtrados.length ? (
-          <ul className="mt-2 divide-y divide-marino/10 text-sm">
-            {visibles.map((p) => (
-              <li key={p.id}>
-                <label className="flex cursor-pointer items-center gap-3 py-2">
-                  <input type="checkbox" checked={!sacados.has(p.id)} onChange={() => alternar(p.id)} className={casilla} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{p.nombre}</span>
-                    <span className="text-xs text-marino/55">
-                      {[p.grupo, p.medida, p.sinStock ? "sin stock" : ""].filter(Boolean).join(" · ")}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-marino/70">
+            <span>
+              {enLista.length} de {filtrados.length} {filtrados.length === 1 ? "producto" : "productos"} en la lista
+            </span>
+            <span className="flex gap-3">
+              <button type="button" onClick={() => setSacados(new Set())} className="font-semibold underline">
+                Tildar todos
+              </button>
+              <button type="button" onClick={() => setSacados(new Set(filtrados.map((p) => p.id)))} className="font-semibold underline">
+                Destildar todos
+              </button>
+            </span>
+          </div>
+          {filtrados.length ? (
+            <ul className="mt-2 divide-y divide-marino/10 text-sm">
+              {visibles.map((p) => (
+                <li key={p.id}>
+                  <label className="flex cursor-pointer items-center gap-3 py-2">
+                    <input type="checkbox" checked={!sacados.has(p.id)} onChange={() => alternar(p.id)} className={casilla} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{p.nombre}</span>
+                      <span className="text-xs text-marino/55">
+                        {[p.grupo, p.medida, p.sinStock ? "sin stock" : ""].filter(Boolean).join(" · ")}
+                      </span>
                     </span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    {conOfertas && p.oferta != null && p.oferta < p.precio ? (
-                      <>
-                        <span className="block text-xs text-marino/50 line-through">{precioLista(p.precio)}</span>
-                        <span className="font-bold text-naranja-vivo">{precioLista(p.oferta)}</span>
-                      </>
-                    ) : (
-                      <span className="font-semibold">{precioLista(p.precio)}</span>
-                    )}
-                    {conOfertas && p.promo ? <span className="block text-[11px] font-semibold text-naranja-vivo">{p.promo}</span> : null}
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-3 text-sm text-marino/65">No hay productos con ese filtro.</p>
-        )}
-        {filtrados.length > visibles.length ? (
-          <button type="button" onClick={() => setVerTodos(true)} className="mt-2 text-sm font-semibold underline">
-            Ver los {filtrados.length} productos
-          </button>
-        ) : null}
-      </section>
+                    <span className="shrink-0 text-right">
+                      {conOfertas && p.oferta != null && p.oferta < p.precio ? (
+                        <>
+                          <span className="block text-xs text-marino/50 line-through">{precioLista(p.precio)}</span>
+                          <span className="font-bold text-naranja-vivo">{precioLista(p.oferta)}</span>
+                        </>
+                      ) : (
+                        <span className="font-semibold">{precioLista(p.precio)}</span>
+                      )}
+                      {conOfertas && p.promo ? <span className="block text-[11px] font-semibold text-naranja-vivo">{p.promo}</span> : null}
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-marino/65">No hay productos con ese filtro.</p>
+          )}
+          {filtrados.length > visibles.length ? (
+            <button type="button" onClick={() => setVerTodos(true)} className="mt-2 text-sm font-semibold underline">
+              Ver los {filtrados.length} productos
+            </button>
+          ) : null}
+        </section>
+      </ColumnaPegajosa>
 
-      <div className="space-y-4 lg:sticky lg:top-4">
+      <ColumnaPegajosa desde="xl" className="space-y-4">
         <section className="caja space-y-3 p-4 sm:p-5">
           <h2 className="text-base font-bold">2. Cómo sale</h2>
           <label className="block text-xs font-semibold text-marino/70">
@@ -246,7 +250,7 @@ export function ListaPrecios({
             <p className="text-sm text-marino/65">Tildá al menos un producto.</p>
           )}
         </section>
-      </div>
+      </ColumnaPegajosa>
     </div>
   );
 }
