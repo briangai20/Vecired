@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { GRUPOS, type Seccion } from "@/lib/panel/secciones";
 import { IconoPanel } from "./iconos";
@@ -10,25 +10,44 @@ export type SeccionMenu = Seccion & { disponible: "ok" | "sin-permiso" | "fuera-
 
 const activaEn = (ruta: string, s: Seccion) => (s.href === "/panel" ? ruta === "/panel" : ruta.startsWith(s.href.split("?")[0]));
 
+// La sección tocada se marca al instante, sin esperar a que llegue la página.
+// Cuando la página cambia (por este menú o por otro, como la barra de abajo),
+// se olvida y manda la página en la que se está.
+function useTocada(ruta: string) {
+  const [tocada, setTocada] = useState<{ id: string; desde: string } | null>(null);
+  const [rutaVista, setRutaVista] = useState(ruta);
+  if (rutaVista !== ruta) {
+    setRutaVista(ruta);
+    setTocada(null);
+  }
+  const activa = (s: Seccion) => (tocada && tocada.desde === ruta ? tocada.id === s.id : activaEn(ruta, s));
+  return { activa, tocar: (id: string) => setTocada({ id, desde: ruta }) };
+}
+
 // Menú del panel: lateral en la compu, pestañas que se deslizan en el celular.
 // Las secciones sin permiso no se muestran; las que no incluye el plan, con candado.
 export function MenuPanel({ secciones, forma }: { secciones: SeccionMenu[]; forma: "lateral" | "pestanas" }) {
   const ruta = usePathname();
-  // La sección tocada se marca al instante, sin esperar a que llegue la página.
-  const [tocada, setTocada] = useState<{ id: string; desde: string } | null>(null);
-  const activa = (_: string, s: Seccion) => (tocada && tocada.desde === ruta ? tocada.id === s.id : activaEn(ruta, s));
+  const { activa, tocar } = useTocada(ruta);
   const visibles = secciones.filter((s) => s.disponible !== "sin-permiso");
+  // Celular: la pestaña de la página en la que se está queda a la vista.
+  const fila = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = fila.current?.querySelector<HTMLElement>("[aria-current=page]");
+    const f = fila.current;
+    if (el && f && (el.offsetLeft < f.scrollLeft || el.offsetLeft + el.offsetWidth > f.scrollLeft + f.clientWidth)) f.scrollTo({ left: el.offsetLeft - 16, behavior: "smooth" });
+  }, [ruta]);
 
   if (forma === "pestanas") {
     return (
-      <nav aria-label="Secciones del panel" className="sin-barra flex gap-1.5 overflow-x-auto px-4 pb-2.5">
+      <nav ref={fila} aria-label="Secciones del panel" className="sin-barra flex gap-1.5 overflow-x-auto px-4 pb-2.5">
         {visibles.map((s) => {
-          const act = activa(ruta, s);
+          const act = activa(s);
           return (
             <Link
               key={s.id}
               href={s.href}
-              onClick={() => setTocada({ id: s.id, desde: ruta })}
+              onClick={() => tocar(s.id)}
               aria-current={act ? "page" : undefined}
               className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] whitespace-nowrap transition ${
                 act ? "border-crema bg-crema font-semibold text-marino" : "border-white/20 text-white/80 active:bg-white/10"
@@ -54,12 +73,12 @@ export function MenuPanel({ secciones, forma }: { secciones: SeccionMenu[]; form
           <div key={g} className="flex flex-col gap-0.5">
             <p className="px-2.5 pt-3 pb-1 text-[11px] tracking-[0.1em] text-white/50 uppercase">{g}</p>
             {delGrupo.map((s) => {
-              const act = activa(ruta, s);
+              const act = activa(s);
               return (
                 <Link
                   key={s.id}
                   href={s.href}
-                  onClick={() => setTocada({ id: s.id, desde: ruta })}
+                  onClick={() => tocar(s.id)}
                   aria-current={act ? "page" : undefined}
                   className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[14.5px] transition ${
                     act ? "bg-marino-claro text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.16)]" : "text-white/75 hover:bg-white/10 hover:text-white"
@@ -91,7 +110,7 @@ const RAPIDAS = ["resumen", "mostrador", "tareas", "reponer", "caja", "reservas"
 
 export function BarraRapida({ secciones }: { secciones: SeccionMenu[] }) {
   const ruta = usePathname();
-  const [tocada, setTocada] = useState<{ id: string; desde: string } | null>(null);
+  const { activa, tocar } = useTocada(ruta);
   // Con el teclado abierto la barra se esconde, para no tapar lo que se escribe.
   const [escribiendo, setEscribiendo] = useState(false);
   useEffect(() => {
@@ -126,12 +145,12 @@ export function BarraRapida({ secciones }: { secciones: SeccionMenu[] }) {
     >
       <ul className="mx-auto flex h-16 max-w-lg">
         {lista.map((s) => {
-          const act = tocada && tocada.desde === ruta ? tocada.id === s.id : activaEn(ruta, s);
+          const act = activa(s);
           return (
             <li key={s.id} className="flex-1">
               <Link
                 href={s.href}
-                onClick={() => setTocada({ id: s.id, desde: ruta })}
+                onClick={() => tocar(s.id)}
                 aria-current={act ? "page" : undefined}
                 className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] transition active:bg-marino/5 ${act ? "font-bold text-[#c2410c]" : "text-marino/70"}`}
               >

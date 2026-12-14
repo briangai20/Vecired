@@ -43,7 +43,8 @@ export function MarcoPanel({ comercio: c, rolNombre, secciones, children }: { co
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Celular: encabezado con el comercio y pestañas */}
-        <header className="sticky top-0 z-30 bg-marino pt-[env(safe-area-inset-top)] text-white shadow-lg shadow-black/20 lg:hidden print:hidden">
+        {/* iPhone: el contenido baja debajo de la franja que el sistema difumina bajo la hora (igual que en el sitio). */}
+        <header className="sticky top-0 z-30 bg-marino pt-[calc(env(safe-area-inset-top)+min(env(safe-area-inset-top),2.25rem))] text-white shadow-lg shadow-black/20 lg:hidden print:hidden">
           <div className="flex items-center gap-2.5 px-4 py-2.5">
             <Link href="/panel" aria-label="Inicio del panel" className="shrink-0">
               <LogoVeciRed className="h-8 w-8" />
