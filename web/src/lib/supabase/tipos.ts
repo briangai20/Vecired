@@ -320,6 +320,18 @@ export type Database = {
         Update: never
         Relationships: []
       }
+      mp_cuentas: {
+        Row: { comercio_id: number; mp_usuario: number; token_cifrado: string; refresco_cifrado: string | null; vence_en: string; sucursal_id: string | null; caja_externa: string | null; conectada_en: string; conectada_por: string | null }
+        Insert: { comercio_id: number; mp_usuario: number; token_cifrado: string; refresco_cifrado?: string | null; vence_en: string; sucursal_id?: string | null; caja_externa?: string | null; conectada_en?: string; conectada_por?: string | null }
+        Update: { mp_usuario?: number; token_cifrado?: string; refresco_cifrado?: string | null; vence_en?: string; sucursal_id?: string | null; caja_externa?: string | null; conectada_en?: string; conectada_por?: string | null }
+        Relationships: []
+      }
+      mp_cobros: {
+        Row: { id: number; comercio_id: number; referencia: string; orden_id: string | null; tipo: "qr" | "point" | "online"; monto: number; estado: "creado" | "pagado" | "cancelado" | "vencido" | "rechazado" | "devuelto"; detalle: Json; venta_id: number | null; tomado_en: string | null; pago_id: string | null; medio: string | null; autor_id: string | null; creado_en: string; pagado_en: string | null }
+        Insert: { comercio_id: number; referencia: string; orden_id?: string | null; tipo?: "qr" | "point" | "online"; monto: number; estado?: "creado" | "pagado" | "cancelado" | "vencido" | "rechazado" | "devuelto"; detalle?: Json; venta_id?: number | null; pago_id?: string | null; medio?: string | null; autor_id?: string | null; pagado_en?: string | null }
+        Update: { orden_id?: string | null; estado?: "creado" | "pagado" | "cancelado" | "vencido" | "rechazado" | "devuelto"; venta_id?: number | null; tomado_en?: string | null; pago_id?: string | null; medio?: string | null; pagado_en?: string | null }
+        Relationships: []
+      }
       caja_cierres: {
         Row: { id: number; comercio_id: number; desde: string; hasta: string; total_ventas: number; fondo_inicial: number; efectivo_esperado: number; efectivo_contado: number; deja_en_caja: number; detalle: Json; nota: string | null; autor_id: string | null }
         Insert: { comercio_id: number; desde: string; hasta?: string; total_ventas?: number; fondo_inicial?: number; efectivo_esperado?: number; efectivo_contado: number; deja_en_caja?: number; detalle?: Json; nota?: string | null; autor_id?: string }
@@ -872,6 +884,7 @@ export type Database = {
       bloquear: { Args: { p_comercio: number }; Returns: undefined }
       fijar_codigo: { Args: { p_comercio: number; p_rol: string; p_codigo: string | null }; Returns: undefined }
       fijar_exigir: { Args: { p_comercio: number; p_acciones: string[] }; Returns: undefined }
+      mp_conexion: { Args: { p_comercio: number }; Returns: { conectada: boolean; mp_usuario: number; conectada_en: string }[] }
       personas_comercio: { Args: { p_comercio: number }; Returns: { usuario_id: string; nombre: string; rol: string }[] }
       retirar_vencimiento: { Args: { p_id: number; p_tirar?: boolean; p_cantidad?: number | null }; Returns: undefined }
       devolver_venta: { Args: { p_venta: number; p_items: Json; p_medio: string; p_motivo?: string | null }; Returns: { devolucion_id: number; total: number }[] }

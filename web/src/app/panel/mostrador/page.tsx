@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Mostrador, type VentaHoy } from "@/components/gestion/mostrador";
+import { Mostrador, type CobroSinVenta, type VentaHoy } from "@/components/gestion/mostrador";
+import type { DetalleCobro } from "@/app/panel/mercadopago/acciones";
+import { medioDeVenta } from "@/lib/mercadopago/piezas";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { fechaAR } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, incluye, puede } from "@/lib/panel/acceso";
@@ -23,7 +25,7 @@ export default async function PaginaMostrador() {
   const hoy = fechaAR(ahora);
   // Las ventas de los últimos 7 días: las de hoy se listan y todas sirven para buscar una devolución.
   const hace7 = new Date(new Date(`${hoy}T00:00:00-03:00`).getTime() - 6 * 86_400_000).toISOString();
-  const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }] = await Promise.all([
+  const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }, { data: conexionMP }, { data: cobrosMP }] = await Promise.all([
     paginado((d, h) => supabase
       .from("productos")
       .select("id, nombre, precio, stock, stock_minimo, modo, codigo, marca, grupo, medida, material, color, activo")
@@ -41,7 +43,11 @@ export default async function PaginaMostrador() {
     conFiado ? paginado((d, h) => supabase.from("saldos_clientes").select("cliente_id, saldo").eq("comercio_id", a.comercio.id).order("cliente_id").range(d, h)) : Promise.resolve({ data: [] }),
     // Quién vendió: solo lo ve el dueño.
     esDueno ? supabase.rpc("personas_comercio", { p_comercio: a.comercio.id }) : Promise.resolve({ data: [] }),
+    // Mercado Pago: si está conectado y si quedó algún cobro pagado sin venta.
+    supabase.rpc("mp_conexion", { p_comercio: a.comercio.id }),
+    supabase.from("mp_cobros").select("id, monto, creado_en, medio, detalle").eq("comercio_id", a.comercio.id).eq("estado", "pagado").is("venta_id", null).gte("creado_en", hace7).order("creado_en").limit(20),
   ]);
+  const cobrosSinVenta = (cobrosMP ?? []).map((c): CobroSinVenta => ({ id: c.id, monto: Number(c.monto), creado: c.creado_en, medio: medioDeVenta(c.medio), detalle: c.detalle as unknown as DetalleCobro }));
   const nombreDe = new Map((personas ?? []).map((p) => [p.usuario_id, p.nombre]));
   const saldo = new Map((saldos ?? []).map((s) => [s.cliente_id, Number(s.saldo)]));
   const hora = (f: string) => new Date(f).toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit" });
@@ -57,6 +63,8 @@ export default async function PaginaMostrador() {
           comercioNombre={a.comercio.nombre}
           puedeAnular={puede(a, "productos")}
           puedeCargar={puede(a, "productos")}
+          conMP={!!conexionMP?.length}
+          cobrosSinVenta={cobrosSinVenta}
           conFiado={conFiado}
           verVendedor={esDueno}
           clientes={(clientes ?? []).map((c) => ({ id: c.id, nombre: c.nombre, limite: c.limite == null ? null : Number(c.limite), saldo: saldo.get(c.id) ?? 0, telefono: c.telefono }))}

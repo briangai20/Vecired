@@ -56,6 +56,7 @@ export const SECCIONES: Seccion[] = [
   { id: "compras", nombre: "Compras y proveedores", corto: "Compras", icono: "camion", grupo: "Mercadería", href: "/panel/compras", permiso: "productos", funcion: "gestion", estado: "nuevo" },
   { id: "estadisticas", nombre: "Estadísticas", icono: "grafico", grupo: "Números", href: "/panel/estadisticas", permiso: "numeros", estado: "nuevo" },
   { id: "caja", nombre: "Ventas y caja", corto: "Caja", icono: "plata", grupo: "Números", href: "/panel/caja", permiso: "numeros", funcion: "reportes", estado: "nuevo" },
+  { id: "cobros", nombre: "Cobros con Mercado Pago", corto: "Mercado Pago", icono: "plata", grupo: "Cuenta", href: "/panel/mercadopago", permiso: "vender", estado: "nuevo" },
   { id: "comercio", nombre: "Mi comercio", icono: "ajustes", grupo: "Cuenta", href: "/panel/comercio", permiso: "comercio", estado: "nuevo" },
   { id: "seguridad", nombre: "Seguridad y registro", corto: "Seguridad", icono: "candado", grupo: "Cuenta", href: "/panel/seguridad", permiso: "plan", estado: "nuevo" },
   { id: "equipo", nombre: "Equipo", icono: "gente", grupo: "Cuenta", href: "/panel/equipo", permiso: "equipo", funcion: "equipo", estado: "nuevo" },

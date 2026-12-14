@@ -7,6 +7,7 @@ import { after } from "next/server";
 import { avisarParaRevisar, avisarReserva, type Evento } from "@/lib/avisos";
 import { usuarioActual } from "@/lib/sesion";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import { emparejar, MAX_FILAS, nombreNormal, type FilaProducto } from "@/lib/importar";
 import { cuitValido, soloDigitos } from "@/lib/cuit";
 import { errorWhatsapp, numeroWhatsapp } from "@/lib/whatsapp";
@@ -795,9 +796,26 @@ export async function registrarVenta(
   medio: MedioPago,
   cliente?: number | null, // obligatorio si es fiado: va a la cuenta del cliente
   absorbido = 0, // lo que el comercio no cobró porque no tenía cambio
+  cobro?: number | null, // cobro de Mercado Pago ya pagado que se registra como esta venta
 ): Promise<{ numero?: number; total?: number; faltantes?: number; error?: string }> {
   const supabase = await comerciante();
   if (!items.length) return { error: "Agregá al menos un producto." };
+  // Un cobro de Mercado Pago se registra una sola vez: se "toma" antes (si
+  // quedó tomado más de 2 minutos, es que se cortó en el medio y se puede retomar).
+  const db = cobro ? supabaseAdmin() : null;
+  if (cobro) {
+    if (!db) return { error: "No se pudo registrar el cobro de Mercado Pago." };
+    const { data: tomado } = await db
+      .from("mp_cobros")
+      .update({ tomado_en: new Date().toISOString() })
+      .eq("id", cobro)
+      .eq("comercio_id", comercioId)
+      .eq("estado", "pagado")
+      .is("venta_id", null)
+      .or(`tomado_en.is.null,tomado_en.lt.${new Date(Date.now() - 120_000).toISOString()}`)
+      .select("id");
+    if (!tomado?.length) return { error: "Ese cobro de Mercado Pago ya quedó registrado como venta." };
+  }
   const limpios = items.map((i) => ({
     ...(i.producto ? { producto: i.producto } : { nombre: (i.nombre ?? "").slice(0, 200) || "Varios" }),
     cantidad: Math.max(1, Math.min(9999, Math.round(i.cantidad))),
@@ -806,6 +824,7 @@ export async function registrarVenta(
   const { data, error } = await supabase.rpc("registrar_venta", { p_comercio: comercioId, p_items: limpios, p_medio: medio, p_cliente: cliente ?? null,
     p_absorbido: Number.isFinite(absorbido) && absorbido > 0 ? Math.round(absorbido * 100) / 100 : 0,
   });
+  if (cobro && db) await db.from("mp_cobros").update(error ? { tomado_en: null } : { venta_id: data?.[0]?.venta_id ?? null }).eq("id", cobro);
   if (error) return { error: explicarError(error, "la venta") };
   refresh();
   const r = data?.[0];

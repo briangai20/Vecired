@@ -17,6 +17,8 @@ import { CARACTERISTICAS, caracteristicas, ordenarOpciones, type Caracteristica 
 import { CodigoNuevo } from "./codigo-nuevo";
 import { BotonLector } from "./lector-codigo";
 import { VentasPendientes } from "./pendientes";
+import { CobroQR } from "./cobro-qr";
+import { crearCobroQR, type DetalleCobro } from "@/app/panel/mercadopago/acciones";
 
 export type ProductoMostrador = {
   id: number;
@@ -49,6 +51,10 @@ export type VentaHoy = {
   absorbido?: number;
   devuelto?: number;
 };
+// Un cobro de Mercado Pago que se pagó pero no quedó registrado como venta
+// (por ejemplo, se cerró la pantalla mientras esperaba).
+export type CobroSinVenta = { id: number; monto: number; creado: string; medio: MedioPago; detalle: DetalleCobro };
+
 export type ClienteMostrador = { id: number; nombre: string; saldo: number; limite: number | null; telefono?: string | null };
 type Ultima = { numero: number; total: number; medio: MedioPago; lineas: { nombre: string; cantidad: number; precio: number }[]; cliente: { nombre: string; telefono?: string | null } | null };
 
@@ -73,6 +79,8 @@ export function Mostrador({
   conFiado = true,
   verVendedor = false,
   puedeCargar = false,
+  conMP = false,
+  cobrosSinVenta = [],
 }: {
   comercioId: number;
   comercioNombre: string;
@@ -83,6 +91,8 @@ export function Mostrador({
   conFiado?: boolean;
   verVendedor?: boolean; // solo el dueño ve quién hizo cada venta
   puedeCargar?: boolean; // puede cargar productos (guardar un código nuevo)
+  conMP?: boolean; // tiene Mercado Pago conectado: "QR" muestra el QR con el monto
+  cobrosSinVenta?: CobroSinVenta[];
 }) {
   const [busca, setBusca] = useState("");
   const [filtros, setFiltros] = useState<Filtros>(SIN_FILTROS);
@@ -102,6 +112,8 @@ export function Mostrador({
   const [extraClientes, setExtraClientes] = useState<ClienteMostrador[]>([]);
   const [aviso, setAviso] = useState<{ tono: "bien" | "mal"; texto: string } | null>(null);
   const [cobrando, empezar] = useTransition();
+  const [qr, setQr] = useState<{ id: number; texto: string; monto: number } | null>(null);
+  const [cobrosHechos, setCobrosHechos] = useState<number[]>([]);
   const [anulando, setAnulando] = useState<VentaHoy | null>(null);
   const [libre, setLibre] = useState<{ nombre: string; precio: string } | null>(null);
   // Un código de barras leído que ningún producto tiene.
@@ -219,12 +231,50 @@ export function Mostrador({
   const opcionesPago = [...MEDIOS_PARA_ELEGIR.map((m) => ({ v: m.v as MedioPago, t: `${m.icono} ${m.t}` })), ...(conFiado ? [{ v: "fiado" as MedioPago, t: "📒 Fiado" }] : [])];
 
 
+  const itemsVenta = (): ItemVenta[] => lineas.map((l) => (l.producto ? { producto: l.producto.id, cantidad: l.cantidad, precio: l.precio } : { nombre: l.nombre, cantidad: l.cantidad, precio: l.precio }));
+
   function cobrar() {
     if (!lineas.length) return;
     if (medio === "fiado" && !cliente) return setAviso({ tono: "mal", texto: "Para fiar, elegí a qué cliente." });
+    if (medio === "qr" && conMP) return pedirQR();
+    registrar(medio);
+  }
+
+  // QR de Mercado Pago con el monto: la venta se registra cuando se paga.
+  function pedirQR() {
+    setAviso(null);
+    const monto = aCobrar;
+    if (monto <= 0) return setAviso({ tono: "mal", texto: "No hay nada para cobrar con QR." });
+    empezar(async () => {
+      try {
+        const r = await crearCobroQR(comercioId, monto, { items: itemsVenta(), cliente: clienteId, absorbido: nAbsorbido });
+        if (r.error || !r.id || !r.qr) return setAviso({ tono: "mal", texto: r.error ?? "No pudimos crear el QR. Probá de nuevo." });
+        setQr({ id: r.id, texto: r.qr, monto });
+      } catch {
+        setAviso({ tono: "mal", texto: "Sin conexión no se puede cobrar con QR. Probá de nuevo o elegí otro medio." });
+      }
+    });
+  }
+
+  // Un cobro de Mercado Pago que quedó pagado sin venta: se registra ahora.
+  function registrarCobro(c: CobroSinVenta) {
+    setAviso(null);
+    empezar(async () => {
+      try {
+        const r = await conCodigo(() => registrarVenta(comercioId, c.detalle.items, c.medio, c.detalle.cliente, c.detalle.absorbido ?? 0, c.id));
+        if (r.error) return setAviso({ tono: "mal", texto: r.error });
+        setCobrosHechos((x) => [...x, c.id]);
+        setAviso({ tono: "bien", texto: `Venta N.º ${String(r.numero ?? "").padStart(5, "0")} registrada: ${plata(r.total ?? c.monto)}, cobrada con Mercado Pago.` });
+      } catch {
+        setAviso({ tono: "mal", texto: "No pudimos registrar la venta. Probá de nuevo." });
+      }
+    });
+  }
+
+  function registrar(medio: MedioPago, cobro?: number) {
     const abs = medio === "fiado" ? 0 : nAbsorbido;
     setAviso(null);
-    const items: ItemVenta[] = lineas.map((l) => (l.producto ? { producto: l.producto.id, cantidad: l.cantidad, precio: l.precio } : { nombre: l.nombre, cantidad: l.cantidad, precio: l.precio }));
+    const items = itemsVenta();
     // Sin internet (o si se corta al mandarla): queda guardada en este equipo
     // y se registra sola cuando vuelve la conexión.
     const guardarSinConexion = (dudosa: boolean) => {
@@ -247,12 +297,16 @@ export function Mostrador({
       setAviso({ tono: "bien", texto: `Sin internet: la venta de ${plata(total)} quedó guardada en este equipo. Se registra sola cuando vuelva la conexión.` });
       campo.current?.focus();
     };
-    if (typeof navigator !== "undefined" && !navigator.onLine) return guardarSinConexion(false);
+    // Ya cobrado con Mercado Pago: no se guarda en el equipo (queda en "cobros sin registrar").
+    const sinConexionCobrado = () =>
+      setAviso({ tono: "mal", texto: "El cliente ya pagó con Mercado Pago, pero sin internet no se pudo registrar la venta. Cuando vuelva la conexión, recargá la página: va a aparecer arriba para registrarla." });
+    if (typeof navigator !== "undefined" && !navigator.onLine) return cobro ? sinConexionCobrado() : guardarSinConexion(false);
     empezar(async () => {
       let r: Awaited<ReturnType<typeof registrarVenta>>;
       try {
-        r = await conCodigo(() => registrarVenta(comercioId, items, medio, clienteId, abs));
+        r = await conCodigo(() => registrarVenta(comercioId, items, medio, clienteId, abs, cobro));
       } catch (e) {
+        if (cobro) return sinConexionCobrado();
         if (esFaltaDeConexion(e)) return guardarSinConexion(true);
         return setAviso({ tono: "mal", texto: "No pudimos registrar la venta. Probá de nuevo." });
       }
@@ -279,7 +333,7 @@ export function Mostrador({
       setClienteId(null);
       setAviso({
         tono: "bien",
-        texto: `Venta N.º ${String(r.numero ?? "").padStart(5, "0")} registrada: ${plata(r.total ?? 0)}${medio === "fiado" && cliente ? `, fiada a ${cliente.nombre}` : ""}.${
+        texto: `Venta N.º ${String(r.numero ?? "").padStart(5, "0")} registrada: ${plata(r.total ?? 0)}${medio === "fiado" && cliente ? `, fiada a ${cliente.nombre}` : ""}${cobro ? `, cobrada con Mercado Pago (${nombreMedio(medio)})` : ""}.${
           r.faltantes ? ` Ojo: vendiste ${r.faltantes} ${r.faltantes === 1 ? "unidad" : "unidades"} que no figuraban en el stock: revisá el stock de esos productos.` : ""
         }${abs ? ` El comercio absorbió ${plata(abs)} por no tener cambio (queda anotado en la caja).` : ""}${vuelto ? ` Vuelto: ${plata(vuelto)}.` : ""}${bajos.length ? ` Hay que reponer: ${bajos.join(", ")}.` : ""}`,
       });
@@ -333,6 +387,26 @@ export function Mostrador({
   return (
     <div className="grid gap-5 xl:grid-cols-[1fr_23rem]">
       <VentasPendientes comercioId={comercioId} />
+      {cobrosSinVenta.filter((c) => !cobrosHechos.includes(c.id)).length ? (
+        <div role="alert" className="rounded-xl border-l-4 border-[#c2410c] bg-[#c2410c]/10 px-3 py-2 text-sm xl:col-span-full">
+          <p className="font-bold">Cobros con Mercado Pago que no quedaron registrados como venta</p>
+          <ul className="mt-1 space-y-1.5">
+            {cobrosSinVenta
+              .filter((c) => !cobrosHechos.includes(c.id))
+              .map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    <b>{plata(c.monto)}</b> · {new Date(c.creado).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })} · {c.detalle.items.length}{" "}
+                    {c.detalle.items.length === 1 ? "producto" : "productos"}
+                  </span>
+                  <button type="button" onClick={() => registrarCobro(c)} disabled={cobrando} className="boton rounded-xl px-3 py-1.5 text-xs font-bold">
+                    Registrar la venta
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </div>
+      ) : null}
       {/* Productos para elegir */}
       <div className="min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -725,7 +799,7 @@ export function Mostrador({
           ) : null}
 
           <button type="button" onClick={cobrar} disabled={!lineas.length || cobrando} aria-keyshortcuts="F4" className="boton mt-4 w-full rounded-xl py-3.5 text-base font-bold">
-            {cobrando ? "Registrando…" : !lineas.length ? "Cobrar" : medio === "fiado" ? `Anotar fiado ${plata(total)}` : `Cobrar ${plata(aCobrar)}`}
+            {cobrando ? (medio === "qr" && conMP ? "Creando el QR…" : "Registrando…") : !lineas.length ? "Cobrar" : medio === "fiado" ? `Anotar fiado ${plata(total)}` : medio === "qr" && conMP ? `Mostrar QR de ${plata(aCobrar)}` : `Cobrar ${plata(aCobrar)}`}
           </button>
           {lineas.length ? (
             <button
@@ -820,6 +894,26 @@ export function Mostrador({
             <span className="boton rounded-xl px-4 py-2 text-sm font-bold">Ver venta y cobrar</span>
           </button>
         </div>
+      ) : null}
+
+      {qr ? (
+        <CobroQR
+          key={qr.id}
+          comercioId={comercioId}
+          cobro={qr.id}
+          qr={qr.texto}
+          monto={qr.monto}
+          onPagado={(m) => {
+            const id = qr.id;
+            setQr(null);
+            registrar(m, id);
+          }}
+          onCerrar={() => setQr(null)}
+          onOtro={() => {
+            setQr(null);
+            pedirQR();
+          }}
+        />
       ) : null}
 
       {anulando ? (
