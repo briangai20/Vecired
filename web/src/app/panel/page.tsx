@@ -320,7 +320,7 @@ export default async function Resumen() {
                 {faltan.slice(0, 5).map((t) => (
                   <li key={t.id} className="flex items-center gap-2 text-sm">
                     <span className="h-4 w-4 shrink-0 rounded border-2 border-marino/30" aria-hidden />
-                    <span className="min-w-0 flex-1 truncate">{t.texto}</span>
+                    <span className="min-w-0 flex-1 break-words">{t.texto}</span>
                   </li>
                 ))}
                 {faltan.length > 5 ? <li className="text-xs text-marino/60">y {faltan.length - 5} más</li> : null}
@@ -374,7 +374,7 @@ export default async function Resumen() {
                   <span className={`w-10 shrink-0 text-right font-black ${m.cantidad > 0 ? "text-[#15803d]" : "text-[#c2410c]"}`}>
                     {m.cantidad > 0 ? `+${m.cantidad}` : m.cantidad}
                   </span>
-                  <span className="min-w-0 flex-1 truncate">{m.producto_nombre}</span>
+                  <span className="min-w-0 flex-1 break-words">{m.producto_nombre}</span>
                   <span className="shrink-0 text-xs text-marino/60">{MOTIVO[m.motivo] ?? m.motivo}</span>
                 </li>
               ))}

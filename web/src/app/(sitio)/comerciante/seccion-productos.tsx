@@ -6,7 +6,7 @@ import type { Tabla } from "@/lib/supabase/tipos";
 import { FotosEnLote } from "./fotos-en-lote";
 import { HerramientasProductos } from "./herramientas-productos";
 import { ImportarProductos } from "./importar-productos";
-import { ProductoFila } from "./producto-fila";
+import { ProductoFila, type InicialProducto } from "./producto-fila";
 
 // Todo lo que se puede editar de un producto: si algo cambia, su formulario se
 // vuelve a armar con los valores nuevos.
@@ -16,18 +16,21 @@ const claveProducto = (p: Tabla<"productos">) =>
 // Productos y stock del comercio: cargar (a mano, Excel o fotos), control de
 // stock e historial. La usan el panel de siempre y el panel nuevo.
 // nuevo: se abre directo en "Agregar un producto a mano" (el botón "Cargar producto" del inicio).
+// inicial: lo que ya se sabe del producto nuevo (el código que leyó el lector en el mostrador).
 export async function SeccionProductos({
   comercio,
   usuarioId,
   conTitulo = true,
   conHistorial = true,
   nuevo = false,
+  inicial,
 }: {
   comercio: { id: number };
   usuarioId: string;
   conTitulo?: boolean;
   conHistorial?: boolean;
   nuevo?: boolean;
+  inicial?: InicialProducto;
 }) {
   await connection(); // usa la hora actual: siempre en el momento del pedido
   const supabase = await supabaseServidor();
@@ -80,7 +83,7 @@ export async function SeccionProductos({
         {/* Cada parte se abre al tocar el título, para que la sección no sea larguísima. */}
         <details className="mt-4 scroll-mt-4 border-t border-(--t-borde) pt-4" id="nuevo" open={nuevo || !(productos ?? []).length}>
           <summary className="cursor-pointer font-semibold">➕ Agregar un producto a mano</summary>
-          <ProductoFila comercioId={comercio.id} ahora={ahora} />
+          <ProductoFila comercioId={comercio.id} ahora={ahora} inicial={inicial} />
         </details>
         {(productos ?? []).length ? (
           <details className="mt-4 border-t border-(--t-borde) pt-4" id="stock">

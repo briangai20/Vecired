@@ -56,6 +56,7 @@ export default async function PaginaMostrador() {
           comercioId={a.comercio.id}
           comercioNombre={a.comercio.nombre}
           puedeAnular={puede(a, "productos")}
+          puedeCargar={puede(a, "productos")}
           conFiado={conFiado}
           verVendedor={esDueno}
           clientes={(clientes ?? []).map((c) => ({ id: c.id, nombre: c.nombre, limite: c.limite == null ? null : Number(c.limite), saldo: saldo.get(c.id) ?? 0, telefono: c.telefono }))}

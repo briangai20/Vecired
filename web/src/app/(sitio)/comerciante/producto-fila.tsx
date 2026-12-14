@@ -3,6 +3,7 @@ import type { Tabla } from "@/lib/supabase/tipos";
 import { FotoProducto } from "@/components/foto-producto";
 import { Stock } from "@/components/insignias";
 import { confirmarStock, guardarProducto } from "./acciones";
+import { CampoCodigo } from "./campo-codigo";
 import { FotoNuevoProducto, FotosExtra, SubirFoto } from "./subir-foto";
 
 // Un producto editable (o el formulario de alta, si no se pasa producto).
@@ -12,7 +13,10 @@ const SOLO_ABIERTO = "max-sm:hidden max-sm:group-has-[details[data-mas][open]]:b
 const SOLO_EXACTO = "group-has-[option[value=semaforo]:checked]:hidden group-has-[option[value=consultar]:checked]:hidden group-has-[option[value=pedido]:checked]:hidden";
 const SOLO_SEMAFORO = "group-has-[option[value=exacto]:checked]:hidden group-has-[option[value=consultar]:checked]:hidden group-has-[option[value=pedido]:checked]:hidden";
 
-export function ProductoFila({ p, comercioId, ahora }: { p?: Tabla<"productos">; comercioId: number; ahora: Date }) {
+// inicial: datos para el alta (el código que leyó el lector y lo que se sabe de él).
+export type InicialProducto = { codigo?: string; nombre?: string; marca?: string };
+
+export function ProductoFila({ p, comercioId, ahora, inicial }: { p?: Tabla<"productos">; comercioId: number; ahora: Date; inicial?: InicialProducto }) {
   const d = p ? disponibilidad(p, ahora) : null;
   const plegar = (siempre: boolean) => (p && !siempre ? SOLO_ABIERTO : "");
   return (
@@ -36,7 +40,7 @@ export function ProductoFila({ p, comercioId, ahora }: { p?: Tabla<"productos">;
               <FotoProducto url={p.foto_url} nombre={p.nombre} sizes="56px" texto="text-xl" />
             </div>
             <div className="min-w-0">
-              <p className="line-clamp-2 text-sm leading-snug font-semibold sm:text-base">{p.nombre}</p>
+              <p className="line-clamp-3 text-sm leading-snug font-semibold break-words sm:text-base">{p.nombre}</p>
               <p className="text-xs text-(--t-suave)">
                 {plata(p.precio)} · {p.activo ? "Publicado" : "Oculto"}
               </p>
@@ -59,7 +63,7 @@ export function ProductoFila({ p, comercioId, ahora }: { p?: Tabla<"productos">;
         {!p ? (
           <label className="block text-xs sm:col-span-2 lg:col-span-3 xl:col-span-5">
             Nombre
-            <input name="nombre" required className="campo mt-1" placeholder="Taladro Bosch GSB 500 W" />
+            <input name="nombre" required defaultValue={inicial?.nombre ?? ""} className="campo mt-1" placeholder="Taladro Bosch GSB 500 W" />
           </label>
         ) : null}
         <label className="block text-xs">
@@ -108,7 +112,7 @@ export function ProductoFila({ p, comercioId, ahora }: { p?: Tabla<"productos">;
           ) : null}
           <label className="block">
             Marca
-            <input name="marca" defaultValue={p?.marca ?? ""} className="campo mt-1" />
+            <input name="marca" defaultValue={p?.marca ?? inicial?.marca ?? ""} className="campo mt-1" />
           </label>
           <label className="block">
             Talle o medida
@@ -127,8 +131,8 @@ export function ProductoFila({ p, comercioId, ahora }: { p?: Tabla<"productos">;
             <input name="grupo" defaultValue={p?.grupo ?? ""} className="campo mt-1" placeholder="Taladro percutor" />
           </label>
           <label className="block">
-            Código en tu planilla
-            <input name="codigo" defaultValue={p?.codigo ?? ""} className="campo mt-1" />
+            Código de barras o de tu planilla
+            <CampoCodigo valor={p?.codigo ?? inicial?.codigo} />
           </label>
           <label className="block sm:col-span-3">
             Descripción

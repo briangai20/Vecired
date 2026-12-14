@@ -39,31 +39,46 @@ type Estado = { tipo: "iniciando" } | { tipo: "leyendo" } | { tipo: "error"; tex
 type Lectura = { codigo: string; nombre: string | null; n: number };
 
 // textoSiempre: muestra "Cámara" también en el celular (si el botón tiene lugar).
-export function BotonLector({ onCodigo, className = "", textoSiempre = false }: { onCodigo: (codigo: string) => string | null; className?: string; textoSiempre?: boolean }) {
+// unaVez: se cierra solo después de leer el primer código (para llenar un campo).
+export function BotonLector({
+  onCodigo,
+  className = "",
+  textoSiempre = false,
+  unaVez = false,
+  etiqueta = "Leer código de barras con la cámara",
+}: {
+  onCodigo: (codigo: string) => string | null;
+  className?: string;
+  textoSiempre?: boolean;
+  unaVez?: boolean;
+  etiqueta?: string;
+}) {
   const [abierto, setAbierto] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setAbierto(true)} aria-label="Leer código de barras con la cámara" title="Leer con la cámara" className={className}>
+      <button type="button" onClick={() => setAbierto(true)} aria-label={etiqueta} title="Leer con la cámara" className={className}>
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
           <path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2" />
           <path d="M8 8v8M11 8v8M14 8v8M17 8v8" />
         </svg>
         <span className={textoSiempre ? "" : "sr-only sm:not-sr-only"}>Cámara</span>
       </button>
-      {abierto ? <Lector onCodigo={onCodigo} cerrar={() => setAbierto(false)} /> : null}
+      {abierto ? <Lector onCodigo={onCodigo} cerrar={() => setAbierto(false)} unaVez={unaVez} /> : null}
     </>
   );
 }
 
-function Lector({ onCodigo, cerrar }: { onCodigo: (codigo: string) => string | null; cerrar: () => void }) {
+function Lector({ onCodigo, cerrar, unaVez }: { onCodigo: (codigo: string) => string | null; cerrar: () => void; unaVez: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const [estado, setEstado] = useState<Estado>({ tipo: "iniciando" });
   const [lecturas, setLecturas] = useState<Lectura[]>([]);
   // El último onCodigo (cambia en cada render del mostrador).
   const avisar = useRef(onCodigo);
+  const cerrarYa = useRef(cerrar);
   useEffect(() => {
     avisar.current = onCodigo;
-  }, [onCodigo]);
+    cerrarYa.current = cerrar;
+  }, [onCodigo, cerrar]);
 
   useEffect(() => {
     let flujo: MediaStream | null = null;
@@ -114,6 +129,11 @@ function Lector({ onCodigo, cerrar }: { onCodigo: (codigo: string) => string | n
               ultimo.codigo = codigo;
               ultimo.hora = ahora;
               const nombre = avisar.current(codigo);
+              if (unaVez) {
+                navigator.vibrate?.(60);
+                vivo = false;
+                return cerrarYa.current();
+              }
               navigator.vibrate?.(nombre ? 60 : [60, 60, 60]);
               n += 1;
               setLecturas((ls) => [{ codigo, nombre, n }, ...ls].slice(0, 5));
@@ -133,7 +153,7 @@ function Lector({ onCodigo, cerrar }: { onCodigo: (codigo: string) => string | n
       clearTimeout(temporizador);
       flujo?.getTracks().forEach((t) => t.stop());
     };
-  }, []);
+  }, [unaVez]);
 
   // Escape cierra.
   useEffect(() => {
@@ -167,7 +187,7 @@ function Lector({ onCodigo, cerrar }: { onCodigo: (codigo: string) => string | n
           {ultima ? (
             <>
               <p key={ultima.n} className={`rounded-xl px-3 py-2 text-sm font-semibold ${ultima.nombre ? "bg-[#15803d]/10 text-[#15803d]" : "bg-[#b42318]/10 text-[#b42318]"}`}>
-                {ultima.nombre ? `✓ Sumaste ${ultima.nombre}` : `No hay ningún producto con el código ${ultima.codigo}. Cargáselo en Productos y stock.`}
+                {ultima.nombre ? `✓ Sumaste ${ultima.nombre}` : `El código ${ultima.codigo} no está cargado. Tocá “Listo” para cargarlo.`}
               </p>
               {lecturas.length > 1 ? (
                 <ul className="mt-2 space-y-0.5 text-xs text-marino/60">
@@ -178,7 +198,7 @@ function Lector({ onCodigo, cerrar }: { onCodigo: (codigo: string) => string | n
               ) : null}
             </>
           ) : estado.tipo === "error" ? null : (
-            <p className="text-sm text-marino/65">Apuntá al código de barras. Podés leer varios seguidos; cuando termines, tocá “Listo”.</p>
+            <p className="text-sm text-marino/65">{unaVez ? "Apuntá al código de barras." : "Apuntá al código de barras. Podés leer varios seguidos; cuando termines, tocá “Listo”."}</p>
           )}
         </div>
       </div>

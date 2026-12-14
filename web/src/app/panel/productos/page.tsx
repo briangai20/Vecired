@@ -8,13 +8,16 @@ import { SECCIONES } from "@/lib/panel/secciones";
 
 export const metadata: Metadata = { title: "Productos y stock" };
 
-export default async function PaginaProductos({ searchParams }: { searchParams: Promise<{ error?: string; nuevo?: string }> }) {
+export default async function PaginaProductos({ searchParams }: { searchParams: Promise<{ error?: string; nuevo?: string; codigo?: string; nombre?: string; marca?: string }> }) {
   const r = await accesoPanel();
   if ("falta" in r) redirect("/panel");
   const a = r.acceso;
   const estado = estadoSeccion(a, SECCIONES.find((s) => s.id === "productos")!);
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
-  const { error, nuevo } = await searchParams;
+  const { error, nuevo, codigo, nombre, marca } = await searchParams;
+  // Desde el mostrador, con un código de barras que no estaba cargado.
+  const corto = (t: string | undefined, max: number) => (typeof t === "string" ? t.trim().slice(0, max) : "") || undefined;
+  const inicial = codigo ? { codigo: corto(codigo, 60), nombre: corto(nombre, 120), marca: corto(marca, 60) } : undefined;
   return (
     <>
       <Encabezado
@@ -43,7 +46,7 @@ export default async function PaginaProductos({ searchParams }: { searchParams: 
         </p>
       ) : null}
       <div className="caja p-4 sm:p-6">
-        <SeccionProductos comercio={a.comercio} usuarioId={a.usuario.id} conTitulo={false} conHistorial={false} nuevo={nuevo === "1"} />
+        <SeccionProductos comercio={a.comercio} usuarioId={a.usuario.id} conTitulo={false} conHistorial={false} nuevo={nuevo === "1" || !!inicial} inicial={inicial} />
       </div>
     </>
   );

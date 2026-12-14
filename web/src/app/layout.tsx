@@ -48,6 +48,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es" className={`${geistSans.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="flex min-h-full flex-col font-sans">
+        {/* iPhone (Safari 26.2 en adelante): después de pasar de una pantalla a otra
+            sin recargar, la franja de la hora y la batería deja de tomar el azul del
+            encabezado y muestra la página desenfocada por detrás. Esta franja fija,
+            justo arriba de la pantalla, la mantiene azul. En los demás no se ve. */}
+        <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-full z-[70] h-40 bg-marino print:hidden" />
         <PantallaInicio />
         <Suspense fallback={null}>
           <BarraCarga />

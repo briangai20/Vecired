@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { MEDIOS } from "@/lib/panel/gestion";
+import { MEDIOS_PARA_ELEGIR } from "@/lib/panel/gestion";
 import { cobrarCliente, guardarCliente } from "../gestion-acciones";
 
 type Cliente = { id: number; nombre: string; telefono: string | null; documento: string | null; limite: number | null; nota: string | null };
@@ -74,7 +74,7 @@ export function FormCobro({ cliente, saldo }: { cliente: number; saldo: number }
         <label>
           Cómo pagó
           <select name="medio" className="campo mt-1 py-1.5">
-            {MEDIOS.map((m) => (
+            {MEDIOS_PARA_ELEGIR.map((m) => (
               <option key={m.v} value={m.v}>
                 {m.t}
               </option>

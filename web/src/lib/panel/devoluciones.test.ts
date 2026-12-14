@@ -27,7 +27,7 @@ describe("devoluciones", () => {
 
   it("lo fiado vuelve a la cuenta; sin cliente no hay cuenta; primero el medio con que pagó", () => {
     expect(mediosDevolucion({ medio_pago: "fiado", cliente: true })).toEqual(["cuenta"]);
-    expect(mediosDevolucion({ medio_pago: "transferencia", cliente: false })).toEqual(["transferencia", "efectivo", "debito", "credito", "qr", "otro"]);
+    expect(mediosDevolucion({ medio_pago: "transferencia", cliente: false })).toEqual(["transferencia", "efectivo", "debito", "credito", "qr"]);
     expect(mediosDevolucion({ medio_pago: "efectivo", cliente: true }).at(-1)).toBe("cuenta");
   });
 });

@@ -28,7 +28,7 @@ export function totalADevolver(items: ItemVendido[], elegidos: Record<number, nu
 // si la venta no tiene cliente, no se puede mandar a la cuenta.
 export function mediosDevolucion(venta: { medio_pago: string; cliente: boolean }) {
   if (venta.medio_pago === "fiado") return ["cuenta"];
-  const caja = ["efectivo", "transferencia", "debito", "credito", "qr", "otro"];
+  const caja = ["efectivo", "transferencia", "debito", "credito", "qr"];
   const primero = caja.includes(venta.medio_pago) ? [venta.medio_pago] : [];
   return [...primero, ...caja.filter((m) => m !== venta.medio_pago), ...(venta.cliente ? ["cuenta"] : [])];
 }

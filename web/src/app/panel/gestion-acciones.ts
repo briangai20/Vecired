@@ -527,3 +527,67 @@ export async function desmarcarPedido(proveedor: number | null): Promise<Resulta
   refresh();
   return { ok: "Desmarcado" };
 }
+
+// ---------------------------------------------------------------------
+// Códigos de barras nuevos (el lector leyó uno que no está cargado)
+// ---------------------------------------------------------------------
+const limpiarCodigo = (c: string) => String(c ?? "").trim().replace(/\s+/g, "").slice(0, 60);
+
+// Le guarda el código leído a un producto que ya estaba cargado sin él (o con otro).
+export async function asignarCodigo(producto: number, codigo: string): Promise<Resultado & { nombre?: string }> {
+  const { a, supabase } = await con("productos");
+  const c = limpiarCodigo(codigo);
+  if (!c || !Number.isInteger(producto) || producto <= 0) return { error: "Falta el código o el producto." };
+  const { data: ya } = await supabase.from("productos").select("id, nombre").eq("comercio_id", a.comercio.id).eq("codigo", c).neq("id", producto).limit(1).maybeSingle();
+  if (ya) return { error: `Ese código ya lo tiene “${ya.nombre}”.` };
+  const { data, error } = await supabase.from("productos").update({ codigo: c }).eq("comercio_id", a.comercio.id).eq("id", producto).select("nombre").maybeSingle();
+  if (error) return { error: motivo(error, "guardar el código") };
+  if (!data) return { error: "No encontramos ese producto." };
+  refresh();
+  return { ok: `Listo: “${data.nombre}” ya tiene el código ${c}.`, nombre: data.nombre };
+}
+
+export type DatosCodigo = { nombre: string; marca: string | null; fuente: "vecired" | "openfoodfacts" };
+
+// Precarga: qué producto es un código de barras que el comercio no tiene.
+// Primero se fija si otro comercio de VeciRed lo cargó; si no, en Open Food
+// Facts (base libre y gratuita de alimentos, bebidas, limpieza, perfumería y
+// mascotas). Solo se manda el número del código, nada del comercio.
+export async function datosDeCodigo(codigo: string): Promise<DatosCodigo | null> {
+  const { a, supabase } = await con("vender");
+  const c = limpiarCodigo(codigo);
+  if (!c) return null;
+  const { data: otros } = await supabase.from("productos").select("nombre, marca").eq("codigo", c).neq("comercio_id", a.comercio.id).limit(10);
+  if (otros?.length) {
+    // El nombre que más se repite.
+    const cuenta = new Map<string, { n: number; marca: string | null; nombre: string }>();
+    for (const o of otros) {
+      const k = o.nombre.trim().toLowerCase();
+      const x = cuenta.get(k);
+      cuenta.set(k, { n: (x?.n ?? 0) + 1, marca: x?.marca ?? o.marca, nombre: x?.nombre ?? o.nombre.trim() });
+    }
+    const mejor = [...cuenta.values()].sort((x, y) => y.n - x.n)[0];
+    return { nombre: mejor.nombre, marca: mejor.marca, fuente: "vecired" };
+  }
+  // Open Food Facts solo tiene códigos EAN/UPC (8 a 14 números).
+  if (!/^\d{8,14}$/.test(c)) return null;
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${c}.json?fields=product_name,product_name_es,brands,quantity`, {
+      headers: { "User-Agent": "VeciRed/1.0 (panel de comercios)" },
+      signal: AbortSignal.timeout(4000),
+      next: { revalidate: 86_400 },
+    });
+    if (!r.ok) return null;
+    const j = (await r.json()) as { status?: number; product?: { product_name?: string; product_name_es?: string; brands?: string; quantity?: string } };
+    const p = j.product;
+    const base = (p?.product_name_es || p?.product_name || "").trim();
+    if (j.status !== 1 || !base) return null;
+    const marca = p?.brands?.split(",")[0]?.trim() || null;
+    // "400 g e": la "e" es la marca europea de peso estimado.
+    const cantidad = p?.quantity?.trim().replace(/\s+e$/i, "");
+    const nombre = [base, cantidad && !base.toLowerCase().includes(cantidad.toLowerCase()) ? cantidad : ""].filter(Boolean).join(" ").slice(0, 120);
+    return { nombre, marca, fuente: "openfoodfacts" };
+  } catch {
+    return null;
+  }
+}

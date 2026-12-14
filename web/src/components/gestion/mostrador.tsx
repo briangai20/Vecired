@@ -5,7 +5,7 @@ import { coincideExacto, normalizar, palabrasBuscadas } from "@/lib/busqueda";
 import { plata } from "@/lib/formato";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MEDIOS, nombreMedio } from "@/lib/panel/gestion";
+import { MEDIOS_PARA_ELEGIR, nombreMedio } from "@/lib/panel/gestion";
 import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import { BotonVerMas } from "@/components/panel/ver-mas";
 import { useConCodigo } from "@/components/panel/codigo";
@@ -14,6 +14,7 @@ import { guardarCliente } from "@/app/panel/gestion-acciones";
 import { esFaltaDeConexion, idPendiente, sumarPendiente } from "@/lib/panel/ventas-pendientes";
 import { calcularVuelto, pagosSugeridos } from "@/lib/panel/vuelto";
 import { CARACTERISTICAS, caracteristicas, ordenarOpciones, type Caracteristica } from "@/lib/panel/caracteristicas";
+import { CodigoNuevo } from "./codigo-nuevo";
 import { BotonLector } from "./lector-codigo";
 import { VentasPendientes } from "./pendientes";
 
@@ -71,6 +72,7 @@ export function Mostrador({
   puedeAnular = true,
   conFiado = true,
   verVendedor = false,
+  puedeCargar = false,
 }: {
   comercioId: number;
   comercioNombre: string;
@@ -80,6 +82,7 @@ export function Mostrador({
   puedeAnular?: boolean; // los empleados no anulan ventas (el dueño y los encargados, sí)
   conFiado?: boolean;
   verVendedor?: boolean; // solo el dueño ve quién hizo cada venta
+  puedeCargar?: boolean; // puede cargar productos (guardar un código nuevo)
 }) {
   const [busca, setBusca] = useState("");
   const [filtros, setFiltros] = useState<Filtros>(SIN_FILTROS);
@@ -101,6 +104,8 @@ export function Mostrador({
   const [cobrando, empezar] = useTransition();
   const [anulando, setAnulando] = useState<VentaHoy | null>(null);
   const [libre, setLibre] = useState<{ nombre: string; precio: string } | null>(null);
+  // Un código de barras leído que ningún producto tiene.
+  const [codigoNuevo, setCodigoNuevo] = useState<string | null>(null);
   // La última venta cobrada, para mandar o imprimir el comprobante.
   const [ultima, setUltima] = useState<Ultima | null>(null);
   const campo = useRef<HTMLInputElement>(null);
@@ -180,13 +185,21 @@ export function Mostrador({
     const porCodigo = t ? productos.find((p) => p.codigo && normalizar(p.codigo).replace(/\s/g, "") === t) : undefined;
     if (porCodigo) return agregar(porCodigo, true);
     if (filtrados.length === 1) return agregar(filtrados[0], true);
+    // Parece un código de barras (solo números) y no hay ningún producto así.
+    if (!filtrados.length && /^\d{6,14}$/.test(t)) {
+      setCodigoNuevo(t);
+      setBusca("");
+    }
   }
 
   // Con la cámara: suma el producto con ese código (devuelve su nombre para el aviso).
   function porCamara(codigo: string) {
-    const t = normalizar(codigo).replace(/s/g, "");
-    const p = productos.find((x) => x.codigo && normalizar(x.codigo).replace(/s/g, "") === t);
-    if (!p) return null;
+    const t = normalizar(codigo).replace(/\s/g, "");
+    const p = productos.find((x) => x.codigo && normalizar(x.codigo).replace(/\s/g, "") === t);
+    if (!p) {
+      setCodigoNuevo(codigo.trim());
+      return null;
+    }
     agregar(p);
     return p.nombre;
   }
@@ -203,7 +216,7 @@ export function Mostrador({
   }
 
   const pasaLimite = medio === "fiado" && cliente?.limite != null && cliente.saldo + total > cliente.limite;
-  const opcionesPago = [...MEDIOS.map((m) => ({ v: m.v as MedioPago, t: `${m.icono} ${m.t}` })), ...(conFiado ? [{ v: "fiado" as MedioPago, t: "📒 Fiado" }] : [])];
+  const opcionesPago = [...MEDIOS_PARA_ELEGIR.map((m) => ({ v: m.v as MedioPago, t: `${m.icono} ${m.t}` })), ...(conFiado ? [{ v: "fiado" as MedioPago, t: "📒 Fiado" }] : [])];
 
 
   function cobrar() {
@@ -370,6 +383,21 @@ export function Mostrador({
           </button>
           <BotonLector onCodigo={porCamara} textoSiempre className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-marino/20 bg-white px-3 py-2.5 text-sm font-semibold text-marino hover:bg-marino/5 sm:flex-none sm:shrink-0 sm:py-0" />
         </div>
+
+        {codigoNuevo ? (
+          <CodigoNuevo
+            key={codigoNuevo}
+            codigo={codigoNuevo}
+            productos={productos}
+            puedeCargar={puedeCargar}
+            cerrar={() => setCodigoNuevo(null)}
+            alAsignar={(p) => {
+              setCodigoNuevo(null);
+              agregar(p);
+              setAviso({ tono: "bien", texto: `Listo: “${p.nombre}” ya tiene el código. La próxima vez se suma solo.` });
+            }}
+          />
+        ) : null}
 
         {verFiltros ? (
           <div className="mt-2 grid grid-cols-2 gap-2 rounded-2xl border border-(--t-borde) bg-(--t-hundido) p-3 text-xs sm:grid-cols-3 lg:grid-cols-4">

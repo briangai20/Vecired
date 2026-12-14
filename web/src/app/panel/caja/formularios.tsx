@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { plata } from "@/lib/formato";
-import { MEDIOS } from "@/lib/panel/gestion";
+import { MEDIOS_PARA_ELEGIR } from "@/lib/panel/gestion";
 import { diferenciaCierre, efectivoEsperado } from "@/lib/panel/caja";
 import { cerrarCaja, movimientoCaja } from "../gestion-acciones";
 
@@ -35,7 +35,7 @@ export function FormMovimiento() {
         <label>
           De dónde
           <select name="medio" className="campo mt-1 py-1.5">
-            {MEDIOS.map((m) => (
+            {MEDIOS_PARA_ELEGIR.map((m) => (
               <option key={m.v} value={m.v}>
                 {m.t}
               </option>
