@@ -12,7 +12,10 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 
 export const metadata: Metadata = { title: "Resumen del cierre" };
 
-type Detalle = { porMedio?: Record<string, number>; vendido?: number; fiado?: number; cobrado?: number; entradas?: number; salidas?: number; devuelto?: number; absorbido?: number };
+type Detalle = { porMedio?: Record<string, number>; vendido?: number; fiado?: number; cobrado?: number; entradas?: number; salidas?: number; devuelto?: number; absorbido?: number;
+  // Solo si el turno juntó varios días (la caja no se cerró a la noche).
+  porDia?: { dia: string; vendido: number; entro: number; efectivo: number; porMedio: Record<string, number> }[];
+};
 
 // Resumen de un cierre de caja: para imprimir, guardar en PDF o mandar por
 // WhatsApp (al socio, al dueño o a uno mismo).
@@ -36,6 +39,11 @@ export default async function PaginaCierre({ params }: { params: Promise<{ id: s
   const dif = contado - esperado;
   const textoDif = dif === 0 ? "Cerró justo" : dif > 0 ? `Sobraron ${plata(dif)}` : `Faltaron ${plata(-dif)}`;
   const medios = MEDIOS.filter((m) => d.porMedio?.[m.v]);
+  const diaLargo = (dia: string) => new Date(`${dia}T12:00:00-03:00`).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
+  const mediosDe = (pm: Record<string, number>) =>
+    MEDIOS.filter((m) => pm[m.v])
+      .map((m) => `${m.t} ${plata(pm[m.v])}`)
+      .join(" · ");
   const entro = (d.vendido ?? 0) - (d.fiado ?? 0) + (d.cobrado ?? 0) + (d.entradas ?? 0) - (d.salidas ?? 0) - (d.devuelto ?? 0) - (d.absorbido ?? 0);
 
   const filas: [string, string, string?][] = [
@@ -54,6 +62,7 @@ export default async function PaginaCierre({ params }: { params: Promise<{ id: s
     filas.map(([t, v]) => `${t}: ${v}`).join("\n") +
     `\nEntró a la caja: ${plata(entro)}\n` +
     (medios.length ? `Por medio de pago:\n${medios.map((m) => `• ${m.t}: ${plata(d.porMedio![m.v])}`).join("\n")}\n` : "") +
+    (d.porDia?.length ? `Día por día:\n${d.porDia.map((x) => `• ${diaLargo(x.dia)}: entró ${plata(x.entro)} (${mediosDe(x.porMedio) || "sin plata"})`).join("\n")}\n` : "") +
     `Efectivo esperado: ${plata(esperado)} (fondo ${plata(Number(ci.fondo_inicial))})\n` +
     `Efectivo contado: ${plata(contado)} → ${textoDif}\n` +
     `Queda en la caja: ${plata(Number(ci.deja_en_caja))}` +
@@ -103,6 +112,23 @@ export default async function PaginaCierre({ params }: { params: Promise<{ id: s
                 <li key={m.v} className="flex justify-between">
                   <span>{m.t}</span>
                   <span className="font-semibold">{plata(d.porMedio![m.v])}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {d.porDia?.length ? (
+          <div className="mt-3 border-t border-dashed border-marino/30 pt-2">
+            <p className="text-xs font-semibold text-marino/70">Día por día (la caja no se cerró a la noche)</p>
+            <ul className="mt-1 space-y-1">
+              {d.porDia.map((x) => (
+                <li key={x.dia}>
+                  <div className="flex justify-between gap-2">
+                    <span className="first-letter:uppercase">{diaLargo(x.dia)}</span>
+                    <span className="font-semibold">{plata(x.entro)}</span>
+                  </div>
+                  <p className="text-xs text-marino/60">{mediosDe(x.porMedio) || "Sin plata que entrara"}</p>
                 </li>
               ))}
             </ul>

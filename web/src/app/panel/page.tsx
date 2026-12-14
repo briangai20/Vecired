@@ -61,7 +61,12 @@ export default async function Resumen() {
       (cobros ?? []).reduce((t, x) => t + Number(x.monto), 0) +
       (movs ?? []).reduce((t, x) => t + (x.tipo === "ingreso" ? 1 : -1) * Number(x.monto), 0) -
       (devs ?? []).reduce((t, x) => t + Number(x.total), 0);
-    return { efectivo, desde, cerroHoy: !!ultimo && fechaAR(new Date(ultimo.hasta)) === h.fecha };
+    // Quedó sin cerrar: hubo ventas desde el último cierre en algún día anterior a hoy.
+    const { count: sinCerrar } =
+      ultimo && new Date(desde) < new Date(inicioHoy)
+        ? await supabase.from("ventas").select("id", { count: "exact", head: true }).eq("comercio_id", c.id).is("anulada_en", null).gte("creada_en", desde).lt("creada_en", inicioHoy)
+        : { count: 0 };
+    return { efectivo, desde, cerroHoy: !!ultimo && fechaAR(new Date(ultimo.hasta)) === h.fecha, sinCerrar: !!sinCerrar };
   }
 
   const haceUnaSemana = new Date(ahora.getTime() - 7 * DIA);
@@ -259,6 +264,12 @@ export default async function Resumen() {
           </>
         }
       />
+
+      {datosCaja?.sinCerrar ? (
+        <Link href="/panel/caja" role="alert" className="mb-4 block rounded-xl border-l-4 border-naranja-vivo bg-naranja/15 px-3 py-2 text-sm text-marino hover:bg-naranja/25">
+          <b>La caja no se cierra desde el {fechaCorta(datosCaja.desde)}.</b> Cerrala ahora: podés cerrar solo el día que quedó pendiente y ver cuánto entró cada día. <span className="font-semibold text-[#c2410c]">Ir a la caja →</span>
+        </Link>
+      ) : null}
 
       {a.enPrueba ? (
         <p className="mb-4 rounded-xl border-l-4 border-naranja bg-naranja/10 px-3 py-2 text-sm text-marino">

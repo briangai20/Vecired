@@ -58,7 +58,10 @@ export function FormMovimiento() {
 }
 
 // Cierre de caja: cuánto efectivo debería haber, cuánto se contó y la diferencia.
-type DatosCierre = { desde: string; efectivoTurno: number; fondo: number; total: number; detalle: string; absorbido?: number };
+// Qué se cierra: todo el turno o, si la caja quedó sin cerrar algún día, solo
+// hasta el fin de ese día (hasta). Cada opción trae sus propias cuentas.
+type OpcionCierre = { clave: string; titulo: string; hasta?: string; efectivoTurno: number; total: number; detalle: string; absorbido?: number };
+type DatosCierre = { desde: string; fondo: number; opciones: OpcionCierre[] };
 
 export function FormCierre(datos: DatosCierre) {
   const [estado, accion, guardando] = useActionState(cerrarCaja, {});
@@ -83,11 +86,34 @@ export function FormCierre(datos: DatosCierre) {
       </div>
     );
   }
-  return <CamposCierre key={datos.desde} {...datos} accion={accion} guardando={guardando} error={estado.error} />;
+  return <ElegirCierre key={datos.desde} {...datos} accion={accion} guardando={guardando} error={estado.error} />;
+}
+
+function ElegirCierre({ desde, fondo, opciones, ...resto }: DatosCierre & { accion: (d: FormData) => void; guardando: boolean; error?: string }) {
+  const [clave, setClave] = useState(opciones[0]?.clave ?? "todo");
+  const op = opciones.find((o) => o.clave === clave) ?? opciones[0];
+  if (!op) return null;
+  return (
+    <div className="space-y-2 text-xs">
+      {opciones.length > 1 ? (
+        <fieldset className="space-y-1 rounded-lg border border-naranja-vivo/50 bg-naranja/10 p-2.5">
+          <legend className="px-1 font-semibold">Qué cerrás</legend>
+          {opciones.map((o) => (
+            <label key={o.clave} className="flex items-start gap-2">
+              <input type="radio" name="que-cierra" checked={o.clave === clave} onChange={() => setClave(o.clave)} className="mt-0.5 accent-[#ff6b2c]" />
+              <span className="first-letter:uppercase">{o.titulo}</span>
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
+      <CamposCierre key={op.clave} desde={desde} fondo={fondo} {...op} {...resto} />
+    </div>
+  );
 }
 
 function CamposCierre({
   desde,
+  hasta,
   efectivoTurno,
   fondo,
   total,
@@ -96,7 +122,7 @@ function CamposCierre({
   accion,
   guardando,
   error,
-}: DatosCierre & { accion: (d: FormData) => void; guardando: boolean; error?: string }) {
+}: Omit<OpcionCierre, "clave" | "titulo"> & { desde: string; fondo: number; accion: (d: FormData) => void; guardando: boolean; error?: string }) {
   const [fondoTxt, setFondo] = useState(String(fondo));
   const [contado, setContado] = useState("");
   const [reajuste, setReajuste] = useState("");
@@ -107,6 +133,7 @@ function CamposCierre({
   return (
     <form action={accion} className="space-y-2 text-xs">
       <input type="hidden" name="desde" value={desde} />
+      {hasta ? <input type="hidden" name="hasta" value={hasta} /> : null}
       <input type="hidden" name="esperado" value={esperado + nReajuste} />
       <input type="hidden" name="total" value={total} />
       <input type="hidden" name="detalle" value={detalle} />
@@ -124,7 +151,7 @@ function CamposCierre({
           <input name="deja" type="number" min={0} defaultValue={fondo} className="campo mt-1 py-1.5" />
         </label>
       </div>
-      <details className="rounded-lg bg-[#b45309]/8 px-2.5 py-2" open={!!reajuste || (dif != null && dif < 0)}>
+      <details className={`rounded-lg bg-[#b45309]/8 px-2.5 py-2 ${hasta ? "hidden" : ""}`} open={!!reajuste || (dif != null && dif < 0)}>
         <summary className="cursor-pointer font-semibold text-[#92400e]">
           Reajuste: plata que absorbió el comercio{absorbido ? ` (ya anotado: ${plata(absorbido)})` : ""}
         </summary>
@@ -158,7 +185,7 @@ function CamposCierre({
       </label>
       <div className="flex items-center gap-2">
         <button disabled={guardando} className="boton rounded-lg px-4 py-2 text-sm font-bold">
-          {guardando ? "Guardando…" : "Cerrar la caja"}
+          {guardando ? "Guardando…" : hasta ? "Cerrar ese día" : "Cerrar la caja"}
         </button>
         {error ? <span className="text-[#c92a2a]">{error}</span> : null}
       </div>

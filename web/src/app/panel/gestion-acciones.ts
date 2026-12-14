@@ -323,6 +323,8 @@ export async function cerrarCaja(_: Resultado, d: FormData): Promise<Resultado> 
   // que no tenía) y no se anotó en la venta. Queda como movimiento de la caja.
   const reajuste = num(d, "reajuste");
   if (reajuste != null && (Number.isNaN(reajuste) || reajuste < 0)) return { error: "El reajuste tiene que ser un número." };
+  // El reajuste queda anotado con la hora de ahora: en el cierre de un día anterior caería en el turno siguiente.
+  if (reajuste && d.get("hasta")) return { error: "Al cerrar un día anterior no se puede anotar un reajuste: ponelo en la nota." };
   if (reajuste) {
     const { error: e } = await supabase.from("caja_movimientos").insert({
       comercio_id: a.comercio.id,
@@ -336,11 +338,21 @@ export async function cerrarCaja(_: Resultado, d: FormData): Promise<Resultado> 
     esperado -= reajuste;
     detalle = { ...detalle, absorbido: (Number(detalle.absorbido) || 0) + reajuste };
   }
+  // Cerrar un día que quedó sin cerrar: hasta el fin de ese día, que tiene que
+  // ser después del último cierre y antes de ahora.
+  let hasta: string | undefined;
+  if (d.get("hasta")) {
+    const h = new Date(String(d.get("hasta")));
+    const { data: ultimo } = await supabase.from("caja_cierres").select("hasta").eq("comercio_id", a.comercio.id).order("hasta", { ascending: false }).limit(1).maybeSingle();
+    if (Number.isNaN(h.getTime()) || h.getTime() >= Date.now() || (ultimo && h <= new Date(ultimo.hasta))) return { error: "Ese día ya no se puede cerrar. Actualizá la página." };
+    hasta = h.toISOString();
+  }
   const { data: cierre, error } = await supabase
     .from("caja_cierres")
     .insert({
     comercio_id: a.comercio.id,
     desde: String(d.get("desde")),
+    ...(hasta ? { hasta } : {}),
     total_ventas: Number(d.get("total")) || 0,
     fondo_inicial: fondo,
     efectivo_esperado: esperado,

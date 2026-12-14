@@ -72,3 +72,36 @@ export const efectivoEsperado = (efectivoTurno: number, fondo: number) => efecti
 
 // Diferencia del cierre (positiva: sobró; negativa: faltó).
 export const diferenciaCierre = (contado: number, esperado: number) => contado - esperado;
+
+// ---------------------------------------------------------------------
+// Turnos de más de un día (la caja no se cerró a la noche)
+// ---------------------------------------------------------------------
+type ConFecha = { fecha: string }; // ISO
+export type DatosTurno = {
+  ventas: (Venta & ConFecha)[];
+  cobros: (Cobro & ConFecha)[];
+  movimientos: (Movimiento & ConFecha)[];
+  devoluciones: (Devolucion & ConFecha)[];
+};
+
+// El día (AAAA-MM-DD) en la Argentina de una fecha ISO.
+export const diaAR = (iso: string) => new Date(new Date(iso).getTime() - 3 * 3_600_000).toISOString().slice(0, 10);
+// El último segundo de un día en la Argentina: hasta ahí llega el cierre de ese día.
+export const finDelDia = (dia: string) => new Date(`${dia}T23:59:59-03:00`).toISOString();
+
+const filtrar = (d: DatosTurno, ok: (fecha: string) => boolean): DatosTurno => ({
+  ventas: d.ventas.filter((x) => ok(x.fecha)),
+  cobros: d.cobros.filter((x) => ok(x.fecha)),
+  movimientos: d.movimientos.filter((x) => ok(x.fecha)),
+  devoluciones: d.devoluciones.filter((x) => ok(x.fecha)),
+});
+
+// Las cuentas de cada día del turno que tuvo algún movimiento, del más viejo al más nuevo.
+export function cuentaPorDia(d: DatosTurno) {
+  const dias = [...new Set([...d.ventas, ...d.cobros, ...d.movimientos, ...d.devoluciones].map((x) => diaAR(x.fecha)))].sort();
+  return dias.map((dia) => ({ dia, cuenta: cuentaTurno(filtrar(d, (f) => diaAR(f) === dia)) }));
+}
+
+// Las cuentas del turno hasta un momento (para cerrar un día que quedó sin cerrar).
+// Lo que pasó justo en ese momento o después queda para el turno siguiente.
+export const cuentaHasta = (d: DatosTurno, hasta: string) => cuentaTurno(filtrar(d, (f) => new Date(f) < new Date(hasta)));

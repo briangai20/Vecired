@@ -322,7 +322,7 @@ export type Database = {
       }
       caja_cierres: {
         Row: { id: number; comercio_id: number; desde: string; hasta: string; total_ventas: number; fondo_inicial: number; efectivo_esperado: number; efectivo_contado: number; deja_en_caja: number; detalle: Json; nota: string | null; autor_id: string | null }
-        Insert: { comercio_id: number; desde: string; total_ventas?: number; fondo_inicial?: number; efectivo_esperado?: number; efectivo_contado: number; deja_en_caja?: number; detalle?: Json; nota?: string | null; autor_id?: string }
+        Insert: { comercio_id: number; desde: string; hasta?: string; total_ventas?: number; fondo_inicial?: number; efectivo_esperado?: number; efectivo_contado: number; deja_en_caja?: number; detalle?: Json; nota?: string | null; autor_id?: string }
         Update: never
         Relationships: []
       }

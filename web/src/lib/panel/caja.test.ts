@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cuentaTurno, diferenciaCierre, efectivoEsperado } from "./caja";
+import { cuentaHasta, cuentaPorDia, cuentaTurno, diaAR, diferenciaCierre, efectivoEsperado, finDelDia, type DatosTurno } from "./caja";
 
 describe("cuentaTurno", () => {
   it("suma ventas, cobros de fiado y movimientos por medio de pago", () => {
@@ -74,5 +74,39 @@ describe("cuentaTurno con devoluciones", () => {
     });
     expect(c.porMedio).toEqual({ efectivo: 700 });
     expect(c).toMatchObject({ vendido: 1000, devuelto: 300, entro: 700, efectivo: 700 });
+  });
+});
+
+describe("turnos de más de un día", () => {
+  // Lunes 14 y martes 15 de diciembre (hora argentina).
+  const turno: DatosTurno = {
+    ventas: [
+      { total: 1000, medio_pago: "efectivo", fecha: "2026-12-14T15:00:00-03:00" },
+      { total: 400, medio_pago: "debito", fecha: "2026-12-14T23:30:00-03:00" },
+      { total: 700, medio_pago: "efectivo", fecha: "2026-12-15T10:00:00-03:00" },
+    ],
+    cobros: [{ monto: -200, medio_pago: "efectivo", fecha: "2026-12-15T11:00:00-03:00" }],
+    movimientos: [{ tipo: "gasto", monto: 100, medio_pago: "efectivo", fecha: "2026-12-14T18:00:00-03:00" }],
+    devoluciones: [],
+  };
+
+  it("el día argentino de una fecha (a las 23:30 sigue siendo el mismo día)", () => {
+    expect(diaAR("2026-12-15T02:30:00Z")).toBe("2026-12-14");
+    expect(diaAR("2026-12-15T03:00:00Z")).toBe("2026-12-15");
+  });
+
+  it("separa las cuentas día por día", () => {
+    const dias = cuentaPorDia(turno);
+    expect(dias.map((d) => d.dia)).toEqual(["2026-12-14", "2026-12-15"]);
+    expect(dias[0].cuenta.efectivo).toBe(900);
+    expect(dias[0].cuenta.entro).toBe(1300);
+    expect(dias[1].cuenta.efectivo).toBe(900);
+  });
+
+  it("cierra solo hasta el fin de un día; lo de después queda para el turno siguiente", () => {
+    const lunes = cuentaHasta(turno, finDelDia("2026-12-14"));
+    expect(lunes.vendido).toBe(1400);
+    expect(lunes.efectivo).toBe(900);
+    expect(cuentaHasta(turno, finDelDia("2026-12-15")).vendido).toBe(2100);
   });
 });
