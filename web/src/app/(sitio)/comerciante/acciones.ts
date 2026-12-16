@@ -220,11 +220,11 @@ export async function guardarProducto(d: FormData) {
   const supabase = await comerciante();
   const id = Number(texto(d, "id")) || null;
   const datos = leerProducto(d);
-  if (!datos.nombre) return;
+  if (!datos.nombre) await irConError("productos", "No se guardó: el producto tiene que tener un nombre.", id);
 
   if (id) {
     const { error } = await supabase.from("productos").update(datos).eq("id", id);
-    if (error) await irConError("productos", errorProducto(error));
+    if (error) await irConError("productos", errorProducto(error), id);
   } else {
     const comercioId = Number(texto(d, "comercio_id"));
     // La foto ya se subió desde el formulario; solo se acepta si está en la carpeta del comercio.
@@ -330,8 +330,10 @@ const EN_PANEL_NUEVO: Record<string, string> = {
   ofertas: "/panel/ofertas",
   configuracion: "/panel/comercio",
 };
-async function irConError(seccion: string, motivo: string): Promise<never> {
-  redirect(`${EN_PANEL_NUEVO[seccion] ?? "/panel"}?error=${encodeURIComponent(motivo)}`);
+async function irConError(seccion: string, motivo: string, producto?: number | null): Promise<never> {
+  // "vez" cambia en cada error: así el botón de guardar sabe que este intento
+  // falló; "producto" dice cuál, para mostrar el error al lado de su botón.
+  redirect(`${EN_PANEL_NUEVO[seccion] ?? "/panel"}?error=${encodeURIComponent(motivo)}&vez=${Date.now().toString(36)}${producto ? `&producto=${producto}` : ""}`);
 }
 
 export async function cambiarReserva(d: FormData) {

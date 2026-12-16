@@ -3,6 +3,7 @@ import type { Tabla } from "@/lib/supabase/tipos";
 import { FotoProducto } from "@/components/foto-producto";
 import { Stock } from "@/components/insignias";
 import { confirmarStock, guardarProducto } from "./acciones";
+import { BotonGuardar } from "./boton-guardar";
 import { CampoCodigo } from "./campo-codigo";
 import { FotoNuevoProducto, FotosExtra, SubirFoto } from "./subir-foto";
 
@@ -146,7 +147,7 @@ export function ProductoFila({ p, comercioId, ahora, inicial }: { p?: Tabla<"pro
       </details>
 
       <div className={`mt-4 flex flex-wrap gap-2 ${p ? "max-sm:mt-2" : ""}`}>
-        <button className="boton rounded-xl px-4 py-2 text-sm font-semibold">{p ? "Guardar" : "Agregar producto"}</button>
+        <BotonGuardar texto={p ? "Guardar" : "Agregar producto"} listo={p ? "Guardado" : "Producto agregado"} producto={p?.id} />
         {p && d?.texto === "Stock sin confirmar" ? (
           <button formAction={confirmarStock} className="rounded-xl border border-(--t-borde-fuerte) px-4 py-2 text-sm hover:bg-(--t-capa-2)">
             El stock sigue igual
