@@ -10,7 +10,7 @@ export type Movimiento = {
   producto: string;
   cantidad: number;
   quedo: number | null;
-  motivo: "venta" | "venta_anulada" | "reserva" | "devolucion" | "ajuste" | "inicial" | "compra" | "vencido";
+  motivo: "venta" | "venta_anulada" | "reserva" | "devolucion" | "ajuste" | "inicial" | "compra" | "vencido" | "conteo";
   quien: string;
 };
 
@@ -23,6 +23,7 @@ const MOTIVOS: Record<Movimiento["motivo"], string> = {
   inicial: "➕ Producto nuevo",
   compra: "🚚 Compra al proveedor",
   vencido: "🗑️ Se tiró por vencido",
+  conteo: "🔢 Conteo de stock",
 };
 
 // Cada cambio de stock, con el motivo: para entender por qué un producto

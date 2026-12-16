@@ -42,6 +42,8 @@ export async function SeccionReservas({ comercio, usuarioId, conTitulo = true }:
     supabase.from("notificaciones").select("enlace").eq("usuario_id", usuarioId).is("leida_en", null).like("titulo", "Mensaje de %").limit(200),
   ]);
   const usuario = { id: usuarioId };
+  // Dónde está cada producto en el local, para prepararlo rápido.
+  const lugar = new Map((productos ?? []).filter((p) => p.ubicacion).map((p) => [p.id, p.ubicacion!]));
   const mensajesSinLeer = new Map<number, number>();
   for (const a of avisosMensajes ?? []) {
     const id = Number(/#reserva-(\d+)$/.exec(a.enlace ?? "")?.[1]);
@@ -118,6 +120,9 @@ export async function SeccionReservas({ comercio, usuarioId, conTitulo = true }:
                                 <p className="font-semibold">
                                   {x.producto_nombre} × {x.cantidad}
                                 </p>
+                              ) : null}
+                              {x.producto_id && lugar.get(x.producto_id) ? (
+                                <p className={`text-xs font-semibold break-words text-(--t-suave) ${esPedido ? "" : "mt-2"}`}>📍 Está en: {lugar.get(x.producto_id)}</p>
                               ) : null}
                               <p className={esPedido ? "text-xs text-(--t-suave)" : "mt-2"}>
                                 {esPedido ? "" : "Total: "}

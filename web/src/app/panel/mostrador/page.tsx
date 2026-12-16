@@ -28,7 +28,7 @@ export default async function PaginaMostrador() {
   const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }, { data: conexionMP }, { data: cobrosMP }] = await Promise.all([
     paginado((d, h) => supabase
       .from("productos")
-      .select("id, nombre, precio, stock, stock_minimo, modo, codigo, marca, grupo, medida, material, color, activo")
+      .select("id, nombre, precio, stock, stock_minimo, modo, codigo, marca, grupo, medida, material, color, ubicacion, activo")
       .eq("comercio_id", a.comercio.id)
       .order("nombre").range(d, h)),
     supabase
@@ -81,7 +81,8 @@ export default async function PaginaMostrador() {
             medida: p.medida,
             color: p.color,
             material: p.material,
-            texto: [p.nombre, p.marca, p.codigo, p.grupo, p.medida, p.material, p.color].filter(Boolean).join(" "),
+            ubicacion: p.ubicacion,
+            texto: [p.nombre, p.marca, p.codigo, p.grupo, p.medida, p.material, p.color, p.ubicacion].filter(Boolean).join(" "),
             activo: p.activo,
           }))}
           ventasHoy={(ventas ?? []).map(

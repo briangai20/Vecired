@@ -35,6 +35,7 @@ export type ProductoMostrador = {
   medida?: string | null; // también el talle
   color?: string | null;
   material?: string | null;
+  ubicacion?: string | null; // dónde está en el local
 };
 export type VentaHoy = {
   id: number;
@@ -557,7 +558,13 @@ export function Mostrador({
                       >
                         <span className="min-w-0 flex-1">
                           <span className="line-clamp-2 block text-sm font-semibold break-words">{p.nombre}</span>
-                          {datos ? <span className="block truncate text-xs text-marino/60">{datos}</span> : null}
+                          {datos || p.ubicacion ? (
+                            <span className="block text-xs break-words text-marino/60">
+                              {p.ubicacion ? <span className="font-semibold text-marino/75">📍 {p.ubicacion}</span> : null}
+                              {p.ubicacion && datos ? " · " : null}
+                              {datos}
+                            </span>
+                          ) : null}
                         </span>
                         <span
                           className={`hidden shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap sm:inline ${

@@ -400,6 +400,7 @@ export type Database = {
           marca: string | null
           material: string | null
           color: string | null
+          ubicacion: string | null
           medida: string | null
           modo: Database["public"]["Enums"]["modo_stock"]
           nombre: string
@@ -422,6 +423,7 @@ export type Database = {
           marca?: string | null
           material?: string | null
           color?: string | null
+          ubicacion?: string | null
           medida?: string | null
           modo?: Database["public"]["Enums"]["modo_stock"]
           nombre: string
@@ -444,6 +446,7 @@ export type Database = {
           marca?: string | null
           material?: string | null
           color?: string | null
+          ubicacion?: string | null
           medida?: string | null
           modo?: Database["public"]["Enums"]["modo_stock"]
           nombre?: string
@@ -884,6 +887,7 @@ export type Database = {
       bloquear: { Args: { p_comercio: number }; Returns: undefined }
       fijar_codigo: { Args: { p_comercio: number; p_rol: string; p_codigo: string | null }; Returns: undefined }
       fijar_exigir: { Args: { p_comercio: number; p_acciones: string[] }; Returns: undefined }
+      aplicar_conteo: { Args: { p_comercio: number; p_items: Json }; Returns: { cambiados: number; iguales: number }[] }
       mp_conexion: { Args: { p_comercio: number }; Returns: { conectada: boolean; mp_usuario: number; conectada_en: string }[] }
       personas_comercio: { Args: { p_comercio: number }; Returns: { usuario_id: string; nombre: string; rol: string }[] }
       retirar_vencimiento: { Args: { p_id: number; p_tirar?: boolean; p_cantidad?: number | null }; Returns: undefined }

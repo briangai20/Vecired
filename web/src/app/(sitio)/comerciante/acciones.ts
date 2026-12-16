@@ -198,6 +198,8 @@ function leerProducto(d: FormData) {
     medida: opcional(d, "medida")?.slice(0, 60) ?? null,
     material: opcional(d, "material")?.slice(0, 60) ?? null,
     color: opcional(d, "color")?.slice(0, 40) ?? null,
+    // Si el formulario no trae el campo (p. ej. una versión vieja de la página), no se toca.
+    ...(d.has("ubicacion") ? { ubicacion: opcional(d, "ubicacion")?.replace(/\s+/g, " ").slice(0, 60) ?? null } : {}),
     grupo: opcional(d, "grupo"),
     descripcion: opcional(d, "descripcion"),
     codigo: opcional(d, "codigo"),

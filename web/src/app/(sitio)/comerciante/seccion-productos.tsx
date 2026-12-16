@@ -54,6 +54,14 @@ export async function SeccionProductos({
   return (
     <>
         {conTitulo ? <h2 className="titulo-seccion">🛍️ Productos</h2> : null}
+        {/* Los lugares ya usados, para elegirlos al escribir "Dónde está en el local". */}
+        <datalist id="ubicaciones">
+          {[...new Set((productos ?? []).map((p) => p.ubicacion?.trim()).filter((u): u is string => !!u))]
+            .sort((a, b) => a.localeCompare(b, "es", { numeric: true }))
+            .map((u) => (
+              <option key={u} value={u} />
+            ))}
+        </datalist>
         <p className="info mt-2 text-sm">
           Mantené el stock al día: si no lo tocás en 7 días (3 si usás hay/poco), el producto aparece como &quot;Stock sin confirmar&quot;.
         </p>

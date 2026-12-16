@@ -603,3 +603,23 @@ export async function datosDeCodigo(codigo: string): Promise<DatosCodigo | null>
     return null;
   }
 }
+
+// Conteo de stock: aplica de una vez lo contado (queda en el historial como
+// "Conteo" y, si el dueño protegió el stock, pide el código una sola vez).
+export async function aplicarConteo(items: { producto: number; cantidad: number }[]): Promise<{ cambiados?: number; iguales?: number; error?: string }> {
+  let a, supabase;
+  try {
+    ({ a, supabase } = await con("productos"));
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  const limpios = items
+    .filter((i) => Number.isInteger(i.producto) && i.producto > 0 && Number.isFinite(i.cantidad))
+    .map((i) => ({ producto: i.producto, cantidad: Math.max(0, Math.min(999999, Math.round(i.cantidad))) }))
+    .slice(0, 5000);
+  if (!limpios.length) return { error: "Todavía no contaste nada." };
+  const { data, error } = await supabase.rpc("aplicar_conteo", { p_comercio: a.comercio.id, p_items: limpios });
+  if (error) return { error: motivo(error, "aplicar el conteo") };
+  refresh();
+  return { cambiados: data?.[0]?.cambiados ?? 0, iguales: data?.[0]?.iguales ?? 0 };
+}

@@ -101,7 +101,7 @@ export function ProductoFila({ p, comercioId, ahora, inicial }: { p?: Tabla<"pro
       <details data-mas className="mt-3 text-xs" open={!p}>
         <summary className="cursor-pointer text-(--t-suave)">
           {p ? <span className="sm:hidden">Más datos y fotos</span> : null}
-          <span className={p ? "max-sm:hidden" : ""}>Más datos (marca, talle o medida, color, material, variantes, descripción)</span>
+          <span className={p ? "max-sm:hidden" : ""}>Más datos (marca, talle o medida, color, material, variantes, dónde está, descripción)</span>
         </summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           {p ? (
@@ -133,6 +133,10 @@ export function ProductoFila({ p, comercioId, ahora, inicial }: { p?: Tabla<"pro
           <label className="block">
             Código de barras o de tu planilla
             <CampoCodigo valor={p?.codigo ?? inicial?.codigo} />
+          </label>
+          <label className="block">
+            Dónde está en el local
+            <input name="ubicacion" defaultValue={p?.ubicacion ?? ""} maxLength={60} list="ubicaciones" className="campo mt-1" placeholder="Estante 3, depósito, vidriera" />
           </label>
           <label className="block sm:col-span-3">
             Descripción
