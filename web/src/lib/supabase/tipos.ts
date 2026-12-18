@@ -326,6 +326,24 @@ export type Database = {
         Update: { mp_usuario?: number; token_cifrado?: string; refresco_cifrado?: string | null; vence_en?: string; sucursal_id?: string | null; caja_externa?: string | null; conectada_en?: string; conectada_por?: string | null }
         Relationships: []
       }
+      arca_accesos: {
+        Row: { entorno: "homologacion" | "produccion"; token: string; sign: string; vence: string }
+        Insert: { entorno: "homologacion" | "produccion"; token: string; sign: string; vence: string }
+        Update: { token?: string; sign?: string; vence?: string }
+        Relationships: []
+      }
+      arca_datos: {
+        Row: { comercio_id: number; cuit: string; razon_social: string; domicilio: string; condicion: "monotributo" | "exento"; punto_venta: number; inicio_actividades: string | null; ingresos_brutos: string | null; probada_en: string | null; entorno: "homologacion" | "produccion"; actualizado_en: string; actualizado_por: string | null }
+        Insert: { comercio_id: number; cuit: string; razon_social: string; domicilio: string; condicion?: "monotributo" | "exento"; punto_venta: number; inicio_actividades?: string | null; ingresos_brutos?: string | null; probada_en?: string | null; entorno?: "homologacion" | "produccion"; actualizado_en?: string; actualizado_por?: string | null }
+        Update: { cuit?: string; razon_social?: string; domicilio?: string; condicion?: "monotributo" | "exento"; punto_venta?: number; inicio_actividades?: string | null; ingresos_brutos?: string | null; probada_en?: string | null; entorno?: "homologacion" | "produccion"; actualizado_en?: string; actualizado_por?: string | null }
+        Relationships: []
+      }
+      facturas: {
+        Row: { id: number; comercio_id: number; venta_id: number | null; devolucion_id: number | null; asociada_id: number | null; tipo: number; punto_venta: number; numero: number | null; fecha: string; total: number; doc_tipo: number; doc_nro: string; condicion_receptor: number; receptor_nombre: string | null; cuit_emisor: string; estado: "pendiente" | "emitida" | "rechazada"; cae: string | null; cae_vence: string | null; error: string | null; entorno: "homologacion" | "produccion"; autor_id: string | null; creada_en: string; emitida_en: string | null }
+        Insert: { comercio_id: number; venta_id?: number | null; devolucion_id?: number | null; asociada_id?: number | null; tipo: number; punto_venta: number; numero?: number | null; fecha: string; total: number; doc_tipo?: number; doc_nro?: string; condicion_receptor?: number; receptor_nombre?: string | null; cuit_emisor: string; estado?: "pendiente" | "emitida" | "rechazada"; cae?: string | null; cae_vence?: string | null; error?: string | null; entorno: "homologacion" | "produccion"; autor_id?: string | null; emitida_en?: string | null }
+        Update: { numero?: number | null; fecha?: string; estado?: "pendiente" | "emitida" | "rechazada"; cae?: string | null; cae_vence?: string | null; error?: string | null; emitida_en?: string | null }
+        Relationships: [{ foreignKeyName: "facturas_venta_id_fkey"; columns: ["venta_id"]; isOneToOne: false; referencedRelation: "ventas"; referencedColumns: ["id"] }]
+      }
       mp_cobros: {
         Row: { id: number; comercio_id: number; referencia: string; orden_id: string | null; tipo: "qr" | "point" | "online"; monto: number; estado: "creado" | "pagado" | "cancelado" | "vencido" | "rechazado" | "devuelto"; detalle: Json; venta_id: number | null; tomado_en: string | null; pago_id: string | null; medio: string | null; autor_id: string | null; creado_en: string; pagado_en: string | null }
         Insert: { comercio_id: number; referencia: string; orden_id?: string | null; tipo?: "qr" | "point" | "online"; monto: number; estado?: "creado" | "pagado" | "cancelado" | "vencido" | "rechazado" | "devuelto"; detalle?: Json; venta_id?: number | null; pago_id?: string | null; medio?: string | null; autor_id?: string | null; pagado_en?: string | null }

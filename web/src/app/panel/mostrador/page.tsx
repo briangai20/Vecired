@@ -1,3 +1,4 @@
+import { configARCA } from "@/lib/arca/api";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Mostrador, type CobroSinVenta, type VentaHoy } from "@/components/gestion/mostrador";
@@ -64,6 +65,7 @@ export default async function PaginaMostrador() {
           puedeAnular={puede(a, "productos")}
           puedeCargar={puede(a, "productos")}
           conMP={!!conexionMP?.length}
+          conFactura={!!configARCA()}
           cobrosSinVenta={cobrosSinVenta}
           conFiado={conFiado}
           verVendedor={esDueno}

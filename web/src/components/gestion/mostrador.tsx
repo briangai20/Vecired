@@ -81,6 +81,7 @@ export function Mostrador({
   verVendedor = false,
   puedeCargar = false,
   conMP = false,
+  conFactura = false,
   cobrosSinVenta = [],
 }: {
   comercioId: number;
@@ -93,6 +94,7 @@ export function Mostrador({
   verVendedor?: boolean; // solo el dueño ve quién hizo cada venta
   puedeCargar?: boolean; // puede cargar productos (guardar un código nuevo)
   conMP?: boolean; // tiene Mercado Pago conectado: "QR" muestra el QR con el monto
+  conFactura?: boolean; // VeciRed tiene la factura de ARCA habilitada: ofrece "Hacer factura"
   cobrosSinVenta?: CobroSinVenta[];
 }) {
   const [busca, setBusca] = useState("");
@@ -830,7 +832,7 @@ export function Mostrador({
               {aviso.texto}
             </p>
           ) : null}
-          {ultima && ultima.numero && aviso?.tono === "bien" ? <Comprobante ultima={ultima} comercio={comercioNombre} /> : null}
+          {ultima && ultima.numero && aviso?.tono === "bien" ? <Comprobante ultima={ultima} comercio={comercioNombre} conFactura={conFactura} /> : null}
         </div>
 
         <details className="rounded-2xl border border-(--t-borde) p-3" open={deHoy.length > 0}>
@@ -969,7 +971,7 @@ function ClienteRapido({ alGuardar }: { alGuardar: (c: ClienteMostrador) => void
 
 // Después de cobrar: mandar el comprobante por WhatsApp (al cliente, si tiene
 // número) o abrirlo para imprimir.
-function Comprobante({ ultima, comercio }: { ultima: Ultima; comercio: string }) {
+function Comprobante({ ultima, comercio, conFactura }: { ultima: Ultima; comercio: string; conFactura: boolean }) {
   const n = String(ultima.numero).padStart(5, "0");
   const ahora = new Date().toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const texto =
@@ -986,6 +988,11 @@ function Comprobante({ ultima, comercio }: { ultima: Ultima; comercio: string })
       <a href={`/panel/comprobante/${ultima.numero}?imprimir=1`} target="_blank" rel="noopener" className="rounded-lg border border-(--t-borde) px-3 py-1.5 font-semibold hover:bg-(--t-capa-2)">
         Imprimir
       </a>
+      {conFactura ? (
+        <a href={`/panel/comprobante/${ultima.numero}?facturar=1`} className="rounded-lg border border-(--t-borde) px-3 py-1.5 font-semibold hover:bg-(--t-capa-2)">
+          Hacer factura
+        </a>
+      ) : null}
     </div>
   );
 }

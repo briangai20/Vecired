@@ -9,7 +9,10 @@ import { quedanPorDevolver, textoDevolucion } from "@/lib/panel/devoluciones";
 import { nombreMedio } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { configARCA } from "@/lib/arca/api";
+import { numeroFactura } from "@/lib/arca/piezas";
 import { Devolver } from "./devolver";
+import { FacturaDeVenta } from "./facturar";
 import { BotonImprimir } from "./imprimir";
 
 export const metadata: Metadata = { title: "Comprobante" };
@@ -17,13 +20,13 @@ export const metadata: Metadata = { title: "Comprobante" };
 // Comprobante de una venta del mostrador, para imprimir o guardar en PDF.
 // No es factura: lo dice abajo. Abajo del ticket, las devoluciones de esa
 // venta y (a quien puede) el formulario para devolver productos.
-export default async function PaginaComprobante({ params, searchParams }: { params: Promise<{ numero: string }>; searchParams: Promise<{ imprimir?: string; devolver?: string }> }) {
+export default async function PaginaComprobante({ params, searchParams }: { params: Promise<{ numero: string }>; searchParams: Promise<{ imprimir?: string; devolver?: string; facturar?: string }> }) {
   const r = await accesoPanel();
   if ("falta" in r) redirect("/panel");
   const a = r.acceso;
   const estado = estadoSeccion(a, SECCIONES.find((s) => s.id === "mostrador")!);
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
-  const [{ numero: numTxt }, { imprimir, devolver }] = await Promise.all([params, searchParams]);
+  const [{ numero: numTxt }, { imprimir, devolver, facturar }] = await Promise.all([params, searchParams]);
   const numero = Number(numTxt);
   if (!Number.isInteger(numero) || numero < 1) notFound();
   const supabase = await supabaseServidor();
@@ -34,6 +37,12 @@ export default async function PaginaComprobante({ params, searchParams }: { para
     .eq("numero", numero)
     .maybeSingle();
   if (!v) notFound();
+  const [{ data: facturas }, { data: datosARCA }] = await Promise.all([
+    supabase.from("facturas").select("id, tipo, punto_venta, numero, estado, total, error, devolucion_id").eq("venta_id", v.id).order("id"),
+    supabase.from("arca_datos").select("probada_en, entorno").eq("comercio_id", a.comercio.id).maybeSingle(),
+  ]);
+  const conf = configARCA();
+  const arcaLista = !!conf && !!datosARCA?.probada_en && datosARCA.entorno === conf.entorno;
   const c = a.comercio;
   const fecha = new Date(v.creada_en).toLocaleString("es-AR", {
     timeZone: "America/Argentina/Buenos_Aires",
@@ -55,6 +64,11 @@ export default async function PaginaComprobante({ params, searchParams }: { para
     <div className="mx-auto max-w-sm">
       <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         <BotonImprimir auto={imprimir === "1"} />
+        {facturas?.find((f) => f.tipo === 11 && f.estado === "emitida") ? (
+          <Link href={`/panel/factura/${facturas.find((f) => f.tipo === 11 && f.estado === "emitida")!.id}`} className="rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-marino/5">
+            Ver la factura
+          </Link>
+        ) : null}
         <Link href="/panel/mostrador" className="rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-marino/5">
           Volver al mostrador
         </Link>
@@ -154,6 +168,21 @@ export default async function PaginaComprobante({ params, searchParams }: { para
           <p>Comprobante no válido como factura.</p>
         </footer>
       </article>
+
+      {conf ? (
+        <div className="mt-4 print:hidden">
+          <FacturaDeVenta
+            ventaId={v.id}
+            lista={arcaLista}
+            facturas={(facturas ?? []).map((f) => ({ id: f.id, tipo: f.tipo, numero: f.numero ? numeroFactura(f.punto_venta, f.numero) : null, estado: f.estado, total: Number(f.total), error: f.error, devolucion_id: f.devolucion_id }))}
+            devolucionesSinNota={devoluciones.filter((d) => !(facturas ?? []).some((f) => f.tipo === 13 && f.devolucion_id === d.id && f.estado !== "rechazada")).map((d) => ({ id: d.id, total: Number(d.total) }))}
+            anulada={!!v.anulada_en}
+            quedaPorFacturar={Math.round((Number(v.total) - devuelto) * 100) / 100}
+            cliente={v.cliente?.nombre ?? null}
+            abierto={facturar === "1"}
+          />
+        </div>
+      ) : null}
 
       {puedeDevolver ? (
         <div className="mt-4 print:hidden">
