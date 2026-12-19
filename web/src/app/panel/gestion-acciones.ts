@@ -623,3 +623,21 @@ export async function aplicarConteo(items: { producto: number; cantidad: number 
   refresh();
   return { cambiados: data?.[0]?.cambiados ?? 0, iguales: data?.[0]?.iguales ?? 0 };
 }
+
+// Rotura, robo, pérdida, vencido o uso del local: queda anotado con lo que
+// valía y baja el stock (si el dueño protegió el stock, pide su código).
+export async function registrarPerdida(producto: number, cantidad: number, tipo: string, nota: string): Promise<{ stock?: number | null; error?: string }> {
+  let supabase;
+  try {
+    ({ supabase } = await con("productos"));
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  const cant = Math.round(Number(cantidad));
+  if (!Number.isInteger(producto) || producto < 1) return { error: "Elegí el producto." };
+  if (!Number.isFinite(cant) || cant < 1 || cant > 99999) return { error: "Decí cuántas unidades se perdieron." };
+  const { data, error } = await supabase.rpc("registrar_perdida", { p_producto: producto, p_cantidad: cant, p_tipo: tipo, p_nota: nota.trim().slice(0, 200) || null });
+  if (error) return { error: motivo(error, "anotar la pérdida") };
+  refresh();
+  return { stock: data };
+}
