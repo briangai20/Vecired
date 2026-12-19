@@ -326,6 +326,12 @@ export type Database = {
         Update: { mp_usuario?: number; token_cifrado?: string; refresco_cifrado?: string | null; vence_en?: string; sucursal_id?: string | null; caja_externa?: string | null; conectada_en?: string; conectada_por?: string | null }
         Relationships: []
       }
+      conteos_producto: {
+        Row: { producto_id: number; comercio_id: number; contado_en: string; diferencias: number; ultima_diferencia: number | null }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       arca_accesos: {
         Row: { entorno: "homologacion" | "produccion"; token: string; sign: string; vence: string }
         Insert: { entorno: "homologacion" | "produccion"; token: string; sign: string; vence: string }

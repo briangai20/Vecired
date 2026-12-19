@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Conteo } from "@/components/gestion/conteo";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
+import { propuestosHoy } from "@/lib/panel/conteo-diario-datos";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
@@ -18,17 +19,19 @@ export default async function PaginaConteo() {
   const estado = estadoSeccion(a, SECCIONES.find((s) => s.id === "conteo")!);
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
   const supabase = await supabaseServidor();
-  const { data: productos } = await paginado((d, h) =>
-    supabase.from("productos").select("id, nombre, marca, medida, color, codigo, stock, modo, ubicacion").eq("comercio_id", a.comercio.id).order("nombre").range(d, h),
-  );
+  const [{ data: productos }, propuestos] = await Promise.all([
+    paginado((d, h) => supabase.from("productos").select("id, nombre, marca, medida, color, codigo, stock, modo, ubicacion").eq("comercio_id", a.comercio.id).order("nombre").range(d, h)),
+    propuestosHoy(a.comercio.id),
+  ]);
   return (
     <>
       <Encabezado
         titulo="Contar stock"
-        detalle="Pasá los códigos con la cámara o el lector: cada lectura suma uno. Al terminar, ves las diferencias y las aplicás de una vez."
+        detalle="Contá unos pocos productos por día (te decimos cuáles) o todo el local. Pasá los códigos con la cámara o el lector: cada lectura suma uno. Al terminar, ves las diferencias y las aplicás de una vez."
       />
       <Conteo
         comercioId={a.comercio.id}
+        propuestos={propuestos}
         productos={(productos ?? []).map((p) => ({
           id: p.id,
           nombre: [p.nombre, p.medida, p.color].filter(Boolean).join(" · "),

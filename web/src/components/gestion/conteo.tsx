@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
 import { useConCodigo } from "@/components/panel/codigo";
 import { aplicarConteo } from "@/app/panel/gestion-acciones";
-import { buscarPorCodigo, filasConteo, resumenConteo, SIN_UBICACION, sinContar, TODO, type ProductoConteo } from "@/lib/panel/conteo";
+import { buscarPorCodigo, DE_HOY, filasConteo, resumenConteo, SIN_UBICACION, sinContar, TODO, type ProductoConteo } from "@/lib/panel/conteo";
+import { textoMotivo, type Propuesto } from "@/lib/panel/conteo-diario";
 import { BotonLector } from "./lector-codigo";
 
 type Guardado = { alcance: string; contados: Record<number, number>; orden: number[]; cero: boolean };
@@ -12,8 +13,17 @@ const VACIO: Guardado = { alcance: TODO, contados: {}, orden: [], cero: false };
 
 // Conteo de stock con la cámara o el lector de códigos. Lo contado se guarda
 // en este equipo mientras tanto (si se cierra la página, no se pierde).
-export function Conteo({ comercioId, productos }: { comercioId: number; productos: ProductoConteo[] }) {
+export function Conteo({ comercioId, productos, propuestos = [] }: { comercioId: number; productos: ProductoConteo[]; propuestos?: Propuesto[] }) {
   const clave = `vecired:conteo:${comercioId}`;
+  const claveCuantos = `vecired:conteo-hoy:${comercioId}`;
+  const [cuantos, setCuantos] = useState(5);
+  useEffect(() => {
+    const n = Number(localStorage.getItem(claveCuantos));
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if ([5, 10, 20].includes(n)) setCuantos(n);
+  }, [claveCuantos]);
+  const deHoyLista = useMemo(() => propuestos.filter((x) => productos.some((p) => p.id === x.id)).slice(0, cuantos), [propuestos, productos, cuantos]);
+  const deHoy = useMemo(() => new Set(deHoyLista.map((x) => x.id)), [deHoyLista]);
   const [g, setG] = useState<Guardado>(VACIO);
   const [listo, setListo] = useState(false);
   const [busca, setBusca] = useState("");
@@ -39,6 +49,12 @@ export function Conteo({ comercioId, productos }: { comercioId: number; producto
     if (Object.keys(g.contados).length || g.alcance !== TODO) localStorage.setItem(clave, JSON.stringify(g));
     else localStorage.removeItem(clave);
   }, [g, listo, clave]);
+
+  // El cursor arranca en el buscador (para el lector de códigos), pero sin
+  // bajar la pantalla: arriba están los productos para contar hoy.
+  useEffect(() => {
+    campo.current?.focus({ preventScroll: true });
+  }, []);
 
   const ubicaciones = useMemo(
     () => [...new Set(productos.map((p) => p.ubicacion?.trim()).filter((u): u is string => !!u))].sort((a, b) => a.localeCompare(b, "es", { numeric: true })),
@@ -80,8 +96,8 @@ export function Conteo({ comercioId, productos }: { comercioId: number; producto
   const palabras = palabrasBuscadas(busca);
   const encontrados = palabras.length ? productos.filter((p) => coincideExacto(p.texto, palabras)).slice(0, 8) : [];
   const contados = g.orden.map((id) => porId.get(id)).filter((p): p is ProductoConteo => !!p && g.contados[p.id] != null);
-  const faltan = sinContar(productos, g.contados, g.alcance);
-  const filas = filasConteo(productos, g.contados, g.alcance, g.cero);
+  const faltan = sinContar(productos, g.contados, g.alcance, deHoy);
+  const filas = filasConteo(productos, g.contados, g.alcance, g.cero, deHoy);
   const resumen = resumenConteo(filas);
 
   function aplicar() {
@@ -102,17 +118,80 @@ export function Conteo({ comercioId, productos }: { comercioId: number; producto
     });
   }
 
-  const nombreAlcance = g.alcance === TODO ? "todo el local" : g.alcance === SIN_UBICACION ? "lo que no tiene ubicación" : g.alcance;
+  const nombreAlcance = g.alcance === TODO ? "todo el local" : g.alcance === DE_HOY ? "los de hoy" : g.alcance === SIN_UBICACION ? "lo que no tiene ubicación" : g.alcance;
+  const hechosHoy = deHoyLista.filter((x) => x.hoy).length;
 
   return (
     <div className="grid gap-5 xl:grid-cols-[1fr_24rem]">
       <div className="space-y-4">
+        {deHoyLista.length ? (
+          <section className={`caja p-4 sm:p-5 ${hechosHoy < deHoyLista.length ? "border-l-4 border-naranja" : ""}`}>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="text-lg font-black">
+                  Para contar hoy{" "}
+                  <span className="text-sm font-semibold text-(--t-suave)">
+                    · {hechosHoy} de {deHoyLista.length}
+                  </span>
+                </h2>
+                <p className="text-sm text-(--t-suave)">Contar unos pocos cada día mantiene el stock al día sin cerrar el local para contar todo.</p>
+              </div>
+              <label className="flex items-center gap-1.5 text-xs">
+                Por día
+                <select
+                  value={cuantos}
+                  onChange={(e) => {
+                    setCuantos(Number(e.target.value));
+                    localStorage.setItem(claveCuantos, e.target.value);
+                  }}
+                  className="campo w-auto py-1"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={20}>20</option>
+                </select>
+              </label>
+            </div>
+            <ul className="mt-3 divide-y divide-(--t-borde) text-sm">
+              {deHoyLista.map((x) => {
+                const p = porId.get(x.id)!;
+                const contadoAhora = g.contados[x.id] != null;
+                return (
+                  <li key={x.id} className="flex items-center gap-2 py-1.5">
+                    <span aria-hidden className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs ${x.hoy ? "bg-[#15803d] text-white" : contadoAhora ? "bg-[#15803d]/20 text-[#15803d]" : "border border-(--t-borde)"}`}>
+                      {x.hoy || contadoAhora ? "✓" : ""}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className={`font-semibold break-words ${x.hoy ? "text-(--t-suave) line-through" : ""}`}>{p.nombre}</span>
+                      <span className="block text-xs text-(--t-tenue)">
+                        {x.hoy ? "Contado hoy" : contadoAhora ? `Llevás ${g.contados[x.id]} · falta aplicar el conteo` : textoMotivo(x.motivo, x.dias)}
+                        {p.ubicacion ? ` · 📍 ${p.ubicacion}` : ""}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            {hechosHoy < deHoyLista.length ? (
+              g.alcance === DE_HOY ? (
+                <p className="mt-3 text-sm font-semibold text-[#15803d]">Contando los de hoy: pasá sus códigos o buscalos por nombre abajo.</p>
+              ) : (
+                <button type="button" onClick={() => setG((x) => ({ ...x, alcance: DE_HOY }))} className="boton mt-3 rounded-xl px-4 py-2 text-sm font-semibold">
+                  Contar los de hoy
+                </button>
+              )
+            ) : (
+              <p className="mt-3 text-sm font-semibold text-[#15803d]">✔ Listo por hoy. Mañana te proponemos otros.</p>
+            )}
+          </section>
+        ) : null}
         <section className="caja p-4 sm:p-5">
           <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
             <label className="block text-xs">
               Qué vas a contar
               <select value={g.alcance} onChange={(e) => setG((x) => ({ ...x, alcance: e.target.value }))} className="campo mt-1">
                 <option value={TODO}>Todo el local</option>
+                {deHoyLista.length ? <option value={DE_HOY}>Los {deHoyLista.length} de hoy</option> : null}
                 {ubicaciones.map((u) => (
                   <option key={u} value={u}>
                     📍 {u}
@@ -151,7 +230,6 @@ export function Conteo({ comercioId, productos }: { comercioId: number; producto
               ref={campo}
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
-              autoFocus
               enterKeyHint="go"
               placeholder="Leé el código o buscá por nombre"
               aria-label="Código o nombre del producto"

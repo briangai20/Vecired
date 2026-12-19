@@ -1,3 +1,4 @@
+import { CONTAR_POR_DIA, inicioHoyAR } from "@/lib/panel/conteo-diario-datos";
 import type { Metadata } from "next";
 import { ColumnaPegajosa } from "@/components/panel/columna-pegajosa";
 import Link from "next/link";
@@ -32,7 +33,8 @@ export default async function PaginaTareas() {
   const supabase = await supabaseServidor();
   const verProductos = puede(a, "productos");
   const conGestion = incluye(a, "gestion");
-  const [{ data: tareas }, { data: hechas }, { count: reservas }, reponer, { data: proveedores }, { data: saldos }, { data: clientes }, deuda] = await Promise.all([
+  const inicioHoy = new Date(inicioHoyAR()).toISOString();
+  const [{ data: tareas }, { data: hechas }, { count: reservas }, reponer, { data: proveedores }, { data: saldos }, { data: clientes }, deuda, { count: exactos }, { count: contadosHoy }] = await Promise.all([
     supabase.from("tareas").select("id, texto, momento, dias, dia_mes, rol, activa, creada_en").eq("comercio_id", c).order("id"),
     supabase.from("tareas_hechas").select("tarea_id, dia, quien, hecha_en").eq("comercio_id", c).gte("dia", desde7),
     supabase.from("reservas").select("id", { count: "exact", head: true }).eq("comercio_id", c).eq("estado", "pendiente"),
@@ -41,7 +43,11 @@ export default async function PaginaTareas() {
     conGestion ? paginado((d, h) => supabase.from("saldos_clientes").select("cliente_id, saldo").eq("comercio_id", c).gt("saldo", 0).order("cliente_id").range(d, h)) : Promise.resolve({ data: [] }),
     conGestion ? paginado((d, h) => supabase.from("clientes").select("id, limite").eq("comercio_id", c).not("limite", "is", null).order("id").range(d, h)) : Promise.resolve({ data: [] }),
     conGestion ? deudores(supabase, c) : null,
+    // Conteo de a poco: cuántos se pueden contar y cuántos se contaron hoy.
+    verProductos ? supabase.from("productos").select("id", { count: "exact", head: true }).eq("comercio_id", c).eq("modo", "exacto") : Promise.resolve({ count: 0 }),
+    verProductos ? supabase.from("conteos_producto").select("producto_id", { count: "exact", head: true }).eq("comercio_id", c).gte("contado_en", inicioHoy) : Promise.resolve({ count: 0 }),
   ]);
+  const aContar = Math.min(CONTAR_POR_DIA, exactos ?? 0);
   const viejos = [...(deuda?.values() ?? [])].filter((d) => d.dias >= DIAS_FIADO_VIEJO).length;
   const fijas = (tareas ?? []) as (TareaFija & { creada_en: string })[];
   const hora = (f: string) => new Date(f).toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit" });
@@ -57,6 +63,7 @@ export default async function PaginaTareas() {
     reservas ? { texto: `Responder ${reservas === 1 ? "1 reserva" : `${reservas} reservas`} de VeciRed`, href: "/panel/reservas" } : null,
     reponer && verProductos ? { texto: `Reponer ${reponer === 1 ? "1 producto" : `${reponer} productos`} sin stock o bajo el mínimo`, href: "/panel/reponer" } : null,
     pasanHoy.length ? { texto: `Tener listo el pedido: hoy pasa ${pasanHoy.join(", ")}`, href: "/panel/reponer" } : null,
+    aContar && (contadosHoy ?? 0) < aContar ? { texto: `Contar ${aContar} productos del local (${contadosHoy ?? 0} de ${aContar} hechos)`, href: "/panel/conteo" } : null,
     pasados.length ? { texto: `Cobrar a ${pasados.length === 1 ? "1 cliente que pasó" : `${pasados.length} clientes que pasaron`} su límite de fiado`, href: "/panel/clientes?ver=deben" } : null,
     viejos ? { texto: `Cobrar a ${viejos === 1 ? "1 cliente que debe" : `${viejos} clientes que deben`} hace más de ${DIAS_FIADO_VIEJO} días`, href: "/panel/clientes?ver=viejos" } : null,
     !pasados.length && !viejos && totalDeuda > 0 && h.semana === 6 ? { texto: `Recordar los fiados: te deben ${plata(totalDeuda)}`, href: "/panel/clientes?ver=deben" } : null,

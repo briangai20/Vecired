@@ -11,11 +11,13 @@ export type ProductoConteo = {
   texto: string; // nombre, marca, código… para buscar por nombre
 };
 
-// "Qué vas a contar": todo, una ubicación o lo que no tiene ubicación.
+// "Qué vas a contar": todo, una ubicación, lo que no tiene ubicación o los
+// productos que VeciRed propone contar hoy (conteo de a poco).
 export const TODO = "";
 export const SIN_UBICACION = "__sin__";
-export const enAlcance = (p: ProductoConteo, alcance: string) =>
-  alcance === TODO ? true : alcance === SIN_UBICACION ? !p.ubicacion?.trim() : p.ubicacion?.trim() === alcance;
+export const DE_HOY = "__hoy__";
+export const enAlcance = (p: ProductoConteo, alcance: string, deHoy?: Set<number>) =>
+  alcance === TODO ? true : alcance === DE_HOY ? !!deHoy?.has(p.id) : alcance === SIN_UBICACION ? !p.ubicacion?.trim() : p.ubicacion?.trim() === alcance;
 
 // Un código leído puede venir con espacios o con un 0 de más adelante
 // (el mismo producto en EAN-13 y UPC-12).
@@ -35,14 +37,14 @@ export type Fila = { producto: ProductoConteo; sistema: number | null; contado: 
 
 // Lo contado frente al sistema. Con "sinContarEnCero", lo de la parte que se
 // está contando y no apareció queda en 0 (solo los de cantidad exacta con stock).
-export function filasConteo(productos: ProductoConteo[], contados: Record<number, number>, alcance: string, sinContarEnCero: boolean): Fila[] {
+export function filasConteo(productos: ProductoConteo[], contados: Record<number, number>, alcance: string, sinContarEnCero: boolean, deHoy?: Set<number>): Fila[] {
   const filas: Fila[] = [];
   for (const p of productos) {
     const c = contados[p.id];
     if (c != null) {
       const sistema = p.exacto ? (p.stock ?? 0) : null;
       filas.push({ producto: p, sistema, contado: c, diferencia: sistema == null ? null : c - sistema });
-    } else if (sinContarEnCero && p.exacto && (p.stock ?? 0) > 0 && enAlcance(p, alcance)) {
+    } else if (sinContarEnCero && p.exacto && (p.stock ?? 0) > 0 && enAlcance(p, alcance, deHoy)) {
       filas.push({ producto: p, sistema: p.stock ?? 0, contado: 0, diferencia: -(p.stock ?? 0) });
     }
   }
@@ -64,5 +66,5 @@ export function resumenConteo(filas: Fila[]) {
 }
 
 // Lo que no se contó todavía en la parte elegida.
-export const sinContar = (productos: ProductoConteo[], contados: Record<number, number>, alcance: string) =>
-  productos.filter((p) => contados[p.id] == null && enAlcance(p, alcance));
+export const sinContar = (productos: ProductoConteo[], contados: Record<number, number>, alcance: string, deHoy?: Set<number>) =>
+  productos.filter((p) => contados[p.id] == null && enAlcance(p, alcance, deHoy));
