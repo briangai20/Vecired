@@ -3,7 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
-import { cuantoPedir, hayQueReponer, hoyAR, textoDias } from "@/lib/panel/gestion";
+import { hayQueReponer, hoyAR, textoDias } from "@/lib/panel/gestion";
+import { planReposicion, textoDura, textoRitmo, visitas } from "@/lib/panel/reposicion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
@@ -24,7 +25,7 @@ export default async function PaginaReponer() {
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
   const supabase = await supabaseServidor();
   const hace30 = new Date(new Date(`${hoyAR().fecha}T00:00:00-03:00`).getTime() - 30 * 86_400_000).toISOString();
-  const [{ data: productos }, { data: proveedores }, { data: compras }, { data: pedidos }, { data: vendidos }] = await Promise.all([
+  const [{ data: productos }, { data: proveedores }, { data: compras }, { data: pedidos }, { data: vendidos }, { data: retiradas }] = await Promise.all([
     paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, modo, proveedor_id, activo").eq("comercio_id", a.comercio.id).eq("modo", "exacto").order("nombre").range(d, h)),
     supabase.from("proveedores").select("id, nombre, contacto, whatsapp, dias").eq("comercio_id", a.comercio.id).order("nombre"),
     // La última compra de cada proveedor: al cargarla se borra el "Ya lo pedí".
@@ -43,16 +44,33 @@ export default async function PaginaReponer() {
         .order("id")
         .range(d, h),
     ),
+    // Y lo que retiraron de las reservas de VeciRed.
+    paginado((d, h) =>
+      supabase
+        .from("reservas")
+        .select("producto_id, cantidad")
+        .eq("comercio_id", a.comercio.id)
+        .eq("estado", "retirada")
+        .gte("creada_en", hace30)
+        .not("producto_id", "is", null)
+        .order("id")
+        .range(d, h),
+    ),
   ]);
   const vendido30 = new Map<number, number>();
-  for (const v of vendidos ?? []) if (v.producto_id) vendido30.set(v.producto_id, (vendido30.get(v.producto_id) ?? 0) + Number(v.cantidad));
+  for (const v of [...(vendidos ?? []), ...(retiradas ?? [])]) if (v.producto_id) vendido30.set(v.producto_id, (vendido30.get(v.producto_id) ?? 0) + Number(v.cantidad));
   const pedidoDe = new Map((pedidos ?? []).map((p) => [p.proveedor_id, { en: p.creado_en, items: p.items }]));
   const ps = productos ?? [];
   const provs = proveedores ?? [];
   const ultimaCompra = new Map<number | null, string>();
   for (const c of compras ?? []) if (!ultimaCompra.has(c.proveedor_id)) ultimaCompra.set(c.proveedor_id, c.creada_en);
-  const bajos = ps.filter(hayQueReponer);
   const hoy = hoyAR().semana;
+  // Cuánto se vende de cada producto y cuándo vuelve su proveedor: así se
+  // sugiere cuánto pedir y se avisa lo que se termina antes de la entrega.
+  const visitasDe = new Map(provs.map((pv) => [pv.id, visitas(pv.dias, hoy)]));
+  const sinDias = visitas([], hoy);
+  const plan = new Map(ps.map((p) => [p.id, planReposicion({ stock: p.stock ?? 0, minimo: p.stock_minimo, vendido30: vendido30.get(p.id) ?? 0 }, (p.proveedor_id ? visitasDe.get(p.proveedor_id) : null) ?? sinDias)]));
+  const bajos = ps.filter((p) => hayQueReponer(p) || plan.get(p.id)!.seTermina);
   const grupos = [
     ...provs.map((pv) => ({ pv, items: bajos.filter((p) => p.proveedor_id === pv.id) })),
     { pv: null, items: bajos.filter((p) => !provs.some((pv) => pv.id === p.proveedor_id)) },
@@ -61,7 +79,20 @@ export default async function PaginaReponer() {
     // Primero el que pasa hoy.
     .map((g) => ({ ...g, hoy: !!g.pv?.dias.includes(hoy) }))
     .sort((x, y) => Number(y.hoy) - Number(x.hoy));
-  const item = (p: (typeof ps)[number]) => ({ id: p.id, nombre: p.nombre, codigo: p.codigo, stock: p.stock ?? 0, minimo: p.stock_minimo, activo: p.activo, sugerido: cuantoPedir(p) });
+  const item = (p: (typeof ps)[number]) => {
+    const x = plan.get(p.id)!;
+    return {
+      id: p.id,
+      nombre: p.nombre,
+      codigo: p.codigo,
+      stock: p.stock ?? 0,
+      minimo: p.stock_minimo,
+      activo: p.activo,
+      sugerido: x.sugerido,
+      ritmo: x.porDia ? [textoRitmo(x.porDia), textoDura(x.duraDias)].filter(Boolean).join(" · ") : null,
+      seTermina: !hayQueReponer(p) && x.seTermina,
+    };
+  };
   const catalogo = ps.map((p) => ({ ...item(p), proveedor: p.proveedor_id }));
   const listaProveedores = provs.map((pv) => ({ id: pv.id, nombre: pv.nombre }));
   const sinMinimo = ps.filter((p) => p.stock_minimo == null).length;
@@ -70,7 +101,7 @@ export default async function PaginaReponer() {
     <>
       <Encabezado
         titulo="Qué reponer"
-        detalle="Lo que se terminó y lo que bajó de su stock mínimo. Te sugerimos cuánto pedir para llegar al doble del mínimo. Cuando algo cruza el mínimo, te avisamos."
+        detalle="Lo que se terminó, lo que bajó del mínimo y lo que se va a terminar antes de que vuelva el proveedor. Te sugerimos cuánto pedir según lo que vendés por día y los días que pasa cada proveedor."
         acciones={
           <Link href="/panel/compras" className="boton rounded-xl px-4 py-2.5 text-sm font-semibold">
             Cargar lo que llegó
