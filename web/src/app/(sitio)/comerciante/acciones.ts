@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { avisarParaRevisar, avisarReserva, type Evento } from "@/lib/avisos";
@@ -13,6 +13,7 @@ import { cuitValido, soloDigitos } from "@/lib/cuit";
 import { errorWhatsapp, numeroWhatsapp } from "@/lib/whatsapp";
 import { mensajeCodigo } from "@/lib/panel/codigos";
 import { guardarLocal } from "@/app/panel/sucursales/acciones";
+import { COOKIE_LOCAL } from "@/lib/panel/acceso";
 import type { Enum, TablesInsert, TablesUpdate } from "@/lib/supabase/tipos";
 
 // Un comprador pasa su cuenta a comerciante para sumar su comercio (sigue
@@ -793,9 +794,14 @@ export async function darDeBajaComercio(d: FormData) {
   const motivo = elegido === "Otro" ? texto(d, "otro") : elegido;
   if (!motivo) await volver("Elegí el motivo de la baja.");
   if (elegido === "Otro" && motivo.length < 30) await volver("Contanos el motivo con al menos 30 letras.");
-  const { error } = await supabase.rpc("dar_de_baja_mi_comercio", { p_motivo: motivo });
+  const comercio = Number(texto(d, "comercio")) || null;
+  const { error } = await supabase.rpc("dar_de_baja_mi_comercio", { p_motivo: motivo, p_comercio: comercio });
   if (error) await irConError("configuracion", error.code === "P0001" ? error.message : "No pudimos dar de baja el comercio. Probá de nuevo.");
-  redirect("/cuenta?comercio=baja");
+  // Si le queda otra sucursal abierta, sigue en el panel con esa.
+  const { count } = await supabase.from("comercios").select("id", { count: "exact", head: true }).eq("dueno_id", (await usuarioActual())!.id).is("dado_de_baja_en", null);
+  // El local elegido ya no está: se olvida, así el panel se rearma con el que queda.
+  (await cookies()).delete(COOKIE_LOCAL);
+  redirect(count ? "/panel" : "/cuenta?comercio=baja");
 }
 
 // ---------------------------------------------------------------------

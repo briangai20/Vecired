@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { plata } from "@/lib/formato";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
-import { resumenVentas, ultimosCostos } from "@/lib/panel/consultas";
+import { cuantosReponer, resumenVentas, ultimosCostos } from "@/lib/panel/consultas";
 import { hoyAR } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { stockPorLocal, totalesLocales, type NumerosLocal } from "@/lib/panel/sucursales";
@@ -38,12 +38,14 @@ export default async function PaginaSucursales({ searchParams }: { searchParams:
     supabase.from("comercios").select("id, aprobado, motivo_rechazo").in("id", ids),
     Promise.all(
       locales.map(async (l): Promise<NumerosLocal> => {
-        const [dia, mes, costos, { data: productos }, { count: reservas }] = await Promise.all([
+        const [dia, mes, costos, { data: productos }, { count: reservas }, reponer] = await Promise.all([
           resumenVentas(supabase, l.id, desdeHoy),
           resumenVentas(supabase, l.id, desdeMes),
           ultimosCostos(supabase, l.id),
-          paginado((d, h) => supabase.from("productos").select("id, stock, modo, stock_minimo").eq("comercio_id", l.id).eq("activo", true).order("id").range(d, h)),
+          paginado((d, h) => supabase.from("productos").select("id, stock, modo").eq("comercio_id", l.id).eq("activo", true).order("id").range(d, h)),
           supabase.from("reservas").select("id", { count: "exact", head: true }).eq("comercio_id", l.id).eq("estado", "pendiente"),
+          // Lo mismo que cuenta "Qué reponer" en el menú.
+          cuantosReponer(supabase, l.id),
         ]);
         const exactos = (productos ?? []).filter((p) => p.modo === "exacto");
         return {
@@ -52,7 +54,7 @@ export default async function PaginaSucursales({ searchParams }: { searchParams:
           ventasHoy: dia.total,
           ventasMes: mes.total,
           mercaderia: exactos.reduce((t, p) => t + Math.max(0, p.stock ?? 0) * (costos.get(p.id) ?? 0), 0),
-          bajoMinimo: exactos.filter((p) => p.stock_minimo != null && (p.stock ?? 0) <= p.stock_minimo).length,
+          bajoMinimo: reponer,
           reservas: reservas ?? 0,
         };
       }),
@@ -105,7 +107,7 @@ export default async function PaginaSucursales({ searchParams }: { searchParams:
         <Cifra titulo="Ventas de hoy" valor={plata(t.ventasHoy)} detalle={locales.length > 1 ? `de los ${locales.length} locales` : "de este local"} />
         <Cifra titulo={`Ventas de ${mes}`} valor={plata(t.ventasMes)} detalle="del mostrador, menos devoluciones" />
         <Cifra titulo="Mercadería" valor={t.mercaderia ? plata(t.mercaderia) : "—"} detalle="a costo de compra" />
-        <Cifra titulo="Para reponer" valor={String(t.bajoMinimo)} detalle={`${t.bajoMinimo === 1 ? "producto" : "productos"} en el mínimo o menos`} />
+        <Cifra titulo="Para reponer" valor={String(t.bajoMinimo)} detalle={`${t.bajoMinimo === 1 ? "producto" : "productos"} en "Qué reponer"`} />
       </div>
 
       <section className="caja mt-4 p-4 sm:p-5">

@@ -790,7 +790,7 @@ export type Database = {
     Functions: {
       responder_resena: { Args: { p_resena: number; p_texto: string }; Returns: undefined }
       responder_pregunta: { Args: { p_pregunta: number; p_texto: string }; Returns: undefined }
-      dar_de_baja_mi_comercio: { Args: { p_motivo: string }; Returns: number }
+      dar_de_baja_mi_comercio: { Args: { p_motivo: string; p_comercio?: number | null }; Returns: number }
       precio_con_promo: { Args: { p_producto: number; p_cantidad: number }; Returns: { precio_unitario: number | null; descuento: number; promo: string | null }[] }
       problema_texto: { Args: { p_texto: string; p_nivel: string }; Returns: string | null }
       confirmar_retiro: { Args: { p_reserva: number; p_codigo: string }; Returns: string | null }

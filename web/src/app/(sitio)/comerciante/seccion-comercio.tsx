@@ -86,10 +86,12 @@ export async function SeccionComercio({ comercio, caja }: { comercio: Tabla<"com
           cancelan y les avisamos a los clientes.
         </p>
         <form action={darDeBajaComercio} className="mt-4 space-y-4">
+          {/* Con sucursales, se da de baja solo este local. */}
+          <input type="hidden" name="comercio" value={comercio.id} />
           <MotivoBaja />
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" name="confirmo" value="si" required className="mt-1" />
-            Entiendo que {comercio.nombre} deja de verse y que se cancelan las reservas en curso.
+            Entiendo que {comercio.nombre} ({comercio.direccion}) deja de verse y que se cancelan sus reservas en curso.
           </label>
           <BotonEnviar enviando="Dando de baja…" className="rounded-xl border border-[#ff6b6b] px-4 py-2.5 text-sm font-semibold text-(--t-mal) transition hover:bg-[#ff6b6b]/15">
             Dar de baja mi comercio
