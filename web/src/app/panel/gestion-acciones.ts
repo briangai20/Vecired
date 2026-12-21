@@ -641,3 +641,24 @@ export async function registrarPerdida(producto: number, cantidad: number, tipo:
   refresh();
   return { stock: data };
 }
+
+// Pase de mercadería a otro local del mismo dueño: baja el stock acá y lo sube
+// allá de una vez (si el dueño protegió el stock, pide su código).
+export async function pasarMercaderia(destino: number, items: { producto: number; cantidad: number }[], nota: string): Promise<{ id?: number; unidades?: number; error?: string }> {
+  let a, supabase;
+  try {
+    ({ a, supabase } = await con("productos"));
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  if (!a.locales.some((l) => l.id === destino && l.id !== a.comercio.id)) return { error: "Elegí a qué local va la mercadería." };
+  const limpios = items
+    .filter((i) => Number.isInteger(i.producto) && i.producto > 0 && Number.isFinite(i.cantidad) && i.cantidad >= 1)
+    .map((i) => ({ producto: i.producto, cantidad: Math.min(99999, Math.round(i.cantidad)) }))
+    .slice(0, 500);
+  if (!limpios.length) return { error: "Elegí qué mercadería pasar." };
+  const { data, error } = await supabase.rpc("pasar_mercaderia", { p_origen: a.comercio.id, p_destino: destino, p_items: limpios, p_nota: nota.trim().slice(0, 200) || null });
+  if (error) return { error: motivo(error, "pasar la mercadería") };
+  refresh();
+  return { id: data ?? undefined, unidades: limpios.reduce((t, i) => t + i.cantidad, 0) };
+}

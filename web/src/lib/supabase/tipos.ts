@@ -212,7 +212,7 @@ export type Database = {
         Relationships: []
       }
       stock_movimientos: {
-        Row: { id: number; comercio_id: number; producto_id: number | null; producto_nombre: string; cantidad: number; stock_resultante: number | null; motivo: "venta" | "venta_anulada" | "reserva" | "devolucion" | "ajuste" | "inicial" | "compra" | "vencido" | "conteo" | "perdida"; venta_id: number | null; autor_id: string | null; nota: string | null; creado_en: string }
+        Row: { id: number; comercio_id: number; producto_id: number | null; producto_nombre: string; cantidad: number; stock_resultante: number | null; motivo: "venta" | "venta_anulada" | "reserva" | "devolucion" | "ajuste" | "inicial" | "compra" | "vencido" | "conteo" | "perdida" | "pase"; venta_id: number | null; autor_id: string | null; nota: string | null; creado_en: string }
         Insert: never
         Update: never
         Relationships: []
@@ -324,6 +324,12 @@ export type Database = {
         Row: { comercio_id: number; mp_usuario: number; token_cifrado: string; refresco_cifrado: string | null; vence_en: string; sucursal_id: string | null; caja_externa: string | null; conectada_en: string; conectada_por: string | null }
         Insert: { comercio_id: number; mp_usuario: number; token_cifrado: string; refresco_cifrado?: string | null; vence_en: string; sucursal_id?: string | null; caja_externa?: string | null; conectada_en?: string; conectada_por?: string | null }
         Update: { mp_usuario?: number; token_cifrado?: string; refresco_cifrado?: string | null; vence_en?: string; sucursal_id?: string | null; caja_externa?: string | null; conectada_en?: string; conectada_por?: string | null }
+        Relationships: []
+      }
+      pases: {
+        Row: { id: number; origen_id: number; destino_id: number; items: Json; unidades: number; nota: string | null; autor_id: string | null; creado_en: string }
+        Insert: never
+        Update: never
         Relationships: []
       }
       perdidas: {
@@ -826,6 +832,8 @@ export type Database = {
         Returns: { fecha: string; motivo: string }[]
       }
       aceptar_reserva: { Args: { p_reserva: number }; Returns: undefined }
+      pasar_mercaderia: { Args: { p_origen: number; p_destino: number; p_items: Json; p_nota?: string | null }; Returns: number }
+      copiar_catalogo: { Args: { p_origen: number; p_destino: number }; Returns: number }
       registrar_perdida: { Args: { p_producto: number; p_cantidad: number; p_tipo: string; p_nota?: string | null }; Returns: number | null }
       borrar_mi_cuenta: { Args: never; Returns: undefined }
       cancelar_reserva: { Args: { p_reserva: number }; Returns: undefined }

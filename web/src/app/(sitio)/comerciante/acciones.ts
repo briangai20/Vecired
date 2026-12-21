@@ -12,6 +12,7 @@ import { emparejar, MAX_FILAS, nombreNormal, type FilaProducto } from "@/lib/imp
 import { cuitValido, soloDigitos } from "@/lib/cuit";
 import { errorWhatsapp, numeroWhatsapp } from "@/lib/whatsapp";
 import { mensajeCodigo } from "@/lib/panel/codigos";
+import { guardarLocal } from "@/app/panel/sucursales/acciones";
 import type { Enum, TablesInsert, TablesUpdate } from "@/lib/supabase/tipos";
 
 // Un comprador pasa su cuenta a comerciante para sumar su comercio (sigue
@@ -182,6 +183,17 @@ export async function guardarComercio(_: Estado, d: FormData): Promise<Estado> {
       error: `Guardamos los datos del comercio, pero no el CUIT, las redes ni la foto del frente. ${explicarError(errorVerificacion, "esos datos")}`,
       campos: { verificacion: "Estos datos no se guardaron." },
     };
+  }
+  // Sucursal nueva: copia los productos del otro local (sin stock) y el panel
+  // pasa a trabajar con ella.
+  const sucursalDe = Number(texto(d, "sucursal_de"));
+  if (!id && sucursalDe && comercioId) {
+    if (d.get("copiar_productos") === "on") {
+      const { error } = await supabase.rpc("copiar_catalogo", { p_origen: sucursalDe, p_destino: comercioId });
+      if (error) console.error("[sucursal: copiar catálogo]", error.message);
+    }
+    await guardarLocal(comercioId);
+    redirect("/panel/sucursales?nueva=1");
   }
   return { ok: id ? "Datos guardados." : "¡Listo! Ya podés cargar tus productos. Publicamos tu comercio cuando lo revisemos." };
 }

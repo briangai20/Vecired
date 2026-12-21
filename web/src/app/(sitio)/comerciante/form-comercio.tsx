@@ -27,15 +27,18 @@ export function FormComercio({
   zonas,
   franjas,
   verificacion,
+  sucursalDe,
 }: {
   comercio: Tabla<"comercios"> | null;
+  sucursalDe?: Tabla<"comercios">; // al abrir una sucursal: se completa con los datos de este local
   zonas: Tabla<"zonas">[];
   franjas: Franja[];
   verificacion?: Tabla<"verificaciones_comercio"> | null;
 }) {
   const [estado, accion, guardando] = useActionState<Estado, FormData>(guardarComercio, {});
   const listo = useListo();
-  const [zona, setZona] = useState(comercio?.zona_id ?? ZONA_INICIAL);
+  const base = comercio ?? sucursalDe;
+  const [zona, setZona] = useState(base?.zona_id ?? ZONA_INICIAL);
   const form = useRef<HTMLFormElement>(null);
 
   // El rojo de un campo se va apenas la persona lo corrige.
@@ -73,14 +76,15 @@ export function FormComercio({
       {comercio ? <input type="hidden" name="id" value={comercio.id} /> : null}
       {comercio ? <input type="hidden" name="logo_url_antes" value={comercio.logo_url ?? ""} /> : null}
       {verificacion ? <input type="hidden" name="hay_verificacion" value="1" /> : null}
+      {sucursalDe ? <input type="hidden" name="sucursal_de" value={sucursalDe.id} /> : null}
       <label className="block text-xs">
         Nombre del comercio
-        <input name="nombre" required defaultValue={comercio?.nombre} className="campo mt-1" {...marcar("nombre")} />
+        <input name="nombre" required defaultValue={base?.nombre} className="campo mt-1" {...marcar("nombre")} />
         <ErrorCampo id="error-nombre">{error("nombre")}</ErrorCampo>
       </label>
       <label className="block text-xs">
         Rubro
-        <input name="rubro" required list="rubros" defaultValue={comercio?.rubro} className="campo mt-1" placeholder="Ferretería, mercería…" {...marcar("rubro")} />
+        <input name="rubro" required list="rubros" defaultValue={base?.rubro} className="campo mt-1" placeholder="Ferretería, mercería…" {...marcar("rubro")} />
         <datalist id="rubros">
           {RUBROS.map((r) => (
             <option key={r} value={r} />
@@ -106,7 +110,7 @@ export function FormComercio({
       </label>
       <label className="block text-xs">
         WhatsApp del comercio (los vecinos te consultan por acá)
-        <input name="whatsapp" type="tel" required defaultValue={comercio?.whatsapp ?? ""} className="campo mt-1" placeholder="11 2345 6789" {...marcar("whatsapp")} />
+        <input name="whatsapp" type="tel" required defaultValue={base?.whatsapp ?? ""} className="campo mt-1" placeholder="11 2345 6789" {...marcar("whatsapp")} />
         <ErrorCampo id="error-whatsapp">{error("whatsapp")}</ErrorCampo>
       </label>
       <fieldset className="border-t border-(--t-borde) pt-4 md:col-span-2">
@@ -149,7 +153,7 @@ export function FormComercio({
         </div>
       </fieldset>
       <MarcoError error={error("horario")} className="md:col-span-2">
-        <HorarioSemanal franjas={franjas} abreFeriados={comercio?.abre_feriados ?? false} />
+        <HorarioSemanal franjas={franjas} abreFeriados={base?.abre_feriados ?? false} />
       </MarcoError>
       <MarcoError error={error("ubicacion")} className="md:col-span-2">
         {/* El mapa no avisa cambios con eventos del formulario: tocarlo ya cuenta como corregido. */}
@@ -161,6 +165,15 @@ export function FormComercio({
         </div>
       </MarcoError>
       <div className="space-y-3 md:col-span-2">
+        {sucursalDe ? (
+          <label className="flex items-start gap-2 rounded-xl bg-(--t-capa) px-3 py-2.5 text-sm">
+            <input type="checkbox" name="copiar_productos" defaultChecked className="mt-0.5 h-4 w-4 accent-naranja" />
+            <span>
+              Copiar los productos de {sucursalDe.nombre}, con su precio y su costo, sin stock.
+              <span className="block text-xs text-(--t-suave)">Después pasás mercadería de un local al otro en “Pases entre locales”.</span>
+            </span>
+          </label>
+        ) : null}
         {estado.error ? (
           <div role="alert" className="flex items-start gap-3 rounded-2xl border-2 border-[#ff6b6b] bg-[#ff6b6b]/10 p-4 text-sm">
             <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#ff6b6b] font-black text-marino">
@@ -177,7 +190,7 @@ export function FormComercio({
           </p>
         ) : null}
         <button disabled={guardando || !listo} className="boton rounded-xl px-5 py-2.5 text-sm font-semibold">
-          {guardando ? "Guardando…" : comercio ? "Guardar cambios" : "Crear mi comercio"}
+          {guardando ? "Guardando…" : comercio ? "Guardar cambios" : sucursalDe ? "Abrir la sucursal" : "Crear mi comercio"}
         </button>
       </div>
     </form>

@@ -1,4 +1,5 @@
 import "server-only";
+import { cookies } from "next/headers";
 import { cache } from "react";
 import { usuarioActual, type Usuario } from "@/lib/sesion";
 import { supabaseServidor } from "@/lib/supabase/servidor";
@@ -16,9 +17,16 @@ const PERMISOS_ROL: Record<Rol, Permiso[]> = {
   empleado: ["vender"],
 };
 
+// Los locales en los que trabaja la persona (sus sucursales, o los comercios
+// de los que es parte del equipo). El panel muestra uno a la vez: el elegido
+// queda en esta cookie (ver app/panel/sucursales/acciones.ts).
+export const COOKIE_LOCAL = "vecired_local";
+export type Local = { id: number; nombre: string; direccion: string; rol: Rol; propio: boolean };
+
 export type Acceso = {
   usuario: Usuario;
   comercio: Tabla<"comercios">;
+  locales: Local[];
   rol: Rol;
   permisos: Permiso[];
   plan: Plan;
@@ -32,27 +40,35 @@ export const accesoPanel = cache(async (): Promise<{ acceso: Acceso } | { falta:
   const usuario = await usuarioActual();
   if (!usuario) return { falta: "sesion" };
   const supabase = await supabaseServidor();
-  const [{ data: propio }, { data: miembro }] = await Promise.all([
-    usuario.rol === "comerciante"
-      ? supabase.from("comercios").select("*").eq("dueno_id", usuario.id).order("id").limit(1).maybeSingle()
-      : Promise.resolve({ data: null }),
-    supabase.from("comercio_miembros").select("rol, permisos, comercio:comercios(*)").eq("usuario_id", usuario.id).order("id").limit(1).maybeSingle(),
+  const [{ data: propios }, { data: miembros }, tarro] = await Promise.all([
+    usuario.rol === "comerciante" ? supabase.from("comercios").select("*").eq("dueno_id", usuario.id).order("id") : Promise.resolve({ data: [] as Tabla<"comercios">[] }),
+    supabase.from("comercio_miembros").select("rol, permisos, comercio:comercios(*)").eq("usuario_id", usuario.id).order("id"),
+    cookies(),
   ]);
-  let comercio = propio;
-  let rol: Rol = "dueno";
-  let permisos: Permiso[] = PERMISOS_ROL.dueno;
-  if (!comercio && miembro?.comercio && !miembro.comercio.dado_de_baja_en) {
-    comercio = miembro.comercio;
-    rol = miembro.rol;
-    // Lo de su rol más lo que el dueño le sumó (nunca equipo ni plan).
-    permisos = [...new Set([...PERMISOS_ROL[rol], ...(miembro.permisos as Permiso[]).filter((x) => ["productos", "numeros", "comercio"].includes(x))])];
+  // Sus locales abiertos primero (en el orden en que los creó) y después los
+  // comercios donde es parte del equipo.
+  const opciones: { comercio: Tabla<"comercios">; rol: Rol; permisos: Permiso[] }[] = [
+    ...(propios ?? []).filter((c) => !c.dado_de_baja_en).map((comercio) => ({ comercio, rol: "dueno" as Rol, permisos: PERMISOS_ROL.dueno })),
+    ...(miembros ?? [])
+      .filter((m) => m.comercio && !m.comercio.dado_de_baja_en && !(propios ?? []).some((c) => c.id === m.comercio!.id))
+      .map((m) => ({
+        comercio: m.comercio!,
+        rol: m.rol,
+        // Lo de su rol más lo que el dueño le sumó (nunca equipo ni plan).
+        permisos: [...new Set([...PERMISOS_ROL[m.rol], ...(m.permisos as Permiso[]).filter((x) => ["productos", "numeros", "comercio"].includes(x))])],
+      })),
+  ];
+  if (!opciones.length) {
+    if ((propios ?? []).length) return { falta: "baja", usuario };
+    return { falta: usuario.rol === "comerciante" ? "comercio" : "rol", usuario };
   }
-  if (!comercio) return { falta: usuario.rol === "comerciante" ? "comercio" : "rol", usuario };
-  if (comercio.dado_de_baja_en) return { falta: "baja", usuario };
+  const elegido = Number(tarro.get(COOKIE_LOCAL)?.value);
+  const { comercio, rol, permisos } = opciones.find((o) => o.comercio.id === elegido) ?? opciones[0];
   return {
     acceso: {
       usuario,
       comercio,
+      locales: opciones.map((o) => ({ id: o.comercio.id, nombre: o.comercio.nombre, direccion: o.comercio.direccion, rol: o.rol, propio: o.rol === "dueno" })),
       rol,
       permisos,
       // Durante el piloto, todos los comercios tienen el Pro gratis.

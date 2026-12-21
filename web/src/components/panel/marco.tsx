@@ -3,10 +3,24 @@ import { salir } from "@/app/(sitio)/ingresar/acciones";
 import { LogoVeciRed } from "@/components/logo";
 import { IconoPanel } from "./iconos";
 import { BarraRapida, MenuPanel, type SeccionMenu } from "./menu-panel";
+import { SelectorLocal } from "./selector-local";
 
 // Marco del panel: menú azul marino (al costado en la compu, pestañas en el
 // celular) y la parte de trabajo clara con tarjetas blancas.
-export function MarcoPanel({ comercio: c, rolNombre, secciones, children }: { comercio: { id: number; nombre: string }; rolNombre: string; secciones: SeccionMenu[]; children: React.ReactNode }) {
+export function MarcoPanel({
+  comercio: c,
+  rolNombre,
+  secciones,
+  locales = [],
+  children,
+}: {
+  comercio: { id: number; nombre: string; direccion: string };
+  rolNombre: string;
+  secciones: SeccionMenu[];
+  locales?: { id: number; nombre: string; direccion: string }[];
+  children: React.ReactNode;
+}) {
+  const varios = locales.length > 1;
   return (
     <div className="panel-claro flex min-h-screen flex-1 bg-[#eef1f6] print:bg-white">
       {/* Compu: menú lateral fijo */}
@@ -22,9 +36,10 @@ export function MarcoPanel({ comercio: c, rolNombre, secciones, children }: { co
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-crema text-xs font-black text-marino">{iniciales(c.nombre)}</span>
           <span className="min-w-0 text-sm leading-tight">
             <span className="block truncate font-semibold">{c.nombre}</span>
-            <span className="block text-xs text-white/65">{rolNombre}</span>
+            <span className="block truncate text-xs text-white/65">{varios ? c.direccion : rolNombre}</span>
           </span>
         </div>
+        {varios ? <SelectorLocal locales={locales} actual={c.id} className="-mt-2 px-1" /> : null}
         <MenuPanel secciones={secciones} forma="lateral" />
         <div className="mt-auto flex flex-col gap-0.5 border-t border-white/10 pt-3 text-sm">
           <Link href={`/comercio/${c.id}`} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-white/75 hover:bg-white/10 hover:text-white">
@@ -50,8 +65,14 @@ export function MarcoPanel({ comercio: c, rolNombre, secciones, children }: { co
               <LogoVeciRed className="h-8 w-8" />
             </Link>
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="block truncate text-sm font-semibold">{c.nombre}</span>
-              <span className="block text-[11px] text-white/65">Panel · {rolNombre}</span>
+              {varios ? (
+                <SelectorLocal locales={locales} actual={c.id} />
+              ) : (
+                <>
+                  <span className="block truncate text-sm font-semibold">{c.nombre}</span>
+                  <span className="block text-[11px] text-white/65">Panel · {rolNombre}</span>
+                </>
+              )}
             </span>
             <Link href="/" className="flex shrink-0 items-center gap-1.5 rounded-xl border border-white/25 px-2.5 py-1.5 text-xs font-semibold active:bg-white/10">
               <IconoPanel nombre="comprar" className="h-4 w-4" /> Ir a comprar

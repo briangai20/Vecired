@@ -55,7 +55,7 @@ async function Marco({ children }: { children: React.ReactNode }) {
     aviso: s.id === "reservas" ? pendientes ?? 0 : s.id === "preguntas" ? preguntas ?? 0 : s.id === "resenas" ? resenas ?? 0 : s.id === "reponer" ? reponer : s.id === "vencimientos" ? (vencen ?? 0) : 0,
   }));
   return (
-    <MarcoPanel comercio={acceso.comercio} rolNombre={NOMBRE_ROL[acceso.rol]} secciones={secciones}>
+    <MarcoPanel comercio={acceso.comercio} rolNombre={NOMBRE_ROL[acceso.rol]} secciones={secciones} locales={acceso.locales}>
       <div className="print:hidden">
         <AvisosComercio comercio={acceso.comercio} />
       </div>
