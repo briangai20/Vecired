@@ -14,6 +14,7 @@ import { DetalleCompra } from "./detalle-compra";
 import { FormProveedor } from "./form-proveedor";
 import { NuevaCompra } from "./nueva-compra";
 import { PreciosCompra } from "./precios-compra";
+import { TraerProveedores } from "./traer-proveedores";
 
 export const metadata: Metadata = { title: "Compras y proveedores" };
 
@@ -33,7 +34,7 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
     .slice(0, 200)
     .map(([id, n]) => ({ id, cantidad: Math.round(n) }));
   const supabase = await supabaseServidor();
-  const [{ data: productos }, { data: proveedores }, { data: compras }, ultimoCosto, { data: precios }] = await Promise.all([
+  const [{ data: productos }, { data: proveedores }, { data: compras }, ultimoCosto, { data: precios }, { data: otras }] = await Promise.all([
     paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, modo, proveedor_id").eq("comercio_id", a.comercio.id).order("nombre").range(d, h)),
     supabase.from("proveedores").select("id, nombre, contacto, whatsapp, dias, nota").eq("comercio_id", a.comercio.id).order("nombre"),
     supabase
@@ -48,6 +49,8 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
     ultimosCostos(supabase, a.comercio.id),
     // La lista de precios de compra (con cuándo se actualizó cada uno).
     paginado((d, h) => supabase.from("precios_compra").select("producto_id, precio, actualizado_en").eq("comercio_id", a.comercio.id).order("producto_id").range(d, h)),
+    // Las otras sucursales del dueño (para traer sus proveedores).
+    a.rol === "dueno" ? supabase.rpc("otras_sucursales", { p_local: a.comercio.id }) : { data: [] },
   ]);
   const precioDe = new Map((precios ?? []).map((p) => [p.producto_id, p]));
   const ps = productos ?? [];
@@ -146,6 +149,7 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
         ) : (
           <div className="caja p-6 text-center text-sm text-marino/65">Todavía no cargaste proveedores. Sumalos para armar los pedidos y saber qué día pasa cada uno.</div>
         )}
+        {a.rol === "dueno" && otras?.length ? <TraerProveedores otras={otras.map((o) => ({ id: o.id, nombre: o.nombre }))} /> : null}
       </section>
 
       <section className="caja mt-6 p-4 sm:p-5">

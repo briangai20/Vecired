@@ -854,6 +854,7 @@ export type Database = {
       rechazar_pedido: { Args: { p_local: number; p_pase: number; p_respuesta?: string | null }; Returns: undefined }
       recibir_pase: { Args: { p_local: number; p_pase: number }; Returns: number }
       cancelar_pase: { Args: { p_local: number; p_pase: number }; Returns: undefined }
+      copiar_estructura: { Args: { p_origen: number; p_destino: number }; Returns: Json }
       otras_sucursales: { Args: { p_local: number }; Returns: { id: number; nombre: string; direccion: string }[] }
       mercaderia_de: { Args: { p_local: number; p_otra: number }; Returns: { id: number; nombre: string; marca: string | null; medida: string | null; color: string | null; codigo: string | null; stock: number | null; exacto: boolean }[] }
       copiar_catalogo: { Args: { p_origen: number; p_destino: number }; Returns: number }

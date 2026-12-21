@@ -185,14 +185,16 @@ export async function guardarComercio(_: Estado, d: FormData): Promise<Estado> {
       campos: { verificacion: "Estos datos no se guardaron." },
     };
   }
-  // Sucursal nueva: copia los productos del otro local (sin stock) y el panel
-  // pasa a trabajar con ella.
+  // Sucursal nueva: copia los productos del otro local (sin stock), sus
+  // proveedores, tareas y seguridad, y el panel pasa a trabajar con ella.
   const sucursalDe = Number(texto(d, "sucursal_de"));
   if (!id && sucursalDe && comercioId) {
     if (d.get("copiar_productos") === "on") {
       const { error } = await supabase.rpc("copiar_catalogo", { p_origen: sucursalDe, p_destino: comercioId });
       if (error) console.error("[sucursal: copiar catálogo]", error.message);
     }
+    const { error: errorEstructura } = await supabase.rpc("copiar_estructura", { p_origen: sucursalDe, p_destino: comercioId });
+    if (errorEstructura) console.error("[sucursal: copiar estructura]", errorEstructura.message);
     await guardarLocal(comercioId);
     redirect("/panel/sucursales?nueva=1");
   }

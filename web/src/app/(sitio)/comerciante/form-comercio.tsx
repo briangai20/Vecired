@@ -166,13 +166,19 @@ export function FormComercio({
       </MarcoError>
       <div className="space-y-3 md:col-span-2">
         {sucursalDe ? (
+          <>
           <label className="flex items-start gap-2 rounded-xl bg-(--t-capa) px-3 py-2.5 text-sm">
             <input type="checkbox" name="copiar_productos" defaultChecked className="mt-0.5 h-4 w-4 accent-naranja" />
             <span>
               Copiar los productos de {sucursalDe.nombre}, con su precio y su costo, sin stock.
-              <span className="block text-xs text-(--t-suave)">Después pasás mercadería de un local al otro en “Pases entre locales”.</span>
+              <span className="block text-xs text-(--t-suave)">Después se piden mercadería entre sucursales en “Pases entre sucursales”.</span>
             </span>
           </label>
+          <p className="rounded-xl bg-(--t-capa) px-3 py-2.5 text-sm">
+            ✔ Se copian solos los proveedores de {sucursalDe.nombre} (con a quién se le compra cada producto), las tareas del día, qué acciones piden código y tu código de dueño.
+            <span className="block text-xs text-(--t-suave)">Los clientes, el fiado, la caja y las ventas son de cada local.</span>
+          </p>
+          </>
         ) : null}
         {estado.error ? (
           <div role="alert" className="flex items-start gap-3 rounded-2xl border-2 border-[#ff6b6b] bg-[#ff6b6b]/10 p-4 text-sm">

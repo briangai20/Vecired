@@ -54,3 +54,18 @@ export async function liberarEquipo(codigo: string): Promise<{ error?: string }>
   refresh();
   return {};
 }
+
+export type Copiado = { proveedores: number; vinculados: number; tareas: number; seguridad: boolean; codigo: boolean };
+
+// Trae a este local los proveedores, las tareas y la seguridad de otra
+// sucursal del dueño (supabase/53_copiar_estructura.sql). Lo que ya está no se repite.
+export async function traerEstructura(origen: number): Promise<{ error?: string; copiado?: Copiado }> {
+  const r = await accesoPanel();
+  if ("falta" in r) return { error: "Tu sesión venció. Volvé a ingresar." };
+  if (r.acceso.rol !== "dueno") return { error: "Solo el dueño puede traer datos de otra sucursal." };
+  const supabase = await supabaseServidor();
+  const { data, error } = await supabase.rpc("copiar_estructura", { p_origen: origen, p_destino: r.acceso.comercio.id });
+  if (error) return { error: error.code === "P0001" ? error.message : "No pudimos traer los datos. Probá de nuevo." };
+  refresh();
+  return { copiado: data as Copiado };
+}
