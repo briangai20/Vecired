@@ -6,6 +6,7 @@ import { plata } from "@/lib/formato";
 import { BotonLector } from "@/components/gestion/lector-codigo";
 import { FACTURA_VACIA, type DatosFactura } from "@/lib/panel/factura";
 import { registrarCompra } from "../gestion-acciones";
+import { useConCodigo } from "@/components/panel/codigo";
 import { CamposFactura } from "./campos-factura";
 
 type Producto = { id: number; nombre: string; codigo: string | null; stock: number | null; exacto: boolean; proveedor: number | null; ultimoCosto: number | null };
@@ -26,6 +27,7 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
   );
   const [aviso, setAviso] = useState<{ tono: "bien" | "mal"; texto: string } | null>(null);
   const [guardando, empezar] = useTransition();
+  const conCodigo = useConCodigo();
 
   const sugeridos = useMemo(() => {
     const palabras = palabrasBuscadas(busca);
@@ -60,11 +62,14 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
 
   function guardar() {
     empezar(async () => {
-      const r = await registrarCompra(
-        proveedor,
-        remito,
-        lineas.map((l) => ({ producto: l.producto.id, cantidad: l.cantidad, costo: l.costo, vence: l.vence || null })),
-        factura,
+      // Si el comercio pide código para algo de la compra, se abre el cuadro para ponerlo.
+      const r = await conCodigo(() =>
+        registrarCompra(
+          proveedor,
+          remito,
+          lineas.map((l) => ({ producto: l.producto.id, cantidad: l.cantidad, costo: l.costo, vence: l.vence || null })),
+          factura,
+        ),
       );
       if (r.error) return setAviso({ tono: "mal", texto: r.error });
       setLineas([]);
