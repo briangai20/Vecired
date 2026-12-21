@@ -821,6 +821,7 @@ export async function registrarVenta(
   cliente?: number | null, // obligatorio si es fiado: va a la cuenta del cliente
   absorbido = 0, // lo que el comercio no cobró porque no tenía cambio
   cobro?: number | null, // cobro de Mercado Pago ya pagado que se registra como esta venta
+  lista?: number | null, // lista de precios con la que se cobró (supabase/54_listas_de_precios.sql)
 ): Promise<{ numero?: number; total?: number; faltantes?: number; error?: string }> {
   const supabase = await comerciante();
   if (!items.length) return { error: "Agregá al menos un producto." };
@@ -847,6 +848,7 @@ export async function registrarVenta(
   }));
   const { data, error } = await supabase.rpc("registrar_venta", { p_comercio: comercioId, p_items: limpios, p_medio: medio, p_cliente: cliente ?? null,
     p_absorbido: Number.isFinite(absorbido) && absorbido > 0 ? Math.round(absorbido * 100) / 100 : 0,
+    p_lista: lista && Number.isInteger(lista) ? lista : null,
   });
   if (cobro && db) await db.from("mp_cobros").update(error ? { tomado_en: null } : { venta_id: data?.[0]?.venta_id ?? null }).eq("id", cobro);
   if (error) return { error: explicarError(error, "la venta") };

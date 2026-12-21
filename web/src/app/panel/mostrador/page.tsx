@@ -26,7 +26,7 @@ export default async function PaginaMostrador() {
   const hoy = fechaAR(ahora);
   // Las ventas de los últimos 7 días: las de hoy se listan y todas sirven para buscar una devolución.
   const hace7 = new Date(new Date(`${hoy}T00:00:00-03:00`).getTime() - 6 * 86_400_000).toISOString();
-  const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }, { data: conexionMP }, { data: cobrosMP }] = await Promise.all([
+  const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }, { data: conexionMP }, { data: cobrosMP }, { data: listas }, { data: fijos }] = await Promise.all([
     paginado((d, h) => supabase
       .from("productos")
       .select("id, nombre, precio, stock, stock_minimo, modo, codigo, marca, grupo, medida, material, color, ubicacion, activo")
@@ -40,13 +40,16 @@ export default async function PaginaMostrador() {
       .order("creada_en", { ascending: false })
       .limit(600),
     // El cliente se puede elegir con cualquier medio de pago (los saldos, solo con fiado).
-    paginado((d, h) => supabase.from("clientes").select("id, nombre, limite, telefono").eq("comercio_id", a.comercio.id).order("nombre").range(d, h)),
+    paginado((d, h) => supabase.from("clientes").select("id, nombre, limite, telefono, lista_id").eq("comercio_id", a.comercio.id).order("nombre").range(d, h)),
     conFiado ? paginado((d, h) => supabase.from("saldos_clientes").select("cliente_id, saldo").eq("comercio_id", a.comercio.id).order("cliente_id").range(d, h)) : Promise.resolve({ data: [] }),
     // Quién vendió: solo lo ve el dueño.
     esDueno ? supabase.rpc("personas_comercio", { p_comercio: a.comercio.id }) : Promise.resolve({ data: [] }),
     // Mercado Pago: si está conectado y si quedó algún cobro pagado sin venta.
     supabase.rpc("mp_conexion", { p_comercio: a.comercio.id }),
     supabase.from("mp_cobros").select("id, monto, creado_en, medio, detalle").eq("comercio_id", a.comercio.id).eq("estado", "pagado").is("venta_id", null).gte("creado_en", hace7).order("creado_en").limit(20),
+    // Listas de precios (supabase/54_listas_de_precios.sql) y sus precios fijos.
+    supabase.from("listas_precios").select("id, nombre, ajuste, redondeo").eq("comercio_id", a.comercio.id).order("creada_en"),
+    paginado((d, h) => supabase.from("lista_precios_items").select("lista_id, producto_id, precio").eq("comercio_id", a.comercio.id).order("lista_id").order("producto_id").range(d, h)),
   ]);
   const cobrosSinVenta = (cobrosMP ?? []).map((c): CobroSinVenta => ({ id: c.id, monto: Number(c.monto), creado: c.creado_en, medio: medioDeVenta(c.medio), detalle: c.detalle as unknown as DetalleCobro }));
   const nombreDe = new Map((personas ?? []).map((p) => [p.usuario_id, p.nombre]));
@@ -69,7 +72,14 @@ export default async function PaginaMostrador() {
           cobrosSinVenta={cobrosSinVenta}
           conFiado={conFiado}
           verVendedor={esDueno}
-          clientes={(clientes ?? []).map((c) => ({ id: c.id, nombre: c.nombre, limite: c.limite == null ? null : Number(c.limite), saldo: saldo.get(c.id) ?? 0, telefono: c.telefono }))}
+          clientes={(clientes ?? []).map((c) => ({ id: c.id, nombre: c.nombre, limite: c.limite == null ? null : Number(c.limite), saldo: saldo.get(c.id) ?? 0, telefono: c.telefono, lista: c.lista_id }))}
+          listas={(listas ?? []).map((l) => ({
+            id: l.id,
+            nombre: l.nombre,
+            ajuste: Number(l.ajuste),
+            redondeo: l.redondeo,
+            fijos: Object.fromEntries((fijos ?? []).filter((f) => f.lista_id === l.id).map((f) => [f.producto_id, Number(f.precio)])),
+          }))}
           productos={(productos ?? []).map((p) => ({
             id: p.id,
             nombre: p.nombre,

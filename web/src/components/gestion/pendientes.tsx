@@ -57,7 +57,7 @@ export function VentasPendientes({ comercioId }: { comercioId: number }) {
               continue;
             }
           }
-          const r = await registrarVenta(comercioId, p.items, p.medio, p.cliente);
+          const r = await registrarVenta(comercioId, p.items, p.medio, p.cliente, 0, null, p.lista ?? null);
           if (r.error) marcarPendiente(p.id, { error: r.error });
           else {
             sacarPendiente(p.id);

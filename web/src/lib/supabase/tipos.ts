@@ -218,7 +218,7 @@ export type Database = {
         Relationships: []
       }
       ventas: {
-        Row: { id: number; comercio_id: number; numero: number; total: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro" | "fiado"; autor_id: string | null; creada_en: string; anulada_en: string | null; anulada_por: string | null; cliente_id: number | null; absorbido: number }
+        Row: { id: number; comercio_id: number; numero: number; total: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro" | "fiado"; autor_id: string | null; creada_en: string; anulada_en: string | null; anulada_por: string | null; cliente_id: number | null; absorbido: number; lista_id: number | null }
         Insert: never
         Update: never
         Relationships: [{ foreignKeyName: "ventas_cliente_id_fkey"; columns: ["cliente_id"]; isOneToOne: false; referencedRelation: "clientes"; referencedColumns: ["id"] }]
@@ -297,9 +297,22 @@ export type Database = {
         Relationships: [{ foreignKeyName: "compra_items_compra_id_fkey"; columns: ["compra_id"]; isOneToOne: false; referencedRelation: "compras"; referencedColumns: ["id"] }]
       }
       clientes: {
-        Row: { id: number; comercio_id: number; nombre: string; telefono: string | null; documento: string | null; limite: number | null; nota: string | null; creado_en: string }
-        Insert: { comercio_id: number; nombre: string; telefono?: string | null; documento?: string | null; limite?: number | null; nota?: string | null }
-        Update: { nombre?: string; telefono?: string | null; documento?: string | null; limite?: number | null; nota?: string | null }
+        Row: { id: number; comercio_id: number; nombre: string; telefono: string | null; documento: string | null; limite: number | null; nota: string | null; creado_en: string; lista_id: number | null }
+        Insert: { comercio_id: number; nombre: string; telefono?: string | null; documento?: string | null; limite?: number | null; nota?: string | null; lista_id?: number | null }
+        Update: { nombre?: string; telefono?: string | null; documento?: string | null; limite?: number | null; nota?: string | null; lista_id?: number | null }
+        Relationships: []
+      }
+      // Listas de precios (supabase/54_listas_de_precios.sql).
+      listas_precios: {
+        Row: { id: number; comercio_id: number; nombre: string; ajuste: number; redondeo: number; creada_en: string }
+        Insert: { comercio_id: number; nombre: string; ajuste?: number; redondeo?: number }
+        Update: { nombre?: string; ajuste?: number; redondeo?: number }
+        Relationships: []
+      }
+      lista_precios_items: {
+        Row: { lista_id: number; producto_id: number; comercio_id: number; precio: number; actualizado_en: string }
+        Insert: { lista_id: number; producto_id: number; comercio_id: number; precio: number }
+        Update: { precio?: number }
         Relationships: []
       }
       cuenta_movimientos: {
@@ -940,7 +953,7 @@ export type Database = {
       }
       puede_en: { Args: { p_comercio: number; p_permiso: string }; Returns: boolean }
       registrar_venta: {
-        Args: { p_comercio: number; p_items: Json; p_medio: string; p_cliente?: number | null; p_absorbido?: number }
+        Args: { p_comercio: number; p_items: Json; p_medio: string; p_cliente?: number | null; p_absorbido?: number; p_lista?: number | null }
         Returns: { venta_id: number; numero: number; total: number; faltantes: number }[]
       }
       anular_venta: { Args: { p_venta: number }; Returns: undefined }

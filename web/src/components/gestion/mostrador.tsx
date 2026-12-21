@@ -19,6 +19,7 @@ import { BotonLector } from "./lector-codigo";
 import { VentasPendientes } from "./pendientes";
 import { CobroQR } from "./cobro-qr";
 import { crearCobroQR, type DetalleCobro } from "@/app/panel/mercadopago/acciones";
+import { precioEnLista, textoAjuste, type ListaPrecios } from "@/lib/panel/listas";
 
 export type ProductoMostrador = {
   id: number;
@@ -56,7 +57,7 @@ export type VentaHoy = {
 // (por ejemplo, se cerró la pantalla mientras esperaba).
 export type CobroSinVenta = { id: number; monto: number; creado: string; medio: MedioPago; detalle: DetalleCobro };
 
-export type ClienteMostrador = { id: number; nombre: string; saldo: number; limite: number | null; telefono?: string | null };
+export type ClienteMostrador = { id: number; nombre: string; saldo: number; limite: number | null; telefono?: string | null; lista?: number | null };
 type Ultima = { numero: number; total: number; medio: MedioPago; lineas: { nombre: string; cantidad: number; precio: number }[]; cliente: { nombre: string; telefono?: string | null } | null };
 
 type Linea = { clave: string; producto?: ProductoMostrador; nombre: string; cantidad: number; precio: number };
@@ -83,6 +84,7 @@ export function Mostrador({
   conMP = false,
   conFactura = false,
   cobrosSinVenta = [],
+  listas = [],
 }: {
   comercioId: number;
   comercioNombre: string;
@@ -96,6 +98,7 @@ export function Mostrador({
   conMP?: boolean; // tiene Mercado Pago conectado: "QR" muestra el QR con el monto
   conFactura?: boolean; // VeciRed tiene la factura de ARCA habilitada: ofrece "Hacer factura"
   cobrosSinVenta?: CobroSinVenta[];
+  listas?: ListaPrecios[]; // listas de precios (mayorista, etc.)
 }) {
   const [busca, setBusca] = useState("");
   const [filtros, setFiltros] = useState<Filtros>(SIN_FILTROS);
@@ -111,6 +114,22 @@ export function Mostrador({
   // Con cuánto paga (solo efectivo), para calcular el vuelto.
   const [pagaCon, setPagaCon] = useState("");
   const [clienteId, setClienteId] = useState<number | null>(null);
+  // Con qué lista de precios se cobra (null = precio normal).
+  const [listaId, setListaId] = useState<number | null>(null);
+  const lista = listas.find((l) => l.id === listaId) ?? null;
+  const precioDe = (p: ProductoMostrador, l: ListaPrecios | null = lista) => precioEnLista(p.precio, l, l?.fijos?.[p.id]) ?? 0;
+  // Cambiar de lista: los productos ya sumados pasan al precio de la lista nueva.
+  const elegirLista = (id: number | null) => {
+    const nueva = listas.find((l) => l.id === id) ?? null;
+    setListaId(nueva?.id ?? null);
+    setLineas((ls) => ls.map((x) => (x.producto ? { ...x, precio: precioDe(x.producto, nueva) } : x)));
+  };
+  // Elegir un cliente con su lista la pone sola.
+  const elegirCliente = (id: number | null) => {
+    setClienteId(id);
+    const c = [...clientes, ...extraClientes].find((x) => x.id === id);
+    if (c?.lista && listas.some((l) => l.id === c.lista)) elegirLista(c.lista);
+  };
   const [nuevoCliente, setNuevoCliente] = useState(false);
   const [extraClientes, setExtraClientes] = useState<ClienteMostrador[]>([]);
   const [aviso, setAviso] = useState<{ tono: "bien" | "mal"; texto: string } | null>(null);
@@ -186,7 +205,7 @@ export function Mostrador({
     setLineas((ls) => {
       const ya = ls.find((l) => l.producto?.id === p.id);
       if (ya) return ls.map((l) => (l === ya ? { ...l, cantidad: Math.min(9999, l.cantidad + 1) } : l));
-      return [...ls, { clave: `p${p.id}`, producto: p, nombre: p.nombre, cantidad: 1, precio: p.precio ?? 0 }];
+      return [...ls, { clave: `p${p.id}`, producto: p, nombre: p.nombre, cantidad: 1, precio: precioDe(p) }];
     });
     if (limpiar) {
       setBusca("");
@@ -250,7 +269,7 @@ export function Mostrador({
     if (monto <= 0) return setAviso({ tono: "mal", texto: "No hay nada para cobrar con QR." });
     empezar(async () => {
       try {
-        const r = await crearCobroQR(comercioId, monto, { items: itemsVenta(), cliente: clienteId, absorbido: nAbsorbido });
+        const r = await crearCobroQR(comercioId, monto, { items: itemsVenta(), cliente: clienteId, absorbido: nAbsorbido, lista: listaId });
         if (r.error || !r.id || !r.qr) return setAviso({ tono: "mal", texto: r.error ?? "No pudimos crear el QR. Probá de nuevo." });
         setQr({ id: r.id, texto: r.qr, monto });
       } catch {
@@ -264,7 +283,7 @@ export function Mostrador({
     setAviso(null);
     empezar(async () => {
       try {
-        const r = await conCodigo(() => registrarVenta(comercioId, c.detalle.items, c.medio, c.detalle.cliente, c.detalle.absorbido ?? 0, c.id));
+        const r = await conCodigo(() => registrarVenta(comercioId, c.detalle.items, c.medio, c.detalle.cliente, c.detalle.absorbido ?? 0, c.id, c.detalle.lista ?? null));
         if (r.error) return setAviso({ tono: "mal", texto: r.error });
         setCobrosHechos((x) => [...x, c.id]);
         setAviso({ tono: "bien", texto: `Venta N.º ${String(r.numero ?? "").padStart(5, "0")} registrada: ${plata(r.total ?? c.monto)}, cobrada con Mercado Pago.` });
@@ -288,6 +307,7 @@ export function Mostrador({
         medio,
         cliente: clienteId,
         clienteNombre: cliente?.nombre ?? null,
+        lista: listaId,
         total,
         creada: new Date().toISOString(),
         dudosa,
@@ -297,6 +317,7 @@ export function Mostrador({
       setMedio("efectivo");
       setPagaCon("");
       setClienteId(null);
+      setListaId(null);
       setAviso({ tono: "bien", texto: `Sin internet: la venta de ${plata(total)} quedó guardada en este equipo. Se registra sola cuando vuelva la conexión.` });
       campo.current?.focus();
     };
@@ -307,7 +328,7 @@ export function Mostrador({
     empezar(async () => {
       let r: Awaited<ReturnType<typeof registrarVenta>>;
       try {
-        r = await conCodigo(() => registrarVenta(comercioId, items, medio, clienteId, abs, cobro));
+        r = await conCodigo(() => registrarVenta(comercioId, items, medio, clienteId, abs, cobro, listaId));
       } catch (e) {
         if (cobro) return sinConexionCobrado();
         if (esFaltaDeConexion(e)) return guardarSinConexion(true);
@@ -334,6 +355,7 @@ export function Mostrador({
       setPagaCon("");
       setAbsorbido("");
       setClienteId(null);
+      setListaId(null);
       setAviso({
         tono: "bien",
         texto: `Venta N.º ${String(r.numero ?? "").padStart(5, "0")} registrada: ${plata(r.total ?? 0)}${medio === "fiado" && cliente ? `, fiada a ${cliente.nombre}` : ""}${cobro ? `, cobrada con Mercado Pago (${nombreMedio(medio)})` : ""}.${
@@ -575,7 +597,7 @@ export function Mostrador({
                         >
                           {p.exacto ? (sin ? "Sin stock" : `${bajo ? "Quedan " : "Stock "}${p.stock}`) : "s/cant."}
                         </span>
-                        <span className="w-24 shrink-0 text-right text-base font-black whitespace-nowrap">{plata(p.precio)}</span>
+                        <span className="w-24 shrink-0 text-right text-base font-black whitespace-nowrap">{plata(p.precio == null ? null : precioDe(p))}</span>
                         <span
                           aria-hidden
                           className={`grid h-8 min-w-8 shrink-0 place-items-center rounded-lg px-1.5 text-sm font-black ${lleva ? "bg-naranja-vivo text-white" : "bg-marino/8 text-marino"}`}
@@ -696,7 +718,7 @@ export function Mostrador({
             <div className="flex items-end gap-2">
               <label className="min-w-0 flex-1">
                 {medio === "fiado" ? "¿A quién se lo fiás?" : "Cliente"}
-                <select value={clienteId ?? ""} onChange={(e) => setClienteId(Number(e.target.value) || null)} className="campo mt-1 py-1.5">
+                <select value={clienteId ?? ""} onChange={(e) => elegirCliente(Number(e.target.value) || null)} className="campo mt-1 py-1.5">
                   <option value="">{medio === "fiado" ? "Elegí un cliente…" : "Consumidor final"}</option>
                   {todosClientes.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -727,6 +749,19 @@ export function Mostrador({
                 {medio === "fiado" && total ? ` Con esta venta: ${plata(cliente.saldo + total)}.` : ""}
                 {pasaLimite ? ` Pasa su límite de ${plata(cliente.limite)}.` : ""}
               </p>
+            ) : null}
+            {listas.length ? (
+              <label className="mt-2 block">
+                Lista de precios
+                <select value={listaId ?? ""} onChange={(e) => elegirLista(Number(e.target.value) || null)} className={`campo mt-1 py-1.5 ${lista ? "border-naranja font-semibold" : ""}`}>
+                  <option value="">Precio normal</option>
+                  {listas.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.nombre} ({textoAjuste(l.ajuste)})
+                    </option>
+                  ))}
+                </select>
+              </label>
             ) : null}
           </div>
           <p className="mt-3 text-xs text-(--t-suave)">¿Cómo pagó?</p>

@@ -693,3 +693,82 @@ export async function recibirPase(pase: number) {
 export async function cancelarPase(pase: number) {
   return paso("cancelar", (local, s) => s.rpc("cancelar_pase", { p_local: local, p_pase: pase }));
 }
+
+// Listas de precios (supabase/54_listas_de_precios.sql).
+async function conProductos(): Promise<Awaited<ReturnType<typeof con>> | { error: string }> {
+  try {
+    return await con("productos");
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+const datosLista = (nombre: string, ajuste: number, redondeo: number) => ({
+  nombre: nombre.trim().slice(0, 40),
+  ajuste: Math.max(-90, Math.min(300, Math.round((Number(ajuste) || 0) * 100) / 100)),
+  redondeo: [0, 1, 10, 50, 100].includes(redondeo) ? redondeo : 0,
+});
+
+export async function crearLista(nombre: string, ajuste: number, redondeo: number): Promise<Resultado> {
+  const c = await conProductos();
+  if ("error" in c) return c;
+  const datos = datosLista(nombre, ajuste, redondeo);
+  if (!datos.nombre) return { error: "Poné un nombre a la lista, por ejemplo “Mayorista”." };
+  const { count } = await c.supabase.from("listas_precios").select("id", { count: "exact", head: true }).eq("comercio_id", c.a.comercio.id);
+  if ((count ?? 0) >= 10) return { error: "Podés tener hasta 10 listas." };
+  const { data, error } = await c.supabase.from("listas_precios").insert({ comercio_id: c.a.comercio.id, ...datos }).select("id").single();
+  if (error) return { error: error.code === "23505" ? "Ya tenés una lista con ese nombre." : motivo(error, "crear la lista") };
+  refresh();
+  return { ok: "Lista creada.", id: data.id };
+}
+
+export async function cambiarLista(id: number, nombre: string, ajuste: number, redondeo: number): Promise<Resultado> {
+  const c = await conProductos();
+  if ("error" in c) return c;
+  const datos = datosLista(nombre, ajuste, redondeo);
+  if (!datos.nombre) return { error: "Poné un nombre a la lista." };
+  const { error } = await c.supabase.from("listas_precios").update(datos).eq("id", id).eq("comercio_id", c.a.comercio.id);
+  if (error) return { error: error.code === "23505" ? "Ya tenés una lista con ese nombre." : motivo(error, "guardar la lista") };
+  refresh();
+  return { ok: "Listo." };
+}
+
+export async function borrarLista(id: number): Promise<Resultado> {
+  const c = await conProductos();
+  if ("error" in c) return c;
+  const { error } = await c.supabase.from("listas_precios").delete().eq("id", id).eq("comercio_id", c.a.comercio.id);
+  if (error) return { error: motivo(error, "borrar la lista") };
+  refresh();
+  return { ok: "Listo." };
+}
+
+// Precio fijo de un producto en una lista (null = vuelve a la cuenta de la lista).
+export async function precioFijoEnLista(lista: number, producto: number, precio: number | null): Promise<Resultado> {
+  const c = await conProductos();
+  if ("error" in c) return c;
+  const tabla = () => c.supabase.from("lista_precios_items");
+  if (precio == null) {
+    const { error } = await tabla().delete().eq("lista_id", lista).eq("producto_id", producto).eq("comercio_id", c.a.comercio.id);
+    if (error) return { error: motivo(error, "quitar el precio fijo") };
+    return { ok: "Listo." };
+  }
+  if (!Number.isFinite(precio) || precio < 0 || precio > 9_999_999) return { error: "Revisá el precio." };
+  const valor = Math.round(precio * 100) / 100;
+  // Si ya tenía precio fijo se cambia; si no, se crea (la base solo deja cambiar el precio).
+  const { data: cambiado, error: errorCambio } = await tabla().update({ precio: valor }).eq("lista_id", lista).eq("producto_id", producto).eq("comercio_id", c.a.comercio.id).select("producto_id");
+  if (errorCambio) return { error: motivo(errorCambio, "guardar el precio") };
+  if (!cambiado?.length) {
+    const { error } = await tabla().insert({ lista_id: lista, producto_id: producto, comercio_id: c.a.comercio.id, precio: valor });
+    if (error) return { error: motivo(error, "guardar el precio") };
+  }
+  return { ok: "Listo." };
+}
+
+// La lista de precios de un cliente (null = precio normal).
+export async function listaDeCliente(cliente: number, lista: number | null): Promise<Resultado> {
+  const c = await conProductos();
+  if ("error" in c) return c;
+  const { error } = await c.supabase.from("clientes").update({ lista_id: lista }).eq("id", cliente).eq("comercio_id", c.a.comercio.id);
+  if (error) return { error: motivo(error, "cambiar la lista del cliente") };
+  refresh();
+  return { ok: "Listo." };
+}

@@ -12,6 +12,7 @@ export type Pendiente = {
   medio: MedioPago;
   cliente: number | null;
   clienteNombre: string | null;
+  lista?: number | null; // lista de precios con la que se cobró
   total: number;
   creada: string; // cuándo se cobró (ISO)
   dudosa: boolean;

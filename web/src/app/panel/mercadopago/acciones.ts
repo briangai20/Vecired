@@ -10,7 +10,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/tipos";
 
 // Lo que se está vendiendo, para registrar la venta cuando se paga.
-export type DetalleCobro = { items: ItemVenta[]; cliente: number | null; absorbido?: number };
+export type DetalleCobro = { items: ItemVenta[]; cliente: number | null; absorbido?: number; lista?: number | null };
 
 async function vendedor(comercioId: number) {
   const r = await accesoPanel();
