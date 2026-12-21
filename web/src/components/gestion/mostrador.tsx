@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { coincideExacto, normalizar, palabrasBuscadas } from "@/lib/busqueda";
-import { plata } from "@/lib/formato";
+import { plata, plataExacta } from "@/lib/formato";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MEDIOS_PARA_ELEGIR, nombreMedio } from "@/lib/panel/gestion";
@@ -20,6 +20,7 @@ import { VentasPendientes } from "./pendientes";
 import { CobroQR } from "./cobro-qr";
 import { crearCobroQR, type DetalleCobro } from "@/app/panel/mercadopago/acciones";
 import { precioEnLista, textoAjuste, type ListaPrecios } from "@/lib/panel/listas";
+import { aplicarPromos, hoyEnArgentina, type Promo } from "@/lib/panel/promos-mostrador";
 
 export type ProductoMostrador = {
   id: number;
@@ -85,6 +86,7 @@ export function Mostrador({
   conFactura = false,
   cobrosSinVenta = [],
   listas = [],
+  promos = [],
 }: {
   comercioId: number;
   comercioNombre: string;
@@ -99,6 +101,7 @@ export function Mostrador({
   conFactura?: boolean; // VeciRed tiene la factura de ARCA habilitada: ofrece "Hacer factura"
   cobrosSinVenta?: CobroSinVenta[];
   listas?: ListaPrecios[]; // listas de precios (mayorista, etc.)
+  promos?: Promo[]; // promos activas (2x1, combos, descuentos): las aplica la base al registrar
 }) {
   const [busca, setBusca] = useState("");
   const [filtros, setFiltros] = useState<Filtros>(SIN_FILTROS);
@@ -193,7 +196,13 @@ export function Mostrador({
     setCuantos(POR_TANDA);
   };
 
-  const total = lineas.reduce((t, l) => t + l.precio * l.cantidad, 0);
+  const bruto = lineas.reduce((t, l) => t + l.precio * l.cantidad, 0);
+  // Las promos, con la misma cuenta que hace la base al registrar la venta.
+  const conPromos = useMemo(
+    () => aplicarPromos(lineas.map((l) => ({ producto: l.producto?.id ?? null, cantidad: l.cantidad, precio: l.precio })), promos, { medio, ...hoyEnArgentina() }),
+    [lineas, promos, medio],
+  );
+  const total = Math.round((bruto - conPromos.descuento) * 100) / 100;
   const nAbsorbido = Math.max(0, Math.min(total, Number(absorbido.replace(",", ".")) || 0));
   const aCobrar = total - nAbsorbido;
   const vuelto = medio === "efectivo" ? calcularVuelto(aCobrar, Number(pagaCon)) : null;
@@ -347,7 +356,7 @@ export function Mostrador({
         numero: r.numero ?? 0,
         total: r.total ?? total,
         medio,
-        lineas: lineas.map((l) => ({ nombre: l.nombre, cantidad: l.cantidad, precio: l.precio })),
+        lineas: lineas.map((l, i) => ({ nombre: l.nombre, cantidad: l.cantidad, precio: (l.precio * l.cantidad - (conPromos.lineas[i]?.descuento ?? 0)) / l.cantidad })),
         cliente: cliente ? { nombre: cliente.nombre, telefono: cliente.telefono } : null,
       });
       setLineas([]);
@@ -358,7 +367,7 @@ export function Mostrador({
       setListaId(null);
       setAviso({
         tono: "bien",
-        texto: `Venta N.º ${String(r.numero ?? "").padStart(5, "0")} registrada: ${plata(r.total ?? 0)}${medio === "fiado" && cliente ? `, fiada a ${cliente.nombre}` : ""}${cobro ? `, cobrada con Mercado Pago (${nombreMedio(medio)})` : ""}.${
+        texto: `Venta N.º ${String(r.numero ?? "").padStart(5, "0")} registrada: ${plataExacta(r.total ?? 0)}${conPromos.descuento ? ` (con ${plataExacta(conPromos.descuento)} de promos)` : ""}${medio === "fiado" && cliente ? `, fiada a ${cliente.nombre}` : ""}${cobro ? `, cobrada con Mercado Pago (${nombreMedio(medio)})` : ""}.${
           r.faltantes ? ` Ojo: vendiste ${r.faltantes} ${r.faltantes === 1 ? "unidad" : "unidades"} que no figuraban en el stock: revisá el stock de esos productos.` : ""
         }${abs ? ` El comercio absorbió ${plata(abs)} por no tener cambio (queda anotado en la caja).` : ""}${vuelto ? ` Vuelto: ${plata(vuelto)}.` : ""}${bajos.length ? ` Hay que reponer: ${bajos.join(", ")}.` : ""}`,
       });
@@ -652,7 +661,8 @@ export function Mostrador({
           ) : null}
           {lineas.length ? (
             <ul className="max-h-80 divide-y divide-(--t-borde) overflow-y-auto">
-              {lineas.map((l) => {
+              {lineas.map((l, i) => {
+                const promo = conPromos.lineas[i];
                 const pocos = l.producto?.exacto && (l.producto.stock ?? 0) < l.cantidad;
                 return (
                   <li key={l.clave} className="px-3 py-2">
@@ -689,8 +699,16 @@ export function Mostrador({
                           className="campo w-20 px-2 py-1"
                         />
                       </label>
-                      <span className="ml-auto text-sm font-bold">{plata(l.precio * l.cantidad)}</span>
+                      <span className="ml-auto text-right text-sm font-bold">
+                        {promo?.descuento ? <span className="block text-[11px] font-normal text-(--t-tenue) line-through">{plata(l.precio * l.cantidad)}</span> : null}
+                        {promo?.descuento ? plataExacta(l.precio * l.cantidad - promo.descuento) : plata(l.precio * l.cantidad)}
+                      </span>
                     </div>
+                    {promo?.descuento ? (
+                      <p className="mt-1 text-[11px] font-semibold text-[#1d7a4f]">
+                        🏷 {promo.etiquetas.join(" · ")}: −{plataExacta(promo.descuento)}
+                      </p>
+                    ) : null}
                   </li>
                 );
               })}
@@ -705,8 +723,20 @@ export function Mostrador({
             <span className="text-sm text-(--t-suave)">
               Total{unidades ? ` · ${unidades} ${unidades === 1 ? "unidad" : "unidades"}` : ""}
             </span>
-            <span className="text-3xl font-black">{plata(aCobrar)}</span>
+            <span className="text-3xl font-black">{plataExacta(aCobrar)}</span>
           </div>
+          {conPromos.descuento ? (
+            <div className="mt-1 space-y-0.5 text-right text-xs">
+              <p className="text-(--t-suave)">
+                Sin promos: <span className="line-through">{plataExacta(bruto)}</span>
+              </p>
+              {conPromos.aplicadas.map((p) => (
+                <p key={p.nombre} className="font-semibold text-[#1d7a4f]">
+                  🏷 {p.nombre}: −{plataExacta(p.descuento)}
+                </p>
+              ))}
+            </div>
+          ) : null}
           {nAbsorbido && medio !== "fiado" ? (
             <p className="text-right text-xs text-[#b45309]">
               {plata(total)} − {plata(nAbsorbido)} que absorbe el comercio
@@ -843,7 +873,7 @@ export function Mostrador({
           ) : null}
 
           <button type="button" onClick={cobrar} disabled={!lineas.length || cobrando} aria-keyshortcuts="F4" className="boton mt-4 w-full rounded-xl py-3.5 text-base font-bold">
-            {cobrando ? (medio === "qr" && conMP ? "Creando el QR…" : "Registrando…") : !lineas.length ? "Cobrar" : medio === "fiado" ? `Anotar fiado ${plata(total)}` : medio === "qr" && conMP ? `Mostrar QR de ${plata(aCobrar)}` : `Cobrar ${plata(aCobrar)}`}
+            {cobrando ? (medio === "qr" && conMP ? "Creando el QR…" : "Registrando…") : !lineas.length ? "Cobrar" : medio === "fiado" ? `Anotar fiado ${plataExacta(total)}` : medio === "qr" && conMP ? `Mostrar QR de ${plataExacta(aCobrar)}` : `Cobrar ${plataExacta(aCobrar)}`}
           </button>
           {lineas.length ? (
             <button
@@ -933,7 +963,7 @@ export function Mostrador({
         <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 border-t border-marino/10 bg-white/95 px-4 py-2.5 [html[data-teclado]_&]:bottom-0 lg:bottom-0 lg:left-64 lg:pb-[calc(0.6rem+env(safe-area-inset-bottom))] text-marino shadow-[0_-6px_20px_rgb(0_0_0/0.12)] backdrop-blur xl:hidden">
           <button type="button" onClick={() => zonaCobro.current?.scrollIntoView({ behavior: "smooth", block: "start" })} className="flex w-full items-center justify-between gap-3">
             <span className="text-sm">
-              {unidades} {unidades === 1 ? "unidad" : "unidades"} · <b className="text-lg">{plata(aCobrar)}</b>
+              {unidades} {unidades === 1 ? "unidad" : "unidades"} · <b className="text-lg">{plataExacta(aCobrar)}</b>
             </span>
             <span className="boton rounded-xl px-4 py-2 text-sm font-bold">Ver venta y cobrar</span>
           </button>

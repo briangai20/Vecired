@@ -26,7 +26,7 @@ export default async function PaginaMostrador() {
   const hoy = fechaAR(ahora);
   // Las ventas de los últimos 7 días: las de hoy se listan y todas sirven para buscar una devolución.
   const hace7 = new Date(new Date(`${hoy}T00:00:00-03:00`).getTime() - 6 * 86_400_000).toISOString();
-  const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }, { data: conexionMP }, { data: cobrosMP }, { data: listas }, { data: fijos }] = await Promise.all([
+  const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }, { data: conexionMP }, { data: cobrosMP }, { data: listas }, { data: fijos }, { data: promos }, { data: promoItems }] = await Promise.all([
     paginado((d, h) => supabase
       .from("productos")
       .select("id, nombre, precio, stock, stock_minimo, modo, codigo, marca, grupo, medida, material, color, ubicacion, activo")
@@ -50,6 +50,9 @@ export default async function PaginaMostrador() {
     // Listas de precios (supabase/54_listas_de_precios.sql) y sus precios fijos.
     supabase.from("listas_precios").select("id, nombre, ajuste, redondeo").eq("comercio_id", a.comercio.id).order("creada_en"),
     paginado((d, h) => supabase.from("lista_precios_items").select("lista_id, producto_id, precio").eq("comercio_id", a.comercio.id).order("lista_id").order("producto_id").range(d, h)),
+    // Promos del mostrador (supabase/56_promos.sql): las activas, para mostrar la rebaja antes de cobrar.
+    supabase.from("promos").select("*").eq("comercio_id", a.comercio.id).eq("activa", true).order("id"),
+    supabase.from("promo_items").select("promo_id, producto_id, cantidad").eq("comercio_id", a.comercio.id).order("producto_id"),
   ]);
   const cobrosSinVenta = (cobrosMP ?? []).map((c): CobroSinVenta => ({ id: c.id, monto: Number(c.monto), creado: c.creado_en, medio: medioDeVenta(c.medio), detalle: c.detalle as unknown as DetalleCobro }));
   const nombreDe = new Map((personas ?? []).map((p) => [p.usuario_id, p.nombre]));
@@ -73,6 +76,22 @@ export default async function PaginaMostrador() {
           conFiado={conFiado}
           verVendedor={esDueno}
           clientes={(clientes ?? []).map((c) => ({ id: c.id, nombre: c.nombre, limite: c.limite == null ? null : Number(c.limite), saldo: saldo.get(c.id) ?? 0, telefono: c.telefono, lista: c.lista_id }))}
+          promos={(promos ?? []).map((p) => ({
+            id: p.id,
+            nombre: p.nombre,
+            tipo: p.tipo,
+            producto: p.producto_id,
+            modo: p.modo,
+            lleva: p.lleva,
+            paga: p.paga,
+            porcentaje: p.porcentaje,
+            precio: p.precio == null ? null : Number(p.precio),
+            items: (promoItems ?? []).filter((i) => i.promo_id === p.id).map((i) => ({ producto: i.producto_id, cantidad: i.cantidad })),
+            medios: p.medios,
+            dias: p.dias,
+            minimo: Number(p.minimo),
+            hasta: p.hasta,
+          }))}
           listas={(listas ?? []).map((l) => ({
             id: l.id,
             nombre: l.nombre,

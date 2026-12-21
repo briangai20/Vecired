@@ -54,6 +54,7 @@ export const SECCIONES: Seccion[] = [
   { id: "perdidas", nombre: "Roturas y pérdidas", corto: "Pérdidas", icono: "alerta", grupo: "Mercadería", href: "/panel/perdidas", permiso: "productos", funcion: "stock", estado: "nuevo" },
   { id: "pases", nombre: "Pases entre sucursales", corto: "Pases", icono: "camion", grupo: "Mercadería", href: "/panel/pases", permiso: "vender", funcion: "gestion", estado: "nuevo" },
   { id: "listas", nombre: "Listas de precios", corto: "Listas", icono: "plata", grupo: "Mercadería", href: "/panel/listas", permiso: "productos", funcion: "gestion", estado: "nuevo" },
+  { id: "promos", nombre: "Promos del mostrador", corto: "Promos", icono: "ofertas", grupo: "Mercadería", href: "/panel/promos", permiso: "productos", funcion: "gestion", estado: "nuevo" },
   { id: "ofertas", nombre: "Ofertas", icono: "ofertas", grupo: "Mercadería", href: "/panel/ofertas", permiso: "productos", estado: "nuevo" },
   { id: "reponer", nombre: "Qué reponer", corto: "Reponer", icono: "alerta", grupo: "Mercadería", href: "/panel/reponer", permiso: "productos", funcion: "stock", estado: "nuevo" },
   { id: "vencimientos", nombre: "Vencimientos", icono: "calendario", grupo: "Mercadería", href: "/panel/vencimientos", permiso: "productos", funcion: "stock", estado: "nuevo" },

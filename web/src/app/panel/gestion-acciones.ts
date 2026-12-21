@@ -9,6 +9,7 @@ import { limpiarFactura, type DatosFactura } from "@/lib/panel/factura";
 import type { Medio, Momento, RolTarea } from "@/lib/panel/gestion";
 import type { Permiso } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import type { TablesInsert } from "@/lib/supabase/tipos";
 
 // Acciones de la gestión del comercio: proveedores, compras, reponer,
 // clientes y fiado, caja y tareas. Además de controlar acá el permiso, la base
@@ -769,6 +770,126 @@ export async function listaDeCliente(cliente: number, lista: number | null): Pro
   if ("error" in c) return c;
   const { error } = await c.supabase.from("clientes").update({ lista_id: lista }).eq("id", cliente).eq("comercio_id", c.a.comercio.id);
   if (error) return { error: motivo(error, "cambiar la lista del cliente") };
+  refresh();
+  return { ok: "Listo." };
+}
+
+// ---------------------------------------------------------------------
+// Promos del mostrador (supabase/56_promos.sql): las arma quien maneja los
+// productos; la base las aplica sola al registrar cada venta.
+
+export type DatosPromo = {
+  nombre: string;
+  tipo: "cantidad" | "combo" | "descuento";
+  producto: number | null;
+  modo: "nxm" | "segunda" | "porcentaje" | null;
+  lleva: number | null;
+  paga: number | null;
+  porcentaje: number | null;
+  precio: number | null;
+  items: { producto: number; cantidad: number }[];
+  medios: string[];
+  dias: number[];
+  minimo: number;
+  hasta: string | null;
+};
+
+const MEDIOS_PROMO = ["efectivo", "transferencia", "debito", "credito", "qr", "fiado"];
+const entero = (n: unknown, min: number, max: number) => (Number.isInteger(Number(n)) && Number(n) >= min && Number(n) <= max ? Number(n) : null);
+
+// Revisa y deja lista una promo para guardar (o devuelve qué falta).
+function revisarPromo(d: DatosPromo): { error: string } | { fila: Omit<TablesInsert<"promos">, "comercio_id">; items: { producto: number; cantidad: number }[] } {
+  const nombre = (d.nombre ?? "").trim().slice(0, 60);
+  if (!nombre) return { error: "Poné un nombre a la promo, por ejemplo “2x1 en agujas”." };
+  const dias = [...new Set((d.dias ?? []).filter((x) => Number.isInteger(x) && x >= 0 && x <= 6))].sort();
+  const hasta = d.hasta && /^\d{4}-\d{2}-\d{2}$/.test(d.hasta) ? d.hasta : null;
+  const comun = { nombre, dias: dias.length === 7 ? [] : dias, hasta, producto_id: null, modo: null, lleva: null, paga: null, porcentaje: null, precio: null, medios: [] as string[], minimo: 0 };
+  if (d.tipo === "cantidad") {
+    if (!d.producto) return { error: "Elegí el producto de la promo." };
+    if (d.modo === "nxm") {
+      const lleva = entero(d.lleva, 2, 99);
+      const paga = entero(d.paga, 1, 98);
+      if (!lleva || !paga || paga >= lleva) return { error: "En “Llevá y pagá”, lo que paga tiene que ser menos de lo que lleva (por ejemplo 2x1 o 3x2)." };
+      return { fila: { ...comun, tipo: "cantidad", producto_id: d.producto, modo: "nxm", lleva, paga }, items: [] };
+    }
+    if (d.modo === "segunda") {
+      const porcentaje = entero(d.porcentaje, 1, 100);
+      if (!porcentaje) return { error: "El descuento en la 2da unidad va de 1 a 100 %." };
+      return { fila: { ...comun, tipo: "cantidad", producto_id: d.producto, modo: "segunda", porcentaje }, items: [] };
+    }
+    const porcentaje = entero(d.porcentaje, 1, 90);
+    if (!porcentaje) return { error: "El descuento va de 1 a 90 %." };
+    return { fila: { ...comun, tipo: "cantidad", producto_id: d.producto, modo: "porcentaje", porcentaje }, items: [] };
+  }
+  if (d.tipo === "combo") {
+    const items = new Map<number, number>();
+    for (const it of d.items ?? []) {
+      const cantidad = entero(it.cantidad, 1, 99);
+      if (it.producto && cantidad) items.set(it.producto, Math.min(99, (items.get(it.producto) ?? 0) + cantidad));
+    }
+    const total = [...items.values()].reduce((t, c) => t + c, 0);
+    if (total < 2) return { error: "Un combo lleva al menos dos productos (o dos unidades del mismo)." };
+    if (items.size > 10) return { error: "Un combo lleva hasta 10 productos distintos." };
+    const precio = Number(d.precio);
+    if (!Number.isFinite(precio) || precio < 0 || precio > 9_999_999) return { error: "Poné cuánto sale el combo entero." };
+    return { fila: { ...comun, tipo: "combo", precio: Math.round(precio * 100) / 100 }, items: [...items].map(([producto, cantidad]) => ({ producto, cantidad })) };
+  }
+  const porcentaje = entero(d.porcentaje, 1, 90);
+  if (!porcentaje) return { error: "El descuento va de 1 a 90 %." };
+  const minimo = Math.max(0, Math.min(9_999_999, Math.round((Number(d.minimo) || 0) * 100) / 100));
+  const medios = [...new Set((d.medios ?? []).filter((m) => MEDIOS_PROMO.includes(m)))];
+  return { fila: { ...comun, tipo: "descuento", porcentaje, minimo, medios: medios.length === MEDIOS_PROMO.length ? [] : medios }, items: [] };
+}
+
+export async function guardarPromo(datos: DatosPromo, id?: number): Promise<Resultado> {
+  const c = await conProductos();
+  if ("error" in c) return c;
+  const r = revisarPromo(datos);
+  if ("error" in r) return r;
+  const comercio = c.a.comercio.id;
+  let promo = id;
+  if (id) {
+    const { tipo: _tipo, ...cambios } = r.fila;
+    void _tipo;
+    const { error } = await c.supabase.from("promos").update(cambios).eq("id", id).eq("comercio_id", comercio);
+    if (error) return { error: error.code === "23505" ? "Ya tenés una promo con ese nombre." : motivo(error, "guardar la promo") };
+    if (r.fila.tipo === "combo") {
+      const { error: errorBorrar } = await c.supabase.from("promo_items").delete().eq("promo_id", id).eq("comercio_id", comercio);
+      if (errorBorrar) return { error: motivo(errorBorrar, "guardar el combo") };
+    }
+  } else {
+    const { count } = await c.supabase.from("promos").select("id", { count: "exact", head: true }).eq("comercio_id", comercio);
+    if ((count ?? 0) >= 30) return { error: "Podés tener hasta 30 promos. Borrá alguna que ya no uses." };
+    const { data, error } = await c.supabase.from("promos").insert({ ...r.fila, comercio_id: comercio }).select("id").single();
+    if (error) return { error: error.code === "23505" ? "Ya tenés una promo con ese nombre." : motivo(error, "crear la promo") };
+    promo = data.id;
+  }
+  if (r.items.length && promo) {
+    const { error } = await c.supabase.from("promo_items").insert(r.items.map((it) => ({ promo_id: promo, producto_id: it.producto, comercio_id: comercio, cantidad: it.cantidad })));
+    if (error) {
+      // Una promo nueva sin sus productos no sirve: se borra.
+      if (!id) await c.supabase.from("promos").delete().eq("id", promo).eq("comercio_id", comercio);
+      return { error: motivo(error, "guardar el combo") };
+    }
+  }
+  refresh();
+  return { ok: id ? "Listo." : "Promo creada.", id: promo };
+}
+
+export async function activarPromo(id: number, activa: boolean): Promise<Resultado> {
+  const c = await conProductos();
+  if ("error" in c) return c;
+  const { error } = await c.supabase.from("promos").update({ activa }).eq("id", id).eq("comercio_id", c.a.comercio.id);
+  if (error) return { error: motivo(error, activa ? "activar la promo" : "pausar la promo") };
+  refresh();
+  return { ok: "Listo." };
+}
+
+export async function borrarPromo(id: number): Promise<Resultado> {
+  const c = await conProductos();
+  if ("error" in c) return c;
+  const { error } = await c.supabase.from("promos").delete().eq("id", id).eq("comercio_id", c.a.comercio.id);
+  if (error) return { error: motivo(error, "borrar la promo") };
   refresh();
   return { ok: "Listo." };
 }

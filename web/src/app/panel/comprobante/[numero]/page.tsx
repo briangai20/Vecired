@@ -3,7 +3,7 @@ import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Bloqueado } from "@/components/panel/partes";
-import { plata } from "@/lib/formato";
+import { plata, plataExacta } from "@/lib/formato";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
 import { quedanPorDevolver, textoDevolucion } from "@/lib/panel/devoluciones";
 import { nombreMedio } from "@/lib/panel/gestion";
@@ -32,7 +32,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
   const supabase = await supabaseServidor();
   const { data: v } = await supabase
     .from("ventas")
-    .select("id, numero, total, medio_pago, creada_en, anulada_en, cliente:clientes(nombre, telefono), venta_items(id, producto_id, nombre, cantidad, precio_unitario), devoluciones(id, total, medio_pago, motivo, creada_en, devolucion_items(id, venta_item_id, nombre, cantidad, precio_unitario, al_stock))")
+    .select("id, numero, total, descuento, medio_pago, creada_en, anulada_en, cliente:clientes(nombre, telefono), venta_items(id, producto_id, nombre, cantidad, precio_unitario, descuento, promo), devoluciones(id, total, medio_pago, motivo, creada_en, devolucion_items(id, venta_item_id, nombre, cantidad, precio_unitario, al_stock))")
     .eq("comercio_id", a.comercio.id)
     .eq("numero", numero)
     .maybeSingle();
@@ -103,9 +103,24 @@ export default async function PaginaComprobante({ params, searchParams }: { para
                 <td className="py-0.5 pr-2">{i.cantidad}</td>
                 <td className="py-0.5 pr-2">
                   {i.nombre}
-                  {i.cantidad > 1 ? <span className="block text-marino/55">{plata(Number(i.precio_unitario))} c/u</span> : null}
+                  {(() => {
+                    // Con promo: el precio de lista por unidad y lo que se descontó.
+                    const desc = Number(i.descuento ?? 0);
+                    const neto = Math.round(Number(i.precio_unitario) * i.cantidad * 100) / 100;
+                    const lista = (neto + desc) / i.cantidad;
+                    return (
+                      <>
+                        {i.cantidad > 1 ? <span className="block text-marino/55">{plataExacta(desc ? lista : Number(i.precio_unitario))} c/u</span> : null}
+                        {desc ? (
+                          <span className="block text-marino/70">
+                            {i.promo ?? "Promo"}: −{plataExacta(desc)}
+                          </span>
+                        ) : null}
+                      </>
+                    );
+                  })()}
                 </td>
-                <td className="py-0.5 text-right whitespace-nowrap">{plata(Number(i.precio_unitario) * i.cantidad)}</td>
+                <td className="py-0.5 text-right whitespace-nowrap">{plataExacta(Math.round(Number(i.precio_unitario) * i.cantidad * 100) / 100)}</td>
               </tr>
             ))}
           </tbody>
@@ -116,8 +131,9 @@ export default async function PaginaComprobante({ params, searchParams }: { para
             <span className="text-xs">
               {unidades} {unidades === 1 ? "unidad" : "unidades"}
             </span>
-            <span className="text-lg font-black">Total {plata(Number(v.total))}</span>
+            <span className="text-lg font-black">Total {plataExacta(Number(v.total))}</span>
           </div>
+          {Number(v.descuento) > 0 ? <p className="text-right text-xs">Ahorró {plataExacta(Number(v.descuento))} con promos</p> : null}
           <p className="mt-1 text-xs">
             Pago: {nombreMedio(v.medio_pago)}
             {v.cliente ? ` · Cliente: ${v.cliente.nombre}` : ""}

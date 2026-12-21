@@ -218,13 +218,13 @@ export type Database = {
         Relationships: []
       }
       ventas: {
-        Row: { id: number; comercio_id: number; numero: number; total: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro" | "fiado"; autor_id: string | null; creada_en: string; anulada_en: string | null; anulada_por: string | null; cliente_id: number | null; absorbido: number; lista_id: number | null }
+        Row: { id: number; comercio_id: number; numero: number; total: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro" | "fiado"; autor_id: string | null; creada_en: string; anulada_en: string | null; anulada_por: string | null; cliente_id: number | null; absorbido: number; lista_id: number | null; descuento: number; promos: { nombre: string; descuento: number }[] }
         Insert: never
         Update: never
         Relationships: [{ foreignKeyName: "ventas_cliente_id_fkey"; columns: ["cliente_id"]; isOneToOne: false; referencedRelation: "clientes"; referencedColumns: ["id"] }]
       }
       venta_items: {
-        Row: { id: number; venta_id: number; producto_id: number | null; nombre: string; cantidad: number; precio_unitario: number; sin_stock: number }
+        Row: { id: number; venta_id: number; producto_id: number | null; nombre: string; cantidad: number; precio_unitario: number; sin_stock: number; descuento: number; promo: string | null }
         Insert: never
         Update: never
         Relationships: [{ foreignKeyName: "venta_items_venta_id_fkey"; columns: ["venta_id"]; isOneToOne: false; referencedRelation: "ventas"; referencedColumns: ["id"] }]
@@ -313,6 +313,63 @@ export type Database = {
         Row: { lista_id: number; producto_id: number; comercio_id: number; precio: number; actualizado_en: string }
         Insert: { lista_id: number; producto_id: number; comercio_id: number; precio: number }
         Update: { precio?: number }
+        Relationships: []
+      }
+      promos: {
+        Row: {
+          id: number;
+          comercio_id: number;
+          nombre: string;
+          tipo: "cantidad" | "combo" | "descuento";
+          producto_id: number | null;
+          modo: "nxm" | "segunda" | "porcentaje" | null;
+          lleva: number | null;
+          paga: number | null;
+          porcentaje: number | null;
+          precio: number | null;
+          medios: string[];
+          dias: number[];
+          minimo: number;
+          hasta: string | null;
+          activa: boolean;
+          creada_en: string;
+        }
+        Insert: {
+          comercio_id: number;
+          nombre: string;
+          tipo: "cantidad" | "combo" | "descuento";
+          producto_id?: number | null;
+          modo?: "nxm" | "segunda" | "porcentaje" | null;
+          lleva?: number | null;
+          paga?: number | null;
+          porcentaje?: number | null;
+          precio?: number | null;
+          medios?: string[];
+          dias?: number[];
+          minimo?: number;
+          hasta?: string | null;
+          activa?: boolean;
+        }
+        Update: {
+          nombre?: string;
+          producto_id?: number | null;
+          modo?: "nxm" | "segunda" | "porcentaje" | null;
+          lleva?: number | null;
+          paga?: number | null;
+          porcentaje?: number | null;
+          precio?: number | null;
+          medios?: string[];
+          dias?: number[];
+          minimo?: number;
+          hasta?: string | null;
+          activa?: boolean;
+        }
+        Relationships: []
+      }
+      promo_items: {
+        Row: { promo_id: number; producto_id: number; comercio_id: number; cantidad: number }
+        Insert: { promo_id: number; producto_id: number; comercio_id: number; cantidad?: number }
+        Update: { cantidad?: number }
         Relationships: []
       }
       cuenta_movimientos: {
