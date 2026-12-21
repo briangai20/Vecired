@@ -642,23 +642,54 @@ export async function registrarPerdida(producto: number, cantidad: number, tipo:
   return { stock: data };
 }
 
-// Pase de mercadería a otro local del mismo dueño: baja el stock acá y lo sube
-// allá de una vez (si el dueño protegió el stock, pide su código).
-export async function pasarMercaderia(destino: number, items: { producto: number; cantidad: number }[], nota: string): Promise<{ id?: number; unidades?: number; error?: string }> {
-  let a, supabase;
-  try {
-    ({ a, supabase } = await con("productos"));
-  } catch (e) {
-    return { error: (e as Error).message };
-  }
-  if (!a.locales.some((l) => l.id === destino && l.id !== a.comercio.id)) return { error: "Elegí a qué local va la mercadería." };
-  const limpios = items
+// Pases entre sucursales (supabase/52_pases_en_tres_pasos.sql): cada paso
+// lo hace la sucursal del panel y toca solo su stock.
+type Lista = { producto: number; cantidad: number }[];
+const limpiarLista = (items: Lista) =>
+  items
     .filter((i) => Number.isInteger(i.producto) && i.producto > 0 && Number.isFinite(i.cantidad) && i.cantidad >= 1)
     .map((i) => ({ producto: i.producto, cantidad: Math.min(99999, Math.round(i.cantidad)) }))
     .slice(0, 500);
-  if (!limpios.length) return { error: "Elegí qué mercadería pasar." };
-  const { data, error } = await supabase.rpc("pasar_mercaderia", { p_origen: a.comercio.id, p_destino: destino, p_items: limpios, p_nota: nota.trim().slice(0, 200) || null });
-  if (error) return { error: motivo(error, "pasar la mercadería") };
+
+async function paso<T>(que: string, hacer: (local: number, supabase: Awaited<ReturnType<typeof supabaseServidor>>) => PromiseLike<{ data: T | null; error: { message: string; code?: string } | null }>): Promise<{ ok?: true; dato?: T; error?: string }> {
+  let a, supabase;
+  try {
+    ({ a, supabase } = await con("vender"));
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  const { data, error } = await hacer(a.comercio.id, supabase);
+  if (error) return { error: motivo(error, que) };
   refresh();
-  return { id: data ?? undefined, unidades: limpios.reduce((t, i) => t + i.cantidad, 0) };
+  return { ok: true, dato: data ?? undefined };
+}
+
+// Pedir mercadería a otra sucursal (no toca ningún stock).
+export async function pedirMercaderia(a: number, items: Lista, nota: string) {
+  const lista = limpiarLista(items);
+  if (!lista.length) return { error: "Elegí qué mercadería pedir." };
+  return paso("pedir la mercadería", (local, s) => s.rpc("pedir_mercaderia", { p_local: local, p_a: a, p_items: lista, p_nota: nota.trim().slice(0, 200) || null }));
+}
+// Enviar mercadería propia a otra sucursal: baja el stock de acá.
+export async function enviarMercaderia(a: number, items: Lista, nota: string) {
+  const lista = limpiarLista(items);
+  if (!lista.length) return { error: "Elegí qué mercadería enviar." };
+  return paso("enviar la mercadería", (local, s) => s.rpc("enviar_mercaderia", { p_local: local, p_a: a, p_items: lista, p_nota: nota.trim().slice(0, 200) || null }));
+}
+// Responder un pedido de otra sucursal: enviar (lo pedido o menos) o rechazar.
+export async function despacharPedido(pase: number, items: Lista, respuesta: string) {
+  const lista = limpiarLista(items);
+  if (!lista.length) return { error: "Si no podés mandar nada, rechazá el pedido." };
+  return paso("enviar el pedido", (local, s) => s.rpc("despachar_pedido", { p_local: local, p_pase: pase, p_items: lista, p_respuesta: respuesta.trim().slice(0, 200) || null }));
+}
+export async function rechazarPedido(pase: number, respuesta: string) {
+  return paso("rechazar el pedido", (local, s) => s.rpc("rechazar_pedido", { p_local: local, p_pase: pase, p_respuesta: respuesta.trim().slice(0, 200) || null }));
+}
+// Marcar como recibido lo que mandó otra sucursal: sube el stock de acá.
+export async function recibirPase(pase: number) {
+  return paso("recibir la mercadería", (local, s) => s.rpc("recibir_pase", { p_local: local, p_pase: pase }));
+}
+// Cancelar un pedido propio o un envío que todavía no recibieron.
+export async function cancelarPase(pase: number) {
+  return paso("cancelar", (local, s) => s.rpc("cancelar_pase", { p_local: local, p_pase: pase }));
 }

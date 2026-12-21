@@ -2,18 +2,55 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { accesoPanel, COOKIE_LOCAL } from "@/lib/panel/acceso";
+import { refresh } from "next/cache";
+import { accesoPanel, COOKIE_EQUIPO, COOKIE_LOCAL } from "@/lib/panel/acceso";
+import { supabaseServidor } from "@/lib/supabase/servidor";
 
-// Cambia el local con el que se trabaja en el panel (solo uno de los suyos).
+const CINCO_ANIOS = 60 * 60 * 24 * 365 * 5;
+const opciones = (maxAge: number) => ({ httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge });
+
+// Cambia el local con el que se trabaja en el panel (solo uno de los suyos,
+// y nunca en un equipo fijo).
 export async function elegirLocal(d: FormData) {
   const id = Number(d.get("local"));
   const r = await accesoPanel();
   if ("falta" in r) redirect("/panel");
-  if (r.acceso.locales.some((l) => l.id === id)) await guardarLocal(id);
+  if (!r.acceso.fijo && r.acceso.locales.some((l) => l.id === id)) await guardarLocal(id);
   const volver = String(d.get("volver") ?? "");
   redirect(volver.startsWith("/panel") ? volver : "/panel");
 }
 
 export async function guardarLocal(id: number) {
-  (await cookies()).set(COOKIE_LOCAL, String(id), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 365 });
+  (await cookies()).set(COOKIE_LOCAL, String(id), opciones(60 * 60 * 24 * 365));
+}
+
+// El dueño fija este equipo en el local actual: desde acá solo se ve y se
+// toca esta sucursal. Hace falta que tenga su código de dueño (para liberarlo).
+export async function fijarEquipo(): Promise<{ error?: string }> {
+  const r = await accesoPanel();
+  if ("falta" in r) return { error: "Tu sesión venció. Volvé a ingresar." };
+  const a = r.acceso;
+  if (a.rol !== "dueno") return { error: "Solo el dueño puede fijar el equipo." };
+  const supabase = await supabaseServidor();
+  const { data } = await supabase.rpc("estado_codigos", { p_comercio: a.comercio.id });
+  if (!(data as { dueno?: boolean } | null)?.dueno) return { error: "Primero creá tu código de dueño en Seguridad y registro: lo vas a necesitar para liberar el equipo." };
+  (await cookies()).set(COOKIE_EQUIPO, String(a.comercio.id), opciones(CINCO_ANIOS));
+  refresh();
+  return {};
+}
+
+// Liberar el equipo: solo con el código del dueño.
+export async function liberarEquipo(codigo: string): Promise<{ error?: string }> {
+  const r = await accesoPanel();
+  if ("falta" in r) return { error: "Tu sesión venció. Volvé a ingresar." };
+  const limpio = String(codigo ?? "").replace(/\D/g, "");
+  if (limpio.length < 4) return { error: "Escribí el código del dueño." };
+  const supabase = await supabaseServidor();
+  const { data, error } = await supabase.rpc("desbloquear", { p_comercio: r.acceso.comercio.id, p_codigo: limpio });
+  if (error) return { error: error.code === "P0001" ? error.message : "No pudimos revisar el código. Probá de nuevo." };
+  if (data?.[0]?.rol !== "dueno") return { error: "Ese no es el código del dueño." };
+  await supabase.rpc("bloquear", { p_comercio: r.acceso.comercio.id });
+  (await cookies()).delete(COOKIE_EQUIPO);
+  refresh();
+  return {};
 }

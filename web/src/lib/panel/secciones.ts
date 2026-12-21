@@ -52,7 +52,7 @@ export const SECCIONES: Seccion[] = [
   { id: "historial", nombre: "Historial de stock", corto: "Historial", icono: "historial", grupo: "Mercadería", href: "/panel/historial", permiso: "productos", funcion: "stock", estado: "nuevo" },
   { id: "conteo", nombre: "Contar stock", corto: "Contar", icono: "tilde", grupo: "Mercadería", href: "/panel/conteo", permiso: "productos", funcion: "stock", estado: "nuevo" },
   { id: "perdidas", nombre: "Roturas y pérdidas", corto: "Pérdidas", icono: "alerta", grupo: "Mercadería", href: "/panel/perdidas", permiso: "productos", funcion: "stock", estado: "nuevo" },
-  { id: "pases", nombre: "Pases entre locales", corto: "Pases", icono: "camion", grupo: "Mercadería", href: "/panel/pases", permiso: "productos", funcion: "gestion", estado: "nuevo" },
+  { id: "pases", nombre: "Pases entre sucursales", corto: "Pases", icono: "camion", grupo: "Mercadería", href: "/panel/pases", permiso: "vender", funcion: "gestion", estado: "nuevo" },
   { id: "ofertas", nombre: "Ofertas", icono: "ofertas", grupo: "Mercadería", href: "/panel/ofertas", permiso: "productos", estado: "nuevo" },
   { id: "reponer", nombre: "Qué reponer", corto: "Reponer", icono: "alerta", grupo: "Mercadería", href: "/panel/reponer", permiso: "productos", funcion: "stock", estado: "nuevo" },
   { id: "vencimientos", nombre: "Vencimientos", icono: "calendario", grupo: "Mercadería", href: "/panel/vencimientos", permiso: "productos", funcion: "stock", estado: "nuevo" },

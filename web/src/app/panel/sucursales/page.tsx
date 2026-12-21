@@ -11,6 +11,7 @@ import { stockPorLocal, totalesLocales, type NumerosLocal } from "@/lib/panel/su
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
 import { elegirLocal } from "./acciones";
+import { EquipoFijo } from "./equipo";
 
 export const metadata: Metadata = { title: "Sucursales" };
 
@@ -81,7 +82,7 @@ export default async function PaginaSucursales({ searchParams }: { searchParams:
         titulo="Sucursales"
         detalle="Tus locales juntos: cuánto vende cada uno, cuánta mercadería tiene y dónde hay stock de cada producto."
         acciones={
-          esDueno ? (
+          esDueno && !a.fijo ? (
             <Link href="/panel/sucursales/nueva" className="boton rounded-xl px-4 py-2.5 text-sm font-semibold">
               Abrir una sucursal
             </Link>
@@ -94,11 +95,13 @@ export default async function PaginaSucursales({ searchParams }: { searchParams:
         </p>
       ) : null}
 
-      {locales.length < 2 ? (
+      {a.fijo || locales.length > 1 ? <EquipoFijo local={a.comercio.nombre} fijo={a.fijo} esDueno={esDueno} /> : null}
+
+      {locales.length < 2 && !a.fijo ? (
         <section className="caja mb-4 p-4 sm:p-5">
           <h2 className="font-bold">¿Tenés otro local?</h2>
           <p className="mt-1 text-sm text-(--t-suave)">
-            Abrí una sucursal: cada local tiene su dirección en el mapa, su stock, su caja y su equipo, y desde acá ves los números de todos juntos. Podés copiarle tus productos y pasarle mercadería de un local al otro.
+            Abrí una sucursal: cada local tiene su dirección en el mapa, su stock, su caja y su equipo, y desde acá ves los números de todos juntos. Podés copiarle tus productos y pedirle o mandarle mercadería de un local al otro.
           </p>
         </section>
       ) : null}

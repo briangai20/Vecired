@@ -35,7 +35,7 @@ async function Marco({ children }: { children: React.ReactNode }) {
   }
   const { acceso } = r;
   const supabase = await supabaseServidor();
-  const [{ count: pendientes }, { count: preguntas }, { count: resenas }, reponer, { count: vencen }, { data: codigos }] = await Promise.all([
+  const [{ count: pendientes }, { count: preguntas }, { count: resenas }, reponer, { count: vencen }, { data: codigos }, { count: pases }] = await Promise.all([
     supabase.from("reservas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).eq("estado", "pendiente"),
     supabase.from("preguntas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).is("respuesta", null).is("respuesta_borrada_en", null),
     supabase.from("resenas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).is("respuesta", null).is("respuesta_borrada_en", null),
@@ -47,15 +47,20 @@ async function Marco({ children }: { children: React.ReactNode }) {
       : { count: 0 },
     // ¿El comercio tiene códigos de autorización? (supabase/44_codigos_registro_y_caja.sql)
     supabase.rpc("estado_codigos", { p_comercio: acceso.comercio.id }),
+    // Pases que esperan a esta sucursal: pedidos para enviar y envíos para recibir.
+    supabase
+      .from("pases")
+      .select("id", { count: "exact", head: true })
+      .or(`and(origen_id.eq.${acceso.comercio.id},estado.eq.pedido),and(destino_id.eq.${acceso.comercio.id},estado.eq.enviado)`),
   ]);
   const hayCodigos = !!(codigos as { dueno?: boolean; encargado?: boolean } | null)?.dueno || !!(codigos as { encargado?: boolean } | null)?.encargado;
   const secciones: SeccionMenu[] = SECCIONES.map((s) => ({
     ...s,
     disponible: estadoSeccion(acceso, s),
-    aviso: s.id === "reservas" ? pendientes ?? 0 : s.id === "preguntas" ? preguntas ?? 0 : s.id === "resenas" ? resenas ?? 0 : s.id === "reponer" ? reponer : s.id === "vencimientos" ? (vencen ?? 0) : 0,
+    aviso: s.id === "reservas" ? pendientes ?? 0 : s.id === "preguntas" ? preguntas ?? 0 : s.id === "resenas" ? resenas ?? 0 : s.id === "reponer" ? reponer : s.id === "vencimientos" ? (vencen ?? 0) : s.id === "pases" ? (pases ?? 0) : 0,
   }));
   return (
-    <MarcoPanel comercio={acceso.comercio} rolNombre={NOMBRE_ROL[acceso.rol]} secciones={secciones} locales={acceso.locales}>
+    <MarcoPanel comercio={acceso.comercio} rolNombre={NOMBRE_ROL[acceso.rol]} secciones={secciones} locales={acceso.locales} fijo={acceso.fijo}>
       <div className="print:hidden">
         <AvisosComercio comercio={acceso.comercio} />
       </div>

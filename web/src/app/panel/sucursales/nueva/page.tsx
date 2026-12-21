@@ -16,7 +16,7 @@ export default async function PaginaNuevaSucursal() {
   const r = await accesoPanel();
   if ("falta" in r) redirect("/panel");
   const a = r.acceso;
-  if (a.rol !== "dueno") redirect("/panel/sucursales");
+  if (a.rol !== "dueno" || a.fijo) redirect("/panel/sucursales");
   const supabase = await supabaseServidor();
   const [{ data: zonas }, { data: franjas }, { data: verificacion }] = await Promise.all([
     supabase.from("zonas").select("*").order("nombre"),

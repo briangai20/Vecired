@@ -21,12 +21,17 @@ const PERMISOS_ROL: Record<Rol, Permiso[]> = {
 // de los que es parte del equipo). El panel muestra uno a la vez: el elegido
 // queda en esta cookie (ver app/panel/sucursales/acciones.ts).
 export const COOKIE_LOCAL = "vecired_local";
+// Equipo fijo: la compu o el celular de un local queda atado a esa sucursal.
+// Ahí no se puede cambiar de local; para liberarlo hace falta el código del
+// dueño (ver app/panel/sucursales/acciones.ts).
+export const COOKIE_EQUIPO = "vecired_equipo";
 export type Local = { id: number; nombre: string; direccion: string; rol: Rol; propio: boolean };
 
 export type Acceso = {
   usuario: Usuario;
   comercio: Tabla<"comercios">;
-  locales: Local[];
+  locales: Local[]; // a los que puede cambiar desde este equipo (solo el actual si está fijo)
+  fijo: boolean; // este equipo está fijo en el local actual
   rol: Rol;
   permisos: Permiso[];
   plan: Plan;
@@ -62,13 +67,15 @@ export const accesoPanel = cache(async (): Promise<{ acceso: Acceso } | { falta:
     if ((propios ?? []).length) return { falta: "baja", usuario };
     return { falta: usuario.rol === "comerciante" ? "comercio" : "rol", usuario };
   }
+  const fijado = opciones.find((o) => o.comercio.id === Number(tarro.get(COOKIE_EQUIPO)?.value));
   const elegido = Number(tarro.get(COOKIE_LOCAL)?.value);
-  const { comercio, rol, permisos } = opciones.find((o) => o.comercio.id === elegido) ?? opciones[0];
+  const { comercio, rol, permisos } = fijado ?? opciones.find((o) => o.comercio.id === elegido) ?? opciones[0];
   return {
     acceso: {
       usuario,
       comercio,
-      locales: opciones.map((o) => ({ id: o.comercio.id, nombre: o.comercio.nombre, direccion: o.comercio.direccion, rol: o.rol, propio: o.rol === "dueno" })),
+      locales: (fijado ? [fijado] : opciones).map((o) => ({ id: o.comercio.id, nombre: o.comercio.nombre, direccion: o.comercio.direccion, rol: o.rol, propio: o.rol === "dueno" })),
+      fijo: !!fijado,
       rol,
       permisos,
       // Durante el piloto, todos los comercios tienen el Pro gratis.

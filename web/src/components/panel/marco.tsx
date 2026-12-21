@@ -12,12 +12,14 @@ export function MarcoPanel({
   rolNombre,
   secciones,
   locales = [],
+  fijo = false,
   children,
 }: {
   comercio: { id: number; nombre: string; direccion: string };
   rolNombre: string;
   secciones: SeccionMenu[];
   locales?: { id: number; nombre: string; direccion: string }[];
+  fijo?: boolean; // equipo fijo en esta sucursal: no se puede cambiar de local
   children: React.ReactNode;
 }) {
   const varios = locales.length > 1;
@@ -36,9 +38,10 @@ export function MarcoPanel({
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-crema text-xs font-black text-marino">{iniciales(c.nombre)}</span>
           <span className="min-w-0 text-sm leading-tight">
             <span className="block truncate font-semibold">{c.nombre}</span>
-            <span className="block truncate text-xs text-white/65">{varios ? c.direccion : rolNombre}</span>
+            <span className="block truncate text-xs text-white/65">{varios || fijo ? c.direccion : rolNombre}</span>
           </span>
         </div>
+        {fijo ? <p className="-mt-2 px-2 text-[11px] text-white/60">📌 Equipo fijo en esta sucursal</p> : null}
         {varios ? <SelectorLocal locales={locales} actual={c.id} className="-mt-2 px-1" /> : null}
         <MenuPanel secciones={secciones} forma="lateral" />
         <div className="mt-auto flex flex-col gap-0.5 border-t border-white/10 pt-3 text-sm">
@@ -70,7 +73,7 @@ export function MarcoPanel({
               ) : (
                 <>
                   <span className="block truncate text-sm font-semibold">{c.nombre}</span>
-                  <span className="block text-[11px] text-white/65">Panel · {rolNombre}</span>
+                  <span className="block text-[11px] text-white/65">{fijo ? "📌 Equipo fijo" : `Panel · ${rolNombre}`}</span>
                 </>
               )}
             </span>

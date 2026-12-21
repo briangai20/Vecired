@@ -327,7 +327,23 @@ export type Database = {
         Relationships: []
       }
       pases: {
-        Row: { id: number; origen_id: number; destino_id: number; items: Json; unidades: number; nota: string | null; autor_id: string | null; creado_en: string }
+        Row: {
+          id: number
+          origen_id: number // la sucursal que manda
+          destino_id: number // la que recibe
+          items: Json
+          unidades: number
+          nota: string | null
+          autor_id: string | null
+          creado_en: string
+          estado: "pedido" | "enviado" | "recibido" | "rechazado" | "cancelado"
+          pedido_en: string | null
+          enviado_en: string | null
+          enviado_por: string | null
+          recibido_en: string | null
+          recibido_por: string | null
+          respuesta: string | null
+        }
         Insert: never
         Update: never
         Relationships: []
@@ -832,7 +848,14 @@ export type Database = {
         Returns: { fecha: string; motivo: string }[]
       }
       aceptar_reserva: { Args: { p_reserva: number }; Returns: undefined }
-      pasar_mercaderia: { Args: { p_origen: number; p_destino: number; p_items: Json; p_nota?: string | null }; Returns: number }
+      pedir_mercaderia: { Args: { p_local: number; p_a: number; p_items: Json; p_nota?: string | null }; Returns: number }
+      enviar_mercaderia: { Args: { p_local: number; p_a: number; p_items: Json; p_nota?: string | null }; Returns: number }
+      despachar_pedido: { Args: { p_local: number; p_pase: number; p_items: Json; p_respuesta?: string | null }; Returns: number }
+      rechazar_pedido: { Args: { p_local: number; p_pase: number; p_respuesta?: string | null }; Returns: undefined }
+      recibir_pase: { Args: { p_local: number; p_pase: number }; Returns: number }
+      cancelar_pase: { Args: { p_local: number; p_pase: number }; Returns: undefined }
+      otras_sucursales: { Args: { p_local: number }; Returns: { id: number; nombre: string; direccion: string }[] }
+      mercaderia_de: { Args: { p_local: number; p_otra: number }; Returns: { id: number; nombre: string; marca: string | null; medida: string | null; color: string | null; codigo: string | null; stock: number | null; exacto: boolean }[] }
       copiar_catalogo: { Args: { p_origen: number; p_destino: number }; Returns: number }
       registrar_perdida: { Args: { p_producto: number; p_cantidad: number; p_tipo: string; p_nota?: string | null }; Returns: number | null }
       borrar_mi_cuenta: { Args: never; Returns: undefined }
