@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { borrarLista, cambiarLista, crearLista } from "@/app/panel/gestion-acciones";
-import { plata } from "@/lib/formato";
+import { plata, plataExacta } from "@/lib/formato";
 import { precioEnLista, REDONDEOS, textoAjuste } from "@/lib/panel/listas";
 
 type Fila = { id: number; nombre: string; ajuste: number; redondeo: number; fijos: number; clientes: number };
@@ -86,7 +86,24 @@ function FormLista({ lista, alTerminar }: { lista?: Fila; alTerminar?: () => voi
         </select>
       </label>
       <p className="rounded-xl bg-(--t-capa) px-3 py-2 text-xs text-(--t-suave)">
-        Ejemplo: algo de {plata(1250)} queda en <b className="text-(--t-texto)">{plata(precioEnLista(1250, { ajuste, redondeo }) ?? 0)}</b>.
+        {(() => {
+          // Los dos pasos: primero el porcentaje y después el redondeo.
+          const conAjuste = precioEnLista(1250, { ajuste, redondeo: 0 }) ?? 0;
+          const final = precioEnLista(1250, { ajuste, redondeo }) ?? 0;
+          const fuerte = (n: number) => <b className="text-(--t-texto)">{plataExacta(n)}</b>;
+          if (!ajuste) return <>Ejemplo: algo de {plata(1250)} queda en {fuerte(final)}.</>;
+          return (
+            <>
+              Ejemplo: {plata(1250)} con {textoAjuste(ajuste)} = {redondeo && final !== conAjuste ? plataExacta(conAjuste) : fuerte(conAjuste)}
+              {redondeo && final !== conAjuste ? (
+                <>
+                  {" "}→ redondeado {REDONDEOS.find((r) => r.valor === redondeo)?.texto.toLowerCase()}: {fuerte(final)}
+                </>
+              ) : null}
+              .
+            </>
+          );
+        })()}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <button disabled={guardando} className="boton rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-70">
