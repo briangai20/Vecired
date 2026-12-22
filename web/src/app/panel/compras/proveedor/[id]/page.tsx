@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Bloqueado } from "@/components/panel/partes";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
+import { pedidosDeCompras } from "@/lib/panel/consultas";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
@@ -31,13 +32,14 @@ export default async function PaginaProveedor({ params }: { params: Promise<{ id
     paginado((d, h) => supabase.from("precios_compra").select("producto_id, precio, actualizado_en").eq("comercio_id", a.comercio.id).order("producto_id").range(d, h)),
     supabase
       .from("compras")
-      .select("id, total, remito, creada_en, comprobante, numero, fecha, neto, iva, otros_impuestos, descuento, total_factura, pago, vence_pago, nota, compra_items(nombre, cantidad, costo_unitario)")
+      .select("id, total, remito, creada_en, comprobante, numero, fecha, neto, iva, otros_impuestos, descuento, total_factura, pago, vence_pago, nota, compra_items(producto_id, nombre, cantidad, costo_unitario)")
       .eq("comercio_id", a.comercio.id)
       .eq("proveedor_id", id)
       .order("creada_en", { ascending: false })
       .limit(20),
   ]);
   const precioDe = new Map((precios ?? []).map((p) => [p.producto_id, p]));
+  const pedidoDe = await pedidosDeCompras(supabase, a.comercio.id, (compras ?? []).map((c) => c.id));
 
   return (
     <>
@@ -63,6 +65,7 @@ export default async function PaginaProveedor({ params }: { params: Promise<{ id
               <DetalleCompra
                 key={c.id}
                 mostrarProveedor={false}
+                pedido={pedidoDe.get(c.id)}
                 compra={{ ...c, total: Number(c.total), proveedor: pv.nombre, items: c.compra_items.map((i) => ({ ...i, costo_unitario: Number(i.costo_unitario) })) }}
               />
             ))}

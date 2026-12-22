@@ -5,7 +5,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
-import { ultimosCostos } from "@/lib/panel/consultas";
+import { pedidosDeCompras, ultimosCostos } from "@/lib/panel/consultas";
 import { hayQueReponer, textoDias } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
@@ -40,7 +40,7 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
     supabase
       .from("compras")
       .select(
-        "id, total, remito, creada_en, comprobante, numero, fecha, neto, iva, otros_impuestos, descuento, total_factura, pago, vence_pago, nota, proveedor:proveedores(nombre), compra_items(nombre, cantidad, costo_unitario)",
+        "id, total, remito, creada_en, comprobante, numero, fecha, neto, iva, otros_impuestos, descuento, total_factura, pago, vence_pago, nota, proveedor:proveedores(nombre), compra_items(producto_id, nombre, cantidad, costo_unitario)",
       )
       .eq("comercio_id", a.comercio.id)
       .order("creada_en", { ascending: false })
@@ -53,6 +53,8 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
     a.rol === "dueno" ? supabase.rpc("otras_sucursales", { p_local: a.comercio.id }) : { data: [] },
   ]);
   const precioDe = new Map((precios ?? []).map((p) => [p.producto_id, p]));
+  // El pedido con el que llegó cada compra, para ver si faltó algo.
+  const pedidoDe = await pedidosDeCompras(supabase, a.comercio.id, (compras ?? []).map((c) => c.id));
   const ps = productos ?? [];
   const provs = proveedores ?? [];
 
@@ -94,6 +96,7 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
                 {compras.map((c) => (
                   <DetalleCompra
                     key={c.id}
+                    pedido={pedidoDe.get(c.id)}
                     compra={{ ...c, total: Number(c.total), proveedor: c.proveedor?.nombre ?? null, items: c.compra_items.map((i) => ({ ...i, costo_unitario: Number(i.costo_unitario) })) }}
                   />
                 ))}

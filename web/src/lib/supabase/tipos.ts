@@ -254,9 +254,20 @@ export type Database = {
         Relationships: []
       }
       pedidos_proveedor: {
-        Row: { id: number; comercio_id: number; proveedor_id: number | null; items: Record<string, number>; autor_id: string | null; creado_en: string }
-        Insert: { comercio_id: number; proveedor_id: number | null; items: Record<string, number>; creado_en?: string }
-        Update: { items?: Record<string, number>; creado_en?: string }
+        Row: {
+          id: number;
+          comercio_id: number;
+          proveedor_id: number | null;
+          items: Record<string, number>;
+          autor_id: string | null;
+          creado_en: string;
+          estado: "pedido" | "recibido" | "vencido";
+          compra_id: number | null;
+          recibido_en: string | null;
+          costo_estimado: number | null;
+        }
+        Insert: { comercio_id: number; proveedor_id: number | null; items: Record<string, number>; creado_en?: string; costo_estimado?: number | null }
+        Update: { items?: Record<string, number>; creado_en?: string; costo_estimado?: number | null; estado?: "vencido" }
         Relationships: []
       }
       compras: {

@@ -28,3 +28,49 @@ export function cuandoPedido(en: string, ahora = new Date()) {
   if (dia(d) === dia(new Date(ahora.getTime() - 86_400_000))) return `ayer a las ${hora}`;
   return `el ${d.toLocaleDateString("es-AR", { ...zona, day: "numeric", month: "numeric" })} a las ${hora}`;
 }
+
+// Un producto del pedido, con el nombre ya puesto.
+export type ItemPedido = { id: number; nombre: string; n: number };
+export type Diferencia = { id: number; nombre: string; pedido: number; llego: number };
+
+// Lo que llegó en la compra comparado con lo pedido: lo que no vino, lo que
+// vino de menos, de más y lo que no estaba en el pedido.
+export function compararPedido(pedido: ItemPedido[], llegaron: { producto_id?: number | null; nombre: string; cantidad: number }[]) {
+  const llego = new Map<number, { nombre: string; n: number }>();
+  for (const i of llegaron) {
+    if (!i.producto_id) continue;
+    const ya = llego.get(i.producto_id);
+    llego.set(i.producto_id, { nombre: i.nombre, n: (ya?.n ?? 0) + i.cantidad });
+  }
+  const pedidos = new Set(pedido.map((p) => p.id));
+  const faltan: Diferencia[] = [];
+  const menos: Diferencia[] = [];
+  const mas: Diferencia[] = [];
+  for (const p of pedido) {
+    const l = llego.get(p.id)?.n ?? 0;
+    const d = { id: p.id, nombre: p.nombre, pedido: p.n, llego: l };
+    if (l <= 0) faltan.push(d);
+    else if (l < p.n) menos.push(d);
+    else if (l > p.n) mas.push(d);
+  }
+  const fuera = [...llego].filter(([id]) => !pedidos.has(id)).map(([id, l]) => ({ id, nombre: l.nombre, pedido: 0, llego: l.n }));
+  return { faltan, menos, mas, fuera, completo: !faltan.length && !menos.length };
+}
+
+// Cuánto se estima gastar con el último precio de compra de cada producto.
+export function costoPedido(items: { n: number; costo?: number | null }[]) {
+  let total = 0;
+  let sinPrecio = 0;
+  for (const i of items) {
+    if (i.costo != null && i.costo > 0) total += i.n * i.costo;
+    else sinPrecio++;
+  }
+  return { total: Math.round(total * 100) / 100, sinPrecio };
+}
+
+// El texto de una diferencia: "Hilo: pediste 6, llegaron 4".
+export function textoDiferencia(d: Diferencia) {
+  if (!d.pedido) return `${d.nombre}: llegaron ${d.llego} sin estar en el pedido`;
+  if (!d.llego) return `${d.nombre}: pediste ${d.pedido}, no llegó`;
+  return `${d.nombre}: pediste ${d.pedido}, ${d.llego === 1 ? "llegó 1" : `llegaron ${d.llego}`}`;
+}

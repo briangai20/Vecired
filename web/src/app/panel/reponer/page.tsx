@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
+import { ultimosCostos } from "@/lib/panel/consultas";
 import { hayQueReponer, hoyAR, textoDias } from "@/lib/panel/gestion";
 import { planReposicion, textoDura, textoRitmo, visitas } from "@/lib/panel/reposicion";
 import { SECCIONES } from "@/lib/panel/secciones";
@@ -25,13 +26,13 @@ export default async function PaginaReponer() {
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
   const supabase = await supabaseServidor();
   const hace30 = new Date(new Date(`${hoyAR().fecha}T00:00:00-03:00`).getTime() - 30 * 86_400_000).toISOString();
-  const [{ data: productos }, { data: proveedores }, { data: compras }, { data: pedidos }, { data: vendidos }, { data: retiradas }] = await Promise.all([
+  const [{ data: productos }, { data: proveedores }, { data: compras }, { data: pedidos }, { data: vendidos }, { data: retiradas }, costos] = await Promise.all([
     paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, modo, proveedor_id, activo").eq("comercio_id", a.comercio.id).eq("modo", "exacto").order("nombre").range(d, h)),
     supabase.from("proveedores").select("id, nombre, contacto, whatsapp, dias").eq("comercio_id", a.comercio.id).order("nombre"),
     // La última compra de cada proveedor: al cargarla se borra el "Ya lo pedí".
     supabase.from("compras").select("proveedor_id, creada_en").eq("comercio_id", a.comercio.id).order("creada_en", { ascending: false }).limit(300),
     // "Ya lo pedí" de cada proveedor (lo ve todo el equipo).
-    supabase.from("pedidos_proveedor").select("proveedor_id, items, creado_en").eq("comercio_id", a.comercio.id),
+    supabase.from("pedidos_proveedor").select("proveedor_id, items, creado_en").eq("comercio_id", a.comercio.id).eq("estado", "pedido"),
     // Lo vendido en el local en 30 días, para sugerir mínimos solos.
     paginado((d, h) =>
       supabase
@@ -56,6 +57,8 @@ export default async function PaginaReponer() {
         .order("id")
         .range(d, h),
     ),
+    // El último precio de compra, para estimar cuánto sale cada pedido.
+    ultimosCostos(supabase, a.comercio.id),
   ]);
   const vendido30 = new Map<number, number>();
   for (const v of [...(vendidos ?? []), ...(retiradas ?? [])]) if (v.producto_id) vendido30.set(v.producto_id, (vendido30.get(v.producto_id) ?? 0) + Number(v.cantidad));
@@ -89,6 +92,7 @@ export default async function PaginaReponer() {
       minimo: p.stock_minimo,
       activo: p.activo,
       sugerido: x.sugerido,
+      costo: costos.get(p.id) ?? null,
       ritmo: x.porDia ? [textoRitmo(x.porDia), textoDura(x.duraDias)].filter(Boolean).join(" · ") : null,
       seTermina: !hayQueReponer(p) && x.seTermina,
     };
@@ -103,9 +107,14 @@ export default async function PaginaReponer() {
         titulo="Qué reponer"
         detalle="Lo que se terminó, lo que bajó del mínimo y lo que se va a terminar antes de que vuelva el proveedor. Te sugerimos cuánto pedir según lo que vendés por día y los días que pasa cada proveedor."
         acciones={
-          <Link href="/panel/compras" className="boton rounded-xl px-4 py-2.5 text-sm font-semibold">
-            Cargar lo que llegó
-          </Link>
+          <>
+            <Link href="/panel/reponer/pedidos" className="rounded-xl border border-marino/20 px-4 py-2.5 text-sm font-semibold hover:bg-marino/5">
+              Historial de pedidos
+            </Link>
+            <Link href="/panel/compras" className="boton rounded-xl px-4 py-2.5 text-sm font-semibold">
+              Cargar lo que llegó
+            </Link>
+          </>
         }
       />
 

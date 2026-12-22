@@ -3,6 +3,7 @@
 import { useConCodigo } from "@/components/panel/codigo";
 import { useState, useTransition } from "react";
 import { plataExacta } from "@/lib/formato";
+import { compararPedido, cuandoPedido, textoDiferencia, type ItemPedido } from "@/lib/panel/pedidos";
 import { FACTURA_VACIA, nombreComprobante, nombrePago, tieneFactura, type DatosFactura } from "@/lib/panel/factura";
 import { guardarFactura } from "../gestion-acciones";
 import { CamposFactura } from "./campos-factura";
@@ -24,7 +25,7 @@ export type Compra = {
   pago: string | null;
   vence_pago: string | null;
   nota: string | null;
-  items: { nombre: string; cantidad: number; costo_unitario: number }[];
+  items: { producto_id?: number | null; nombre: string; cantidad: number; costo_unitario: number }[];
 };
 
 const fechaCorta = (f: string) => new Date(f).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "short" });
@@ -33,8 +34,18 @@ const fechaDia = (f: string) => f.split("-").reverse().join("/");
 
 // Una compra de la lista: se abre para ver la factura y lo que trajo. Para
 // cambiar los datos de la factura hay que tocar "Editar".
-export function DetalleCompra({ compra: c, mostrarProveedor = true }: { compra: Compra; mostrarProveedor?: boolean }) {
+export function DetalleCompra({
+  compra: c,
+  mostrarProveedor = true,
+  pedido,
+}: {
+  compra: Compra;
+  mostrarProveedor?: boolean;
+  // El pedido de Qué reponer con el que llegó esta compra.
+  pedido?: { en: string; items: ItemPedido[] };
+}) {
   const [editando, setEditando] = useState(false);
+  const comparado = pedido ? compararPedido(pedido.items, c.items) : null;
   const unidades = c.items.reduce((t, i) => t + i.cantidad, 0);
   const titulo = [nombreComprobante(c.comprobante), c.numero].filter(Boolean).join(" ");
   return (
@@ -48,6 +59,13 @@ export function DetalleCompra({ compra: c, mostrarProveedor = true }: { compra: 
           {fechaCorta(c.creada_en)} · {unidades} {unidades === 1 ? "unidad" : "unidades"}
           {mostrarProveedor && titulo ? ` · ${titulo}` : ""}
           {c.remito ? ` · remito ${c.remito}` : ""}
+          {comparado ? (
+            comparado.completo ? (
+              <span className="text-[#15803d]"> · llegó lo pedido</span>
+            ) : (
+              <b className="text-[#c2410c]"> · faltó algo del pedido</b>
+            )
+          ) : null}
           <span className="ml-1 text-[#c2410c] group-open:hidden">· Ver</span>
         </p>
       </summary>
@@ -80,6 +98,7 @@ export function DetalleCompra({ compra: c, mostrarProveedor = true }: { compra: 
             ) : (
               <p className="text-xs text-marino/60">No se cargaron datos de la factura.</p>
             )}
+            {pedido && comparado ? <ContraPedido en={pedido.en} c={comparado} /> : null}
             <table className="mt-3 w-full text-xs">
               <thead>
                 <tr className="text-left text-marino/60">
@@ -110,6 +129,35 @@ export function DetalleCompra({ compra: c, mostrarProveedor = true }: { compra: 
         )}
       </div>
     </details>
+  );
+}
+
+// Lo que llegó comparado con lo que se pidió.
+function ContraPedido({ en, c }: { en: string; c: ReturnType<typeof compararPedido> }) {
+  const reclamar = [...c.faltan, ...c.menos];
+  const otros = [...c.mas, ...c.fuera];
+  return (
+    <div className={`mt-3 rounded-lg px-3 py-2 text-xs ${reclamar.length ? "bg-naranja/10" : "bg-[#15803d]/10 text-[#166534]"}`}>
+      <p className="font-semibold">
+        {reclamar.length
+          ? `Contra el pedido de ${cuandoPedido(en)}: ${reclamar.length === 1 ? "falta 1 producto" : `faltan ${reclamar.length} productos`}`
+          : `Llegó todo lo que pediste ${cuandoPedido(en)}.`}
+      </p>
+      {reclamar.length ? (
+        <ul className="mt-1 list-disc pl-4 text-[#9a3412]">
+          {reclamar.map((d) => (
+            <li key={d.id}>{textoDiferencia(d)}</li>
+          ))}
+        </ul>
+      ) : null}
+      {otros.length ? (
+        <ul className="mt-1 list-disc pl-4 text-marino/70">
+          {otros.map((d) => (
+            <li key={d.id}>{textoDiferencia(d)}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }
 

@@ -44,3 +44,30 @@ export async function resumenVentas(supabase: Cliente, comercio: number, desde: 
 // Lo más vendido: más unidades primero; si empatan, más plata y después por nombre.
 export const masVendidos = <T extends { unidades: number; vendido: number; nombre: string }>(ps: T[], cuantos: number) =>
   [...ps].sort((a, b) => b.unidades - a.unidades || b.vendido - a.vendido || a.nombre.localeCompare(b.nombre, "es")).slice(0, cuantos);
+
+// El pedido con el que llegó cada compra (Qué reponer → historial de pedidos),
+// con los nombres de los productos, para comparar lo que llegó con lo pedido.
+export async function pedidosDeCompras(supabase: Cliente, comercio: number, compras: number[]) {
+  const deCompra = new Map<number, { en: string; items: { id: number; nombre: string; n: number }[] }>();
+  if (!compras.length) return deCompra;
+  const { data: pedidos } = await supabase.from("pedidos_proveedor").select("compra_id, items, creado_en").eq("comercio_id", comercio).in("compra_id", compras);
+  const ids = [...new Set((pedidos ?? []).flatMap((p) => Object.keys(p.items).map(Number)))].filter((n) => n > 0);
+  const nombres = await nombresProductos(supabase, comercio, ids);
+  for (const p of pedidos ?? [])
+    if (p.compra_id)
+      deCompra.set(p.compra_id, {
+        en: p.creado_en,
+        items: Object.entries(p.items).map(([id, n]) => ({ id: Number(id), nombre: nombres.get(Number(id)) ?? "Producto borrado", n: Number(n) })),
+      });
+  return deCompra;
+}
+
+// Nombre de cada producto (de a 200 por consulta).
+export async function nombresProductos(supabase: Cliente, comercio: number, ids: number[]) {
+  const nombres = new Map<number, string>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await supabase.from("productos").select("id, nombre").eq("comercio_id", comercio).in("id", ids.slice(i, i + 200));
+    for (const p of data ?? []) nombres.set(p.id, p.nombre);
+  }
+  return nombres;
+}

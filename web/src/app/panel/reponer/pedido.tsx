@@ -6,7 +6,8 @@ import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import { useState, useTransition } from "react";
 import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
 
-import { cuandoPedido, pedidoVigente, type PedidoAnotado } from "@/lib/panel/pedidos";
+import { plataExacta } from "@/lib/formato";
+import { costoPedido, cuandoPedido, pedidoVigente, type PedidoAnotado } from "@/lib/panel/pedidos";
 import { anotarPedido, desmarcarPedido } from "../gestion-acciones";
 import { ElegirProveedor, type Proveedor } from "./elegir-proveedor";
 
@@ -18,6 +19,7 @@ export type ItemPedido = {
   minimo: number | null;
   activo: boolean;
   sugerido: number;
+  costo?: number | null; // último precio de compra
   ritmo?: string | null; // "vendés 2 por día · alcanza para 3 días"
   seTermina?: boolean; // no bajó del mínimo, pero no llega a la entrega siguiente
 };
@@ -71,6 +73,7 @@ export function PedidoProveedor({
   const [copiado, setCopiado] = useState(false);
 
   const elegidos = items.filter((p) => !fuera.has(p.id) && Number(cant[p.id]) > 0).map((p) => ({ ...p, n: Math.round(Number(cant[p.id])) }));
+  const estimado = costoPedido(elegidos);
   const texto =
     `Hola${proveedor?.contacto ? ` ${proveedor.contacto}` : ""}, te paso el pedido de ${comercio}:\n` +
     elegidos.map((p) => `• ${p.n} × ${p.nombre}${p.codigo ? ` (${p.codigo})` : ""}`).join("\n") +
@@ -97,8 +100,10 @@ export function PedidoProveedor({
   }
   function anotar(conItems: { id: number; n: number }[]) {
     const items = Object.fromEntries(conItems.map((p) => [String(p.id), p.n]));
-    guardar({ en: new Date().toISOString(), items }, () => anotarPedido(proveedor?.id ?? null, items));
+    const costo = costoPedido(conItems.map((p) => ({ n: p.n, costo: costoDe.get(p.id) }))).total;
+    guardar({ en: new Date().toISOString(), items }, () => anotarPedido(proveedor?.id ?? null, items, costo || null));
   }
+  const costoDe = new Map(items.map((p) => [p.id, p.costo]));
   function desmarcar() {
     guardar(null, () => desmarcarPedido(proveedor?.id ?? null));
   }
@@ -248,6 +253,21 @@ export function PedidoProveedor({
         aria-label="Agregar algo al mensaje"
         className="campo mt-2 py-1.5 text-xs"
       />
+
+      {elegidos.length ? (
+        <p className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+          <span className="text-marino/65">Costo estimado</span>
+          <span>
+            {estimado.total ? <b className="text-base">{plataExacta(estimado.total)}</b> : <b>Sin precios de compra</b>}
+            {estimado.sinPrecio && estimado.total ? (
+              <span className="ml-1 text-xs text-marino/60">
+                + {estimado.sinPrecio} {estimado.sinPrecio === 1 ? "producto" : "productos"} sin precio
+              </span>
+            ) : null}
+          </span>
+          <span className="w-full text-xs text-marino/55">Con el último precio que pagaste. No va en el mensaje al proveedor.</span>
+        </p>
+      ) : null}
 
       {verTexto ? <pre className="mt-2 rounded-xl bg-marino/5 p-3 font-sans text-xs whitespace-pre-wrap">{texto}</pre> : null}
 

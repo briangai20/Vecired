@@ -7,6 +7,7 @@ import { accesoPanel, puede } from "@/lib/panel/acceso";
 import { mensajeCodigo } from "@/lib/panel/codigos";
 import { limpiarFactura, type DatosFactura } from "@/lib/panel/factura";
 import type { Medio, Momento, RolTarea } from "@/lib/panel/gestion";
+import { DIAS_PEDIDO } from "@/lib/panel/pedidos";
 import type { Permiso } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import type { TablesInsert } from "@/lib/supabase/tipos";
@@ -514,7 +515,7 @@ export async function borrarVencimiento(d: FormData) {
 // ---------------------------------------------------------------------
 // Anota que se le pidió al proveedor (o "sin proveedor" con null), con cuánto
 // de cada producto. Reemplaza lo anotado antes para ese proveedor.
-export async function anotarPedido(proveedor: number | null, items: Record<number, number>): Promise<Resultado & { en?: string }> {
+export async function anotarPedido(proveedor: number | null, items: Record<number, number>, costo?: number | null): Promise<Resultado & { en?: string }> {
   const { a, supabase } = await con("productos");
   const limpio = Object.fromEntries(
     Object.entries(items)
@@ -524,17 +525,36 @@ export async function anotarPedido(proveedor: number | null, items: Record<numbe
       .map(([id, n]) => [String(id), n]),
   );
   const en = new Date().toISOString();
-  const { error } = await supabase
+  const costo_estimado = costo != null && Number.isFinite(costo) && costo > 0 ? Math.round(costo * 100) / 100 : null;
+  const op = proveedor == null ? "is" : "eq";
+  // El que quedó abierto de hace más de 3 semanas va al historial como "no llegó".
+  await supabase
     .from("pedidos_proveedor")
-    .upsert({ comercio_id: a.comercio.id, proveedor_id: proveedor, items: limpio, creado_en: en }, { onConflict: "comercio_id,proveedor_id" });
-  if (error) return { error: motivo(error, "anotar el pedido") };
+    .update({ estado: "vencido" })
+    .eq("comercio_id", a.comercio.id)
+    .filter("proveedor_id", op, proveedor)
+    .eq("estado", "pedido")
+    .lt("creado_en", new Date(Date.now() - DIAS_PEDIDO * 86_400_000).toISOString());
+  // Si hay uno abierto se reemplaza (se pidió de nuevo); si no, uno nuevo.
+  const { data: cambiado, error: e1 } = await supabase
+    .from("pedidos_proveedor")
+    .update({ items: limpio, creado_en: en, costo_estimado })
+    .eq("comercio_id", a.comercio.id)
+    .filter("proveedor_id", op, proveedor)
+    .eq("estado", "pedido")
+    .select("id");
+  if (e1) return { error: motivo(e1, "anotar el pedido") };
+  if (!cambiado?.length) {
+    const { error } = await supabase.from("pedidos_proveedor").insert({ comercio_id: a.comercio.id, proveedor_id: proveedor, items: limpio, creado_en: en, costo_estimado });
+    if (error) return { error: motivo(error, "anotar el pedido") };
+  }
   refresh();
   return { ok: "Anotado", en };
 }
 
 export async function desmarcarPedido(proveedor: number | null): Promise<Resultado> {
   const { a, supabase } = await con("productos");
-  const q = supabase.from("pedidos_proveedor").delete().eq("comercio_id", a.comercio.id);
+  const q = supabase.from("pedidos_proveedor").delete().eq("comercio_id", a.comercio.id).eq("estado", "pedido");
   const { error } = await (proveedor == null ? q.is("proveedor_id", null) : q.eq("proveedor_id", proveedor));
   if (error) return { error: motivo(error, "desmarcar el pedido") };
   refresh();
