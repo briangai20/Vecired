@@ -101,7 +101,31 @@ export default function PaginaTerminos() {
         </ul>
       </Seccion>
 
-      <Seccion titulo="6. Reseñas">
+      <Seccion titulo="6. Datos de clientes y proveedores del comercio">
+        <p>
+          Si usás las herramientas de gestión, sos responsable de los datos personales que vos y tu equipo cargan. Te comprometés
+          a:
+        </p>
+        <ul>
+          <li>cargar solo los datos necesarios y avisarles a esas personas para qué los usás;</li>
+          <li>no anotar datos sensibles, como salud o religión;</li>
+          <li>usarlos solo para atender a esas personas y responder sus pedidos de acceso, corrección o borrado;</li>
+          <li>darle acceso solo a quien lo necesite.</li>
+        </ul>
+        <p>VeciRed se compromete a:</p>
+        <ul>
+          <li>tratar esos datos solo según tus instrucciones y para prestarte el servicio;</li>
+          <li>
+            no cederlos a nadie, salvo obligación legal; los proveedores técnicos que nombra la{" "}
+            <Link href="/privacidad">política de privacidad</Link> los procesan solo para prestarnos su servicio;
+          </li>
+          <li>mantenerlos confidenciales y aplicar las medidas de seguridad que exige la Ley 25.326;</li>
+          <li>avisarte si un problema de seguridad los afecta;</li>
+          <li>borrarlos cuando termine el servicio, salvo lo que la ley obligue a conservar.</li>
+        </ul>
+      </Seccion>
+
+      <Seccion titulo="7. Reseñas">
         <p>
           Después de retirar una reserva podés dejar una reseña del comercio. Tiene que ser sobre tu experiencia real, sin
           insultos, datos personales de terceros ni publicidad. Podemos quitar las reseñas que no cumplan estas reglas. Junto a
@@ -109,7 +133,7 @@ export default function PaginaTerminos() {
         </p>
       </Seccion>
 
-      <Seccion titulo="7. Qué no está permitido">
+      <Seccion titulo="8. Qué no está permitido">
         <ul>
           <li>Usar VeciRed para engañar, estafar o molestar a otras personas.</li>
           <li>Hacer reservas falsas o publicar información falsa.</li>
@@ -119,7 +143,7 @@ export default function PaginaTerminos() {
         <p>Si no se cumplen estos términos, podemos suspender o dar de baja la cuenta o el comercio.</p>
       </Seccion>
 
-      <Seccion titulo="8. Responsabilidad">
+      <Seccion titulo="9. Responsabilidad">
         <p>
           VeciRed es un intermediario: no es parte de la venta y no garantiza que el comercio tenga el producto, ni su calidad o
           precio. Igualmente, si tenés un problema con un comercio, escribinos y vamos a intentar ayudarte.
@@ -130,21 +154,21 @@ export default function PaginaTerminos() {
         </p>
       </Seccion>
 
-      <Seccion titulo="9. Propiedad intelectual">
+      <Seccion titulo="10. Propiedad intelectual">
         <p>
           La marca VeciRed, el diseño y el software de la app son de su titular. El contenido que cargan los comercios y las
           reseñas siguen siendo de quienes los publicaron.
         </p>
       </Seccion>
 
-      <Seccion titulo="10. Cambios en estos términos">
+      <Seccion titulo="11. Cambios en estos términos">
         <p>
           Podemos actualizar estos términos. Si el cambio es importante, te vamos a avisar por mail o en la app antes de que entre
           en vigencia. Si seguís usando VeciRed después, se entiende que aceptás la nueva versión.
         </p>
       </Seccion>
 
-      <Seccion titulo="11. Ley aplicable">
+      <Seccion titulo="12. Ley aplicable">
         <p>
           Estos términos se rigen por las leyes de la República Argentina. Si sos consumidor, son competentes los tribunales de tu
           domicilio. También podés hacer reclamos ante la autoridad de defensa del consumidor de tu jurisdicción.

@@ -53,6 +53,19 @@ export default function PaginaPrivacidad() {
             foto del local, que solo ve el equipo de VeciRed.
           </li>
           <li>
+            <strong>Si trabajás en un comercio:</strong> tu rol, tus permisos, el mail al que te invitaron y qué ventas, cobros o
+            cambios registraste.
+          </li>
+          <li>
+            <strong>Si sos cliente de un comercio que usa VeciRed para su gestión:</strong> lo que el comercio anote para
+            atenderte, aunque no tengas cuenta. Puede ser tu nombre, teléfono, DNI o CUIT, tus compras, pagos y fiado, una nota y,
+            si hacés un pedido, los productos, la forma de pago y la dirección de entrega.
+          </li>
+          <li>
+            <strong>Si sos proveedor de un comercio:</strong> nombre, razón social, CUIT, contacto, WhatsApp, mail, dirección, días
+            de visita y notas.
+          </li>
+          <li>
             <strong>Tu ubicación:</strong> solo si tocás “Usar mi ubicación”, para mostrarte los comercios más cercanos. No la
             guardamos en tu cuenta. Podés buscar por zona sin compartirla.
           </li>
@@ -67,7 +80,23 @@ export default function PaginaPrivacidad() {
         </ul>
       </Seccion>
 
-      <Seccion titulo="3. Para qué los usamos">
+      <Seccion titulo="3. Datos que cargan los comercios">
+        <p>
+          Cada comercio decide qué datos de sus clientes y proveedores carga y para qué, y es el responsable de esos datos.
+          VeciRed los guarda y procesa por cuenta del comercio, solo para que funcionen sus herramientas de gestión. No los usamos
+          para otra cosa ni se los mostramos a otros comercios.
+        </p>
+        <p>
+          Los ven el comercio y las personas de su equipo, según sus permisos. Si el comercio abre una dirección en el mapa o te
+          escribe por WhatsApp, ese dato pasa por Google Maps o WhatsApp, que tienen sus propias políticas.
+        </p>
+        <p>
+          Para ver, corregir o borrar esos datos, pedíselo al comercio. También podés escribirnos a {MAIL_CONTACTO} y nos ocupamos
+          de que tu pedido le llegue y se resuelva.
+        </p>
+      </Seccion>
+
+      <Seccion titulo="4. Para qué los usamos">
         <ul>
           <li>Crear y mantener tu cuenta y dejarte ingresar.</li>
           <li>Que puedas buscar productos, reservarlos y seguir tus reservas.</li>
@@ -82,7 +111,7 @@ export default function PaginaPrivacidad() {
         <p>No vendemos tus datos ni los usamos para publicidad de terceros.</p>
       </Seccion>
 
-      <Seccion titulo="4. Con quién los compartimos">
+      <Seccion titulo="5. Con quién los compartimos">
         <ul>
           <li>
             <strong>Con el comercio donde reservás:</strong> ve tu nombre, tu teléfono si lo cargaste y los datos de la reserva,
@@ -101,7 +130,7 @@ export default function PaginaPrivacidad() {
         </ul>
       </Seccion>
 
-      <Seccion titulo="5. Dónde se guardan">
+      <Seccion titulo="6. Dónde se guardan">
         <p>
           Los datos se guardan en servidores de Supabase y Vercel ubicados en Estados Unidos, y los mails salen por servidores de
           Resend en Brasil. Al usar VeciRed aceptás esta transferencia internacional. Elegimos proveedores que aplican medidas de seguridad adecuadas, como cifrado de las
@@ -109,21 +138,26 @@ export default function PaginaPrivacidad() {
         </p>
       </Seccion>
 
-      <Seccion titulo="6. Cookies">
+      <Seccion titulo="7. Cookies">
         <p>
           Usamos solo las cookies necesarias para mantener tu sesión iniciada. No usamos cookies de publicidad ni de
           seguimiento.
         </p>
       </Seccion>
 
-      <Seccion titulo="7. Cuánto tiempo los guardamos">
+      <Seccion titulo="8. Cuánto tiempo los guardamos">
         <p>
           Guardamos tus datos mientras tengas la cuenta. Si la das de baja, los borramos, salvo lo que la ley nos obligue a
-          conservar o lo necesario para resolver un reclamo pendiente. Las reseñas pueden quedar publicadas sin tu nombre.
+          conservar o lo necesario para resolver un reclamo pendiente. También se borran las reseñas que escribiste.
+        </p>
+        <p>
+          En los pedidos para llevar y con envío, el teléfono, la dirección y la nota se borran solos a los 90 días de entregado o
+          cancelado el pedido. Quedan el nombre, los productos y el importe. Los demás datos que carga un comercio se guardan
+          hasta que los borre o se elimine la cuenta de su dueño, salvo lo que la ley obligue a conservar.
         </p>
       </Seccion>
 
-      <Seccion titulo="8. Tus derechos">
+      <Seccion titulo="9. Tus derechos">
         <p>
           Podés borrar tu cuenta y tus datos cuando quieras desde <Link href="/cuenta">Mi perfil</Link>. También podés pedir
           ver, corregir, actualizar o borrar tus datos escribiéndonos a {MAIL_CONTACTO} desde el mail de tu cuenta.
@@ -142,7 +176,7 @@ export default function PaginaPrivacidad() {
         </p>
       </Seccion>
 
-      <Seccion titulo="9. Seguridad">
+      <Seccion titulo="10. Seguridad">
         <p>
           Las comunicaciones con VeciRed viajan cifradas, las contraseñas se guardan cifradas y cada persona solo puede ver los
           datos que le corresponden. Ningún sistema es infalible: si detectamos un problema de seguridad que afecte tus datos, te
@@ -150,11 +184,11 @@ export default function PaginaPrivacidad() {
         </p>
       </Seccion>
 
-      <Seccion titulo="10. Menores de edad">
+      <Seccion titulo="11. Menores de edad">
         <p>VeciRed es para mayores de 18 años. Si sabemos que una cuenta es de un menor, la damos de baja.</p>
       </Seccion>
 
-      <Seccion titulo="11. Cambios en esta política">
+      <Seccion titulo="12. Cambios en esta política">
         <p>
           Si cambiamos esta política te vamos a avisar por mail o en la app antes de que el cambio entre en vigencia. Arriba de
           todo está la fecha de la última versión.
