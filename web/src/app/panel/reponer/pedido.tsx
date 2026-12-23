@@ -10,7 +10,7 @@ import { plataExacta } from "@/lib/formato";
 import { costoPedido, cuandoPedido, pedidoVigente, type PedidoAnotado } from "@/lib/panel/pedidos";
 import { anotarPedido, desmarcarPedido } from "../gestion-acciones";
 import { ElegirProveedor, type Proveedor } from "./elegir-proveedor";
-import { ajustar, cantidadDe, textoCantidad, unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
+import { ajustar, cantidadDe, redondear3, textoCantidad, unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
 
 export type ItemPedido = {
   id: number;
@@ -19,6 +19,8 @@ export type ItemPedido = {
   unidad: string;
   stock: number;
   minimo: number | null;
+  maximo?: number | null; // hasta cuánto quiere tener
+  quedaCorto?: boolean; // ni con el máximo llega a la entrega siguiente
   activo: boolean;
   sugerido: number;
   costo?: number | null; // último precio de compra
@@ -68,7 +70,9 @@ export function PedidoProveedor({
   const [errorPedido, setErrorPedido] = useState<string | null>(null);
   const [, empezar] = useTransition();
   const pedido = pedidoVigente(cambio ? cambio.p : pedidoGuardado, ultimaCompra);
-  const [cant, setCant] = useState<Record<number, string>>(() => Object.fromEntries(items.map((p) => [p.id, String(p.sugerido)])));
+  // Lo que se cambió a mano; lo demás sigue a la sugerencia (que cambia al guardar un mínimo o un máximo).
+  const [aMano, setCant] = useState<Record<number, string>>({});
+  const cant: Record<number, string> = Object.fromEntries(items.map((p) => [p.id, aMano[p.id] ?? String(p.sugerido)]));
   const [fuera, setFuera] = useState<Set<number>>(new Set());
   const [nota, setNota] = useState("");
   const [verTexto, setVerTexto] = useState(false);
@@ -121,7 +125,8 @@ export function PedidoProveedor({
 
   function sumar(p: ItemCatalogo) {
     setSumados((s) => [...s, p]);
-    setCant((c) => ({ ...c, [p.id]: String(p.sugerido) }));
+    // Si ya está en su máximo se sugiere 0, pero si lo suma a mano es porque lo quiere.
+    setCant((c) => ({ ...c, [p.id]: String(p.sugerido || (vaSuelto(p.unidad) ? 0.5 : 1)) }));
     setFuera((f) => {
       const n = new Set(f);
       n.delete(p.id);
@@ -186,6 +191,7 @@ export function PedidoProveedor({
                 <p className={`truncate font-semibold ${sale ? "" : "line-through"}`}>{p.nombre}</p>
                 <p className="text-xs text-marino/60">
                   {p.stock <= 0 ? <b className="text-[#c92a2a]">Sin stock</b> : `Quedan ${textoCantidad(p.stock, p.unidad)}`} · {p.minimo != null ? `mínimo ${textoCantidad(p.minimo, p.unidad)}` : "sin mínimo"}
+                  {p.maximo != null ? ` · máximo ${textoCantidad(p.maximo, p.unidad)}` : ""}
                   {p.activo ? "" : " · oculto en la web"}
                   {pedido?.items[p.id] ? <b className="text-[#15803d]"> · pedido: {textoCantidad(pedido.items[p.id], p.unidad)}</b> : null}
                 </p>
@@ -195,6 +201,11 @@ export function PedidoProveedor({
                     {p.seTermina && p.ritmo ? " · " : null}
                     {p.ritmo}
                   </p>
+                ) : null}
+                {p.maximo != null && sale && redondear3(Math.max(p.stock, 0) + (Number(cant[p.id]) || 0)) > p.maximo ? (
+                  <p className="text-xs font-semibold text-[#b45309]">Con esto pasás tu máximo de {textoCantidad(p.maximo, p.unidad)}.</p>
+                ) : p.quedaCorto ? (
+                  <p className="text-xs text-[#b45309]">Tu máximo no alcanza hasta la próxima entrega: quizás te convenga subirlo.</p>
                 ) : null}
                 {!proveedor && bajos.some((b) => b.id === p.id) ? (
                   <ElegirProveedor className="mt-1" productos={[p.id]} proveedores={proveedores} etiqueta={`Proveedor de ${p.nombre}`} />

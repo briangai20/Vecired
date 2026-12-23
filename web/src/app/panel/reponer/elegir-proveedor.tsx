@@ -125,7 +125,7 @@ export function ElegirProveedor({
             else elegir(v ? Number(v) : null);
           }}
           aria-label={etiqueta}
-          className={`campo w-48 py-1.5 text-sm ${valor ? "" : "text-marino/60"} ${alCambiar && valor !== (actual == null ? "" : String(actual)) ? "ring-2 ring-naranja-vivo" : ""}`}
+          className={`campo w-48 max-w-full py-1.5 text-sm ${valor ? "" : "text-marino/60"} ${alCambiar && valor !== (actual == null ? "" : String(actual)) ? "ring-2 ring-naranja-vivo" : ""}`}
         >
           <option value="">{varios ? "Elegí el proveedor…" : "Sin proveedor"}</option>
           {todos.map((p) => (

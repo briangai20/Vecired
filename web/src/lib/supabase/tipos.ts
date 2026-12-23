@@ -577,6 +577,7 @@ export type Database = {
           semaforo: Database["public"]["Enums"]["semaforo"] | null
           stock: number | null
           stock_minimo: number | null
+          stock_maximo: number | null
           proveedor_id: number | null
           unidad: "unidad" | "kg" | "metro" | "litro"
         }
@@ -601,6 +602,7 @@ export type Database = {
           semaforo?: Database["public"]["Enums"]["semaforo"] | null
           stock?: number | null
           stock_minimo?: number | null
+          stock_maximo?: number | null
           proveedor_id?: number | null
           unidad?: "unidad" | "kg" | "metro" | "litro"
         }
@@ -625,6 +627,7 @@ export type Database = {
           semaforo?: Database["public"]["Enums"]["semaforo"] | null
           stock?: number | null
           stock_minimo?: number | null
+          stock_maximo?: number | null
           proveedor_id?: number | null
           unidad?: "unidad" | "kg" | "metro" | "litro"
         }

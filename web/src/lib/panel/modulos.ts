@@ -34,6 +34,7 @@ export const MODULOS: Modulo[] = [
   { id: "listas", nombre: "Listas de precios", detalle: "Precio mayorista o especial para algunos clientes.", icono: "plata", secciones: ["listas"], rubros: ["ferreteria", "merceria"] },
   { id: "clientes", nombre: "Clientes y fiado", detalle: "Tus clientes, lo que te deben y sus pagos.", icono: "fiado", secciones: ["clientes"], rubros: TODOS },
   { id: "compras", nombre: "Compras y qué reponer", detalle: "Proveedores, compras con su costo, pedidos y aviso de lo que se termina.", icono: "camion", secciones: ["compras", "reponer"], rubros: TODOS },
+  { id: "maximo", nombre: "Stock máximo", detalle: "Un tope por producto en Qué reponer, para no comprar de más. Se usa junto con Compras y qué reponer.", icono: "alerta", secciones: [], rubros: ["almacen", "mascotas"], desde: "2026-12-23T15:28:00-03:00" },
   { id: "vencimientos", nombre: "Vencimientos", detalle: "Aviso de lo que está por vencer, para venderlo antes.", icono: "calendario", secciones: ["vencimientos"], rubros: ["almacen", "mascotas"] },
   { id: "perdidas", nombre: "Roturas y pérdidas", detalle: "Lo que se rompe, falta o se usa en el local, y cuánta plata es.", icono: "alerta", secciones: ["perdidas"], rubros: ["almacen", "mascotas"] },
   { id: "tareas", nombre: "Tareas del día", detalle: "Una lista para el equipo, con quién hizo cada cosa.", icono: "tilde", secciones: ["tareas"], rubros: [] },

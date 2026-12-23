@@ -235,7 +235,7 @@ function leerProducto(d: FormData) {
 const errorProducto = (e: { message: string; code?: string }) =>
   mensajeCodigo(e.message) ??
   (e.message.includes("productos_stock_entero")
-    ? "Para venderlo por unidad, el stock y el mínimo tienen que ser números enteros. Corregí el mínimo en Qué reponer y probá de nuevo."
+    ? "Para venderlo por unidad, el stock, el mínimo y el máximo tienen que ser números enteros. Corregilos en Qué reponer y probá de nuevo."
     : null) ??
   (e.code === "P0001" ? e.message : "No pudimos guardar el producto. Probá de nuevo.");
 

@@ -22,18 +22,40 @@ export type Plan = {
   cubrir: number; // días que tiene que cubrir el pedido
   sugerido: number; // cuánto pedir
   seTermina: boolean; // se termina (o baja del mínimo) antes de la entrega siguiente
+  tope: number | null; // el máximo que se tuvo en cuenta
+  quedaCorto: boolean; // ni llegando al máximo alcanza hasta la entrega siguiente
 };
 
+// El máximo sirve si supera al mínimo; si no, no se usa (se avisa al cargarlo).
+export const topeDe = (minimo: number | null, maximo: number | null | undefined) => (maximo != null && maximo > (minimo ?? 0) ? maximo : null);
+
+// Lo que sobra por encima del máximo.
+export const deMas = (stock: number, minimo: number | null, maximo: number | null | undefined) => {
+  const tope = topeDe(minimo, maximo);
+  return tope == null ? 0 : Math.max(0, redondear3(stock - tope));
+};
+
+// Mínimo y máximo según lo que se vende: una semana y tres semanas de venta.
+export function sugerirNiveles(vendido30: number, unidad?: string) {
+  const semana = (vendido30 / 30) * 7;
+  const minimo = vaSuelto(unidad) ? Math.max(0.5, Math.ceil(redondear3(semana * 2)) / 2) : Math.max(1, Math.ceil(redondear3(semana)));
+  const maximo = vaSuelto(unidad) ? Math.max(minimo + 0.5, Math.ceil(redondear3(semana * 6)) / 2) : Math.max(minimo + 1, Math.ceil(redondear3(semana * 3)));
+  return { minimo, maximo };
+}
+
 // stock y mínimo del producto, lo vendido en 30 días y las visitas del proveedor.
-export function planReposicion(p: { stock: number; minimo: number | null; vendido30: number; unidad?: string }, v: { siguiente: number }): Plan {
+export function planReposicion(p: { stock: number; minimo: number | null; maximo?: number | null; vendido30: number; unidad?: string }, v: { siguiente: number }): Plan {
   const stock = Math.max(p.stock, 0);
   const porDia = p.vendido30 > 0 ? p.vendido30 / 30 : 0;
   const cubrir = Math.max(v.siguiente, 1);
+  // Con un máximo, nunca más de lo que falta para llegar a él.
+  const tope = topeDe(p.minimo, p.maximo);
+  const lugar = tope == null ? Infinity : Math.max(0, redondear3(tope - stock));
   // Por peso se pide redondeando para arriba al medio kilo; por unidad, enteros.
-  const pedir = (n: number) => (vaSuelto(p.unidad) ? Math.max(Math.ceil(redondear3(n) * 2) / 2, 0.5) : Math.max(Math.ceil(n), 1));
+  const pedir = (n: number) => Math.min(lugar, vaSuelto(p.unidad) ? Math.max(Math.ceil(redondear3(n) * 2) / 2, 0.5) : Math.max(Math.ceil(n), 1));
   if (!porDia) {
-    // Sin ventas en el local: como siempre, hasta el doble del mínimo.
-    return { porDia: 0, duraDias: null, cubrir, sugerido: pedir((p.minimo ?? 0) * 2 - stock), seTermina: false };
+    // Sin ventas en el local: hasta el máximo o, si no tiene, el doble del mínimo.
+    return { porDia: 0, duraDias: null, cubrir, sugerido: pedir((tope ?? (p.minimo ?? 0) * 2) - stock), seTermina: false, tope, quedaCorto: false };
   }
   // Lo que se va a vender hasta que llegue la entrega siguiente, más un
   // resto de seguridad: el mínimo, o dos días de venta si no tiene.
@@ -44,7 +66,10 @@ export function planReposicion(p: { stock: number; minimo: number | null; vendid
     duraDias: Math.floor(stock / porDia),
     cubrir,
     sugerido: pedir(necesita - stock),
-    seTermina: stock - porDia * cubrir < seguridad,
+    // Si ya está en el máximo no hay nada para pedir.
+    seTermina: lugar > 0 && stock - porDia * cubrir < seguridad,
+    tope,
+    quedaCorto: tope != null && tope < redondear3(porDia * cubrir),
   };
 }
 

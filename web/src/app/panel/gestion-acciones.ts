@@ -192,7 +192,7 @@ export async function minimoParaTodos(_: Resultado, d: FormData): Promise<Result
 
 // "Guardar cambios" de la lista de mínimos y proveedores: todo junto, recién
 // cuando el comerciante lo confirma.
-export async function guardarCambiosReponer(cambios: { id: number; minimo?: number | null; proveedor?: number | null }[]): Promise<Resultado> {
+export async function guardarCambiosReponer(cambios: { id: number; minimo?: number | null; maximo?: number | null; proveedor?: number | null }[]): Promise<Resultado> {
   const { a, supabase } = await con("productos");
   const lista = (Array.isArray(cambios) ? cambios : []).filter((c) => Number.isInteger(c?.id) && c.id > 0).slice(0, 3000);
   if (!lista.length) return { error: "No hay cambios para guardar." };
@@ -202,10 +202,11 @@ export async function guardarCambiosReponer(cambios: { id: number; minimo?: numb
     if ((data ?? []).length !== provs.length) return { error: "Algún proveedor ya no está. Recargá la página." };
   }
   // Se agrupan los cambios iguales para guardarlos de a muchos.
-  const grupos = new Map<string, { datos: { stock_minimo?: number | null; proveedor_id?: number | null }; ids: number[] }>();
+  const grupos = new Map<string, { datos: { stock_minimo?: number | null; stock_maximo?: number | null; proveedor_id?: number | null }; ids: number[] }>();
   for (const c of lista) {
-    const datos: { stock_minimo?: number | null; proveedor_id?: number | null } = {};
+    const datos: { stock_minimo?: number | null; stock_maximo?: number | null; proveedor_id?: number | null } = {};
     if ("minimo" in c) datos.stock_minimo = c.minimo == null || !Number.isFinite(c.minimo) ? null : limpiarCantidad(c.minimo, 99999, 0);
+    if ("maximo" in c) datos.stock_maximo = c.maximo == null || !Number.isFinite(c.maximo) ? null : limpiarCantidad(c.maximo, 99999, 0);
     if ("proveedor" in c) datos.proveedor_id = c.proveedor ?? null;
     if (!Object.keys(datos).length) continue;
     const clave = JSON.stringify(datos);

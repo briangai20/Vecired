@@ -7,25 +7,24 @@ import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
 import { guardarCambiosReponer } from "../gestion-acciones";
 import { ElegirProveedor, type Proveedor } from "./elegir-proveedor";
 import { ajustar, textoCantidad, vaSuelto } from "@/lib/panel/peso";
+import { sugerirNiveles, topeDe } from "@/lib/panel/reposicion";
 
-type Fila = { id: number; nombre: string; unidad: string; stock: number; minimo: number | null; proveedor: number | null; vendido30?: number };
-type Cambio = { minimo?: number | null; proveedor?: number | null };
+type Fila = { id: number; nombre: string; unidad: string; stock: number; minimo: number | null; maximo: number | null; proveedor: number | null; vendido30?: number };
+type Cambio = { minimo?: number | null; maximo?: number | null; proveedor?: number | null };
 
 const POR_TANDA = 30;
 
-// Mínimo sugerido según lo que se vende: lo de una semana (al menos 1).
-export const minimoSegunVentas = (vendido30: number) => Math.max(1, Math.ceil((vendido30 / 30) * 7));
-
-// Todos los productos con cantidad exacta: mínimo y proveedor. Los cambios
+// Todos los productos con cantidad exacta: mínimo, máximo (si lo usa) y proveedor. Los cambios
 // quedan marcados y recién se guardan con "Guardar cambios" (o se descartan).
 // Para muchos de una vez: tildarlos y elegir el proveedor o el mínimo arriba.
-export function ListaMinimos({ productos, proveedores }: { productos: Fila[]; proveedores: Proveedor[] }) {
+export function ListaMinimos({ productos, proveedores, conMaximo }: { productos: Fila[]; proveedores: Proveedor[]; conMaximo: boolean }) {
   const [busca, setBusca] = useState("");
   const [sinMinimo, setSinMinimo] = useState(false);
   const [sinProveedor, setSinProveedor] = useState(false);
   const [elegidos, setElegidos] = useState<Set<number>>(new Set());
   const [cambios, setCambios] = useState<Map<number, Cambio>>(new Map());
   const [minimoVarios, setMinimoVarios] = useState("");
+  const [maximoVarios, setMaximoVarios] = useState("");
   const [cuantos, setCuantos] = useState(POR_TANDA);
   const [aviso, setAviso] = useState<{ ok?: string; error?: string } | null>(null);
   const [guardando, empezar] = useTransition();
@@ -50,10 +49,11 @@ export function ListaMinimos({ productos, proveedores }: { productos: Fila[]; pr
       const o = original.get(id);
       const limpio: Cambio = {};
       if ("minimo" in c && c.minimo !== o?.minimo) limpio.minimo = c.minimo;
+      if ("maximo" in c && c.maximo !== o?.maximo) limpio.maximo = c.maximo;
       if ("proveedor" in c && c.proveedor !== o?.proveedor) limpio.proveedor = c.proveedor;
       return { id, ...limpio };
     })
-    .filter((c) => "minimo" in c || "proveedor" in c);
+    .filter((c) => "minimo" in c || "maximo" in c || "proveedor" in c);
 
   // Avisa antes de salir de la página con cambios sin guardar.
   useEffect(() => {
@@ -73,16 +73,22 @@ export function ListaMinimos({ productos, proveedores }: { productos: Fila[]; pr
   }
   const valor = (p: Fila) => {
     const c = cambios.get(p.id);
-    return { minimo: c && "minimo" in c ? c.minimo! : p.minimo, proveedor: c && "proveedor" in c ? c.proveedor! : p.proveedor };
+    return { minimo: c && "minimo" in c ? c.minimo! : p.minimo, maximo: c && "maximo" in c ? c.maximo! : p.maximo, proveedor: c && "proveedor" in c ? c.proveedor! : p.proveedor };
   };
 
-  // Mínimo de cada uno = lo que vende en una semana (los elegidos, o los de la lista).
+  // Un máximo que no supera al mínimo no sirve de tope.
+  const alReves = (v: { minimo: number | null; maximo: number | null }) => conMaximo && v.maximo != null && topeDe(v.minimo, v.maximo) == null;
+
+  // Mínimo = lo que vende en una semana; máximo = tres semanas (los elegidos, o los de la lista).
   function sugerir() {
     const base = (tildados.length ? productos.filter((p) => elegidos.has(p.id)) : lista).filter((p) => (p.vendido30 ?? 0) > 0);
     setAviso(base.length ? null : { error: "Esos productos no tuvieron ventas en los últimos 30 días." });
     setCambios((m) => {
       const n = new Map(m);
-      for (const p of base) n.set(p.id, { ...n.get(p.id), minimo: vaSuelto(p.unidad) ? Math.max(0.5, Math.ceil(((p.vendido30 ?? 0) / 30) * 14) / 2) : minimoSegunVentas(p.vendido30 ?? 0) });
+      for (const p of base) {
+        const s = sugerirNiveles(p.vendido30 ?? 0, p.unidad);
+        n.set(p.id, { ...n.get(p.id), minimo: s.minimo, ...(conMaximo ? { maximo: s.maximo } : {}) });
+      }
       return n;
     });
   }
@@ -98,6 +104,8 @@ export function ListaMinimos({ productos, proveedores }: { productos: Fila[]; pr
 
   function guardar() {
     if (!pendientes.length) return;
+    const mal = pendientes.map((c) => original.get(c.id)).find((p) => p && alReves(valor(p)));
+    if (mal) return setAviso({ error: `${mal.nombre}: el máximo tiene que ser más que el mínimo.` });
     empezar(async () => {
       try {
         const r = await conCodigo(() => guardarCambiosReponer(pendientes));
@@ -138,9 +146,9 @@ export function ListaMinimos({ productos, proveedores }: { productos: Fila[]; pr
             type="button"
             onClick={sugerir}
             className="rounded-lg border border-marino/20 px-3 py-1.5 text-xs font-semibold hover:bg-marino/5"
-            title="Mínimo = lo que vendés en una semana (según los últimos 30 días)"
+            title={`Mínimo = lo que vendés en una semana${conMaximo ? "; máximo = en tres semanas" : ""} (según los últimos 30 días)`}
           >
-            ✨ Sugerir mínimos según ventas{tildados.length ? ` (${tildados.length} elegidos)` : ""}
+            ✨ Sugerir mínimos{conMaximo ? " y máximos" : ""} según ventas{tildados.length ? ` (${tildados.length} elegidos)` : ""}
           </button>
         ) : null}
       </div>
@@ -176,12 +184,21 @@ export function ListaMinimos({ productos, proveedores }: { productos: Fila[]; pr
                 Poner
               </button>
             </span>
+            {conMaximo ? (
+              <span className="flex items-center gap-1">
+                <span className="text-marino/70">Máximo:</span>
+                <input value={maximoVarios} onChange={(e) => setMaximoVarios(e.target.value.replace(/\D/g, "").slice(0, 5))} inputMode="numeric" placeholder="—" aria-label="Máximo para los elegidos" className="campo w-16 py-1.5" />
+                <button type="button" onClick={() => cambiar(tildados, { maximo: maximoVarios ? Number(maximoVarios) : null })} className="rounded-lg border border-marino/20 px-2 py-1.5 text-xs font-semibold hover:bg-marino/5">
+                  {maximoVarios ? "Poner" : "Sin tope"}
+                </button>
+              </span>
+            ) : null}
             <button type="button" onClick={() => setElegidos(new Set())} className="text-xs underline">
               Ninguno
             </button>
           </>
         ) : (
-          <span className="text-xs text-marino/60">Tildá varios productos para ponerles el mismo proveedor o el mismo mínimo de una vez.</span>
+          <span className="text-xs text-marino/60">Tildá varios productos para ponerles el mismo proveedor{conMaximo ? ", mínimo o máximo" : " o el mismo mínimo"} de una vez.</span>
         )}
       </div>
 
@@ -198,6 +215,7 @@ export function ListaMinimos({ productos, proveedores }: { productos: Fila[]; pr
                   {p.vendido30 ? ` · vendiste ${textoCantidad(p.vendido30, p.unidad)} en 30 días` : ""}
                   {p.proveedor != null && nombreDe.has(p.proveedor) ? ` · ${nombreDe.get(p.proveedor)}` : ""}
                 </span>
+                {alReves(v) ? <span className="block text-xs font-semibold text-[#b42318]">El máximo tiene que ser más que el mínimo: así no se usa.</span> : null}
               </span>
               <label className="flex items-center gap-1 text-xs">
                 Mínimo
@@ -214,6 +232,23 @@ export function ListaMinimos({ productos, proveedores }: { productos: Fila[]; pr
                   className={`campo w-20 py-1.5 ${v.minimo !== p.minimo ? "ring-2 ring-naranja-vivo" : ""}`}
                 />
               </label>
+              {conMaximo ? (
+                <label className="flex items-center gap-1 text-xs">
+                  Máximo
+                  <input
+                    type="number"
+                    inputMode={vaSuelto(p.unidad) ? "decimal" : "numeric"}
+                    step={vaSuelto(p.unidad) ? 0.5 : 1}
+                    min={0}
+                    max={99999}
+                    value={v.maximo ?? ""}
+                    onChange={(e) => cambiar([p.id], { maximo: e.target.value === "" ? null : Math.max(0, ajustar(Number(e.target.value), p.unidad)) })}
+                    placeholder="—"
+                    aria-label={`Máximo de ${p.nombre}`}
+                    className={`campo w-20 py-1.5 ${v.maximo !== p.maximo ? "ring-2 ring-naranja-vivo" : ""}`}
+                  />
+                </label>
+              ) : null}
               <ElegirProveedor productos={[p.id]} actual={p.proveedor} valor={v.proveedor} alCambiar={(id) => cambiar([p.id], { proveedor: id })} proveedores={proveedores} etiqueta={`Proveedor de ${p.nombre}`} />
             </li>
           );
@@ -227,7 +262,7 @@ export function ListaMinimos({ productos, proveedores }: { productos: Fila[]; pr
         <div className="sticky bottom-20 z-20 mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-marino px-4 py-3 text-sm text-white shadow-xl lg:bottom-4">
           {pendientes.length ? (
             <>
-              <span className="min-w-0 flex-1 font-semibold">
+              <span className="flex-1 basis-40 font-semibold">
                 {pendientes.length} {pendientes.length === 1 ? "cambio sin guardar" : "cambios sin guardar"}
               </span>
               <button type="button" onClick={() => setCambios(new Map())} disabled={guardando} className="rounded-xl border border-white/40 px-3 py-2 font-semibold hover:bg-white/10">

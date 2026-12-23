@@ -14,10 +14,10 @@ describe("mi gestión", () => {
   });
 
   it("sugiere según el rubro", () => {
-    expect(sugeridos("Kiosco", false)).toEqual(["ticket", "turnos", "peso", "redondeo", "promos", "clientes", "compras", "vencimientos", "perdidas"]);
+    expect(sugeridos("Kiosco", false)).toEqual(["ticket", "turnos", "peso", "redondeo", "promos", "clientes", "compras", "maximo", "vencimientos", "perdidas"]);
     expect(sugeridos("Ferretería", false)).toEqual(["peso", "redondeo", "listas", "clientes", "compras"]);
     expect(sugeridos("Mercería", false)).toEqual(["peso", "redondeo", "promos", "listas", "clientes", "compras"]);
-    expect(sugeridos("Mascotas", false)).toEqual(["peso", "redondeo", "promos", "clientes", "compras", "vencimientos", "perdidas"]);
+    expect(sugeridos("Mascotas", false)).toEqual(["peso", "redondeo", "promos", "clientes", "compras", "maximo", "vencimientos", "perdidas"]);
     expect(sugeridos("Juguetería", false)).toEqual(["promos", "clientes", "compras"]);
   });
 
@@ -50,11 +50,12 @@ describe("mi gestión", () => {
     expect(usaFuncion(["turnos"], "turnos")).toBe(true);
     const antes = "2026-12-23T12:00:00Z";
     const ids = (f: string[] | null, cuando: string | null, rubro: string) => novedades(f, cuando, rubro, false).map((m) => m.id);
-    expect(ids(["ticket"], antes, "Kiosco")).toEqual(["turnos", "peso", "redondeo"]);
-    expect(ids(["turnos", "peso", "redondeo"], antes, "Kiosco")).toEqual([]);
-    expect(ids(["ticket"], "2026-12-23T16:32:00Z", "Kiosco")).toEqual(["peso", "redondeo"]);
-    expect(ids(["ticket"], "2026-12-23T16:44:00Z", "Kiosco")).toEqual(["redondeo"]);
-    expect(ids(["ticket"], "2026-12-23T17:09:00Z", "Kiosco")).toEqual([]);
+    expect(ids(["ticket"], antes, "Kiosco")).toEqual(["turnos", "peso", "redondeo", "maximo"]);
+    expect(ids(["turnos", "peso", "redondeo", "maximo"], antes, "Kiosco")).toEqual([]);
+    expect(ids(["ticket"], "2026-12-23T16:32:00Z", "Kiosco")).toEqual(["peso", "redondeo", "maximo"]);
+    expect(ids(["ticket"], "2026-12-23T16:44:00Z", "Kiosco")).toEqual(["redondeo", "maximo"]);
+    expect(ids(["ticket"], "2026-12-23T17:09:00Z", "Kiosco")).toEqual(["maximo"]);
+    expect(ids(["ticket"], "2026-12-23T18:29:00Z", "Kiosco")).toEqual([]);
     expect(ids(["ticket"], antes, "Ferretería")).toEqual(["peso", "redondeo"]);
     expect(ids(["ticket"], antes, "Librería")).toEqual([]);
     expect(ids(null, null, "Kiosco")).toEqual([]);

@@ -5,7 +5,8 @@ import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { ultimosCostos } from "@/lib/panel/consultas";
 import { hayQueReponer, hoyAR, textoDias } from "@/lib/panel/gestion";
-import { planReposicion, textoDura, textoRitmo, visitas } from "@/lib/panel/reposicion";
+import { plata } from "@/lib/formato";
+import { deMas, planReposicion, textoDura, textoRitmo, visitas } from "@/lib/panel/reposicion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
@@ -28,7 +29,7 @@ export default async function PaginaReponer() {
   const supabase = await supabaseServidor();
   const hace30 = new Date(new Date(`${hoyAR().fecha}T00:00:00-03:00`).getTime() - 30 * 86_400_000).toISOString();
   const [{ data: productos }, { data: proveedores }, { data: compras }, { data: pedidos }, { data: vendidos }, { data: retiradas }, costos, { data: usados }, { data: recetas }] = await Promise.all([
-    paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, unidad, modo, proveedor_id, activo").eq("comercio_id", a.comercio.id).eq("modo", "exacto").order("nombre").range(d, h)),
+    paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, stock_maximo, unidad, modo, proveedor_id, activo").eq("comercio_id", a.comercio.id).eq("modo", "exacto").order("nombre").range(d, h)),
     supabase.from("proveedores").select("id, nombre, contacto, whatsapp, dias").eq("comercio_id", a.comercio.id).order("nombre"),
     // La última compra de cada proveedor: al cargarla se borra el "Ya lo pedí".
     supabase.from("compras").select("proveedor_id, creada_en").eq("comercio_id", a.comercio.id).order("creada_en", { ascending: false }).limit(300),
@@ -78,7 +79,10 @@ export default async function PaginaReponer() {
   // sugiere cuánto pedir y se avisa lo que se termina antes de la entrega.
   const visitasDe = new Map(provs.map((pv) => [pv.id, visitas(pv.dias, hoy)]));
   const sinDias = visitas([], hoy);
-  const plan = new Map(ps.map((p) => [p.id, planReposicion({ stock: p.stock ?? 0, minimo: p.stock_minimo, vendido30: vendido30.get(p.id) ?? 0, unidad: p.unidad }, (p.proveedor_id ? visitasDe.get(p.proveedor_id) : null) ?? sinDias)]));
+  // El máximo cuenta solo si el comercio usa esa función.
+  const conMaximo = usa(a, "maximo");
+  const maximoDe = (p: (typeof ps)[number]) => (conMaximo && p.stock_maximo != null ? Number(p.stock_maximo) : null);
+  const plan = new Map(ps.map((p) => [p.id, planReposicion({ stock: p.stock ?? 0, minimo: p.stock_minimo, maximo: maximoDe(p), vendido30: vendido30.get(p.id) ?? 0, unidad: p.unidad }, (p.proveedor_id ? visitasDe.get(p.proveedor_id) : null) ?? sinDias)]));
   const seElabora = new Set((recetas ?? []).map((r) => r.producto_id));
   const todosBajos = ps.filter((p) => hayQueReponer(p) || plan.get(p.id)!.seTermina);
   const bajos = todosBajos.filter((p) => !seElabora.has(p.id));
@@ -100,6 +104,8 @@ export default async function PaginaReponer() {
       unidad: p.unidad,
       stock: p.stock ?? 0,
       minimo: p.stock_minimo,
+      maximo: x.tope,
+      quedaCorto: x.quedaCorto,
       activo: p.activo,
       sugerido: x.sugerido,
       costo: costos.get(p.id) ?? null,
@@ -109,6 +115,11 @@ export default async function PaginaReponer() {
   };
   const catalogo = ps.map((p) => ({ ...item(p), proveedor: p.proveedor_id }));
   const listaProveedores = provs.map((pv) => ({ id: pv.id, nombre: pv.nombre }));
+  const sobran = ps
+    .map((p) => ({ id: p.id, nombre: p.nombre, unidad: p.unidad, stock: p.stock ?? 0, sobra: deMas(p.stock ?? 0, p.stock_minimo, maximoDe(p)), plata: (costos.get(p.id) ?? 0) * deMas(p.stock ?? 0, p.stock_minimo, maximoDe(p)) }))
+    .filter((p) => p.sobra > 0)
+    .sort((x, y) => y.plata - x.plata || x.nombre.localeCompare(y.nombre, "es"));
+  const plataDeMas = sobran.reduce((n, p) => n + p.plata, 0);
   const sinMinimo = ps.filter((p) => p.stock_minimo == null).length;
 
   return (
@@ -212,15 +223,39 @@ export default async function PaginaReponer() {
         </div>
       )}
 
+      {sobran.length ? (
+        <details className="caja mt-5 p-4 sm:p-5">
+          <summary className="cursor-pointer text-base font-bold">
+            Pasados del máximo ({sobran.length}){plataDeMas ? ` · ${plata(plataDeMas)} de más` : ""}
+          </summary>
+          <p className="mt-1 text-sm text-marino/65">Tenés más de lo que te pusiste como tope: por ahora no hace falta comprarlos.</p>
+          <ul className="mt-2 divide-y divide-marino/10 text-sm">
+            {sobran.slice(0, 50).map((p) => (
+              <li key={p.id} className="flex items-start justify-between gap-3 py-2">
+                <span className="min-w-0">
+                  <b className="break-words">{p.nombre}</b>
+                  <span className="block text-xs text-marino/60">hay {textoCantidad(p.stock, p.unidad)}</span>
+                </span>
+                <span className="shrink-0 text-xs font-semibold">
+                  {textoCantidad(p.sobra, p.unidad)} de más{p.plata ? ` · ${plata(p.plata)}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {sobran.length > 50 ? <p className="mt-2 text-xs text-marino/60">Y {sobran.length - 50} más.</p> : null}
+        </details>
+      ) : null}
+
       {ps.length ? (
         <details className="caja mt-5 p-4 sm:p-5" open={sinMinimo === ps.length}>
-          <summary className="cursor-pointer text-base font-bold">Mínimos y proveedores de cada producto</summary>
+          <summary className="cursor-pointer text-base font-bold">{conMaximo ? "Mínimos, máximos" : "Mínimos"} y proveedores de cada producto</summary>
           <p className="mt-1 text-sm text-marino/65">
-            El mínimo es la cantidad con la que querés que te avisemos. El proveedor sirve para armar el pedido. Lo que cambies queda marcado y se guarda recién cuando tocás “Guardar cambios”.
+            El mínimo es la cantidad con la que querés que te avisemos.{conMaximo ? " El máximo es hasta cuánto querés tener: nunca te sugerimos pedir más que eso (vacío, sin tope)." : ""} El proveedor sirve para armar el pedido. Lo que cambies queda marcado y se guarda recién cuando tocás “Guardar cambios”.
           </p>
           <ListaMinimos
-            productos={ps.map((p) => ({ id: p.id, nombre: p.nombre, unidad: p.unidad, stock: p.stock ?? 0, minimo: p.stock_minimo, proveedor: p.proveedor_id, vendido30: vendido30.get(p.id) ?? 0 }))}
+            productos={ps.map((p) => ({ id: p.id, nombre: p.nombre, unidad: p.unidad, stock: p.stock ?? 0, minimo: p.stock_minimo, maximo: p.stock_maximo == null ? null : Number(p.stock_maximo), proveedor: p.proveedor_id, vendido30: vendido30.get(p.id) ?? 0 }))}
             proveedores={listaProveedores}
+            conMaximo={conMaximo}
           />
         </details>
       ) : null}
