@@ -1,4 +1,4 @@
-import type { ItemVenta, MedioPago } from "@/app/(sitio)/comerciante/acciones";
+import type { CobroDeEncargo, ItemVenta, MedioPago } from "@/app/(sitio)/comerciante/acciones";
 
 // Ventas cobradas sin internet: quedan guardadas en este equipo (localStorage)
 // y se mandan solas cuando vuelve la conexión (ver components/gestion/pendientes.tsx).
@@ -15,6 +15,7 @@ export type Pendiente = {
   lista?: number | null; // lista de precios con la que se cobró
   total: number;
   absorbido?: number; // lo que no se cobró: redondeo en efectivo o falta de cambio
+  encargo?: CobroDeEncargo | null; // el pedido que se cobró con esta venta
   creada: string; // cuándo se cobró (ISO)
   dudosa: boolean;
   error?: string; // si el servidor la rechazó (se muestra y se puede descartar)

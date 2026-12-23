@@ -459,6 +459,12 @@ export type Database = {
         Update: never
         Relationships: []
       }
+      encargos: {
+        Row: { id: number; comercio_id: number; numero: number; tipo: "retira" | "envio"; estado: "anotado" | "listo" | "en_camino" | "entregado" | "cancelado"; nombre: string; telefono: string | null; direccion: string | null; cliente_id: number | null; para: string | null; nota: string | null; items: Json; total: number; lista_id: number | null; medio: string | null; paga_con: number | null; repartidor: string | null; venta_id: number | null; autor_id: string | null; creado_en: string; actualizado_en: string; salio_en: string | null; terminado_en: string | null }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       elaboraciones: {
         Row: { id: number; comercio_id: number; producto_id: number | null; producto_nombre: string; cantidad: number; unidad: "unidad" | "kg" | "metro" | "litro"; costo: number | null; autor_id: string | null; creada_en: string; anulada_en: string | null }
         Insert: never
@@ -1068,6 +1074,12 @@ export type Database = {
       puede_en: { Args: { p_comercio: number; p_permiso: string }; Returns: boolean }
       registrar_venta: {
         Args: { p_comercio: number; p_items: Json; p_medio: string; p_cliente?: number | null; p_absorbido?: number; p_lista?: number | null }
+        Returns: { venta_id: number; numero: number; total: number; faltantes: number }[]
+      }
+      guardar_encargo: { Args: { p_comercio: number; p_id: number | null; p_datos: Json; p_items: Json }; Returns: { id: number; numero: number }[] }
+      mover_encargo: { Args: { p_id: number; p_estado: string; p_repartidor?: string | null }; Returns: undefined }
+      cobrar_encargo: {
+        Args: { p_encargo: number; p_entregado: boolean; p_items: Json; p_medio: string; p_cliente?: number | null; p_absorbido?: number; p_lista?: number | null }
         Returns: { venta_id: number; numero: number; total: number; faltantes: number }[]
       }
       anular_venta: { Args: { p_venta: number }; Returns: undefined }

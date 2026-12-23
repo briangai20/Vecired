@@ -7,7 +7,7 @@ import { AvisosComercio } from "@/components/panel/avisos-comercio";
 import { ProveedorCodigo } from "@/components/panel/codigo";
 import { MarcoPanel } from "@/components/panel/marco";
 import type { SeccionMenu } from "@/components/panel/menu-panel";
-import { accesoPanel, estadoSeccion, NOMBRE_ROL, puede } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion, NOMBRE_ROL, puede, usa } from "@/lib/panel/acceso";
 import { cuantosReponer } from "@/lib/panel/consultas";
 import { hoyAR } from "@/lib/panel/gestion";
 import { DIAS_AVISO, sumarDias } from "@/lib/panel/vencimientos";
@@ -35,7 +35,7 @@ async function Marco({ children }: { children: React.ReactNode }) {
   }
   const { acceso } = r;
   const supabase = await supabaseServidor();
-  const [{ count: pendientes }, { count: preguntas }, { count: resenas }, reponer, { count: vencen }, { data: codigos }, { count: pases }] = await Promise.all([
+  const [{ count: pendientes }, { count: preguntas }, { count: resenas }, reponer, { count: vencen }, { data: codigos }, { count: pases }, { count: encargos }] = await Promise.all([
     supabase.from("reservas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).eq("estado", "pendiente"),
     supabase.from("preguntas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).is("respuesta", null).is("respuesta_borrada_en", null),
     supabase.from("resenas").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).is("respuesta", null).is("respuesta_borrada_en", null),
@@ -52,12 +52,14 @@ async function Marco({ children }: { children: React.ReactNode }) {
       .from("pases")
       .select("id", { count: "exact", head: true })
       .or(`and(origen_id.eq.${acceso.comercio.id},estado.eq.pedido),and(destino_id.eq.${acceso.comercio.id},estado.eq.enviado)`),
+    // Pedidos para llevar y con envío que faltan preparar.
+    usa(acceso, "encargos") ? supabase.from("encargos").select("id", { count: "exact", head: true }).eq("comercio_id", acceso.comercio.id).eq("estado", "anotado") : { count: 0 },
   ]);
   const hayCodigos = !!(codigos as { dueno?: boolean; encargado?: boolean } | null)?.dueno || !!(codigos as { encargado?: boolean } | null)?.encargado;
   const secciones: SeccionMenu[] = SECCIONES.map((s) => ({
     ...s,
     disponible: estadoSeccion(acceso, s),
-    aviso: s.id === "reservas" ? pendientes ?? 0 : s.id === "preguntas" ? preguntas ?? 0 : s.id === "resenas" ? resenas ?? 0 : s.id === "reponer" ? reponer : s.id === "vencimientos" ? (vencen ?? 0) : s.id === "pases" ? (pases ?? 0) : 0,
+    aviso: s.id === "reservas" ? pendientes ?? 0 : s.id === "preguntas" ? preguntas ?? 0 : s.id === "resenas" ? resenas ?? 0 : s.id === "reponer" ? reponer : s.id === "vencimientos" ? (vencen ?? 0) : s.id === "pases" ? (pases ?? 0) : s.id === "encargos" ? (encargos ?? 0) : 0,
   }));
   return (
     <MarcoPanel comercio={acceso.comercio} rolNombre={NOMBRE_ROL[acceso.rol]} secciones={secciones} locales={acceso.locales} fijo={acceso.fijo}>

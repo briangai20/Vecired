@@ -1,7 +1,7 @@
 import { configARCA } from "@/lib/arca/api";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Mostrador, type CobroSinVenta, type VentaHoy } from "@/components/gestion/mostrador";
+import { Mostrador, type CobroSinVenta, type PedidoMostrador, type VentaHoy } from "@/components/gestion/mostrador";
 import type { DetalleCobro } from "@/app/panel/mercadopago/acciones";
 import { medioDeVenta } from "@/lib/mercadopago/piezas";
 import { PanelTurno } from "@/components/gestion/turno";
@@ -9,6 +9,9 @@ import type { EstadoTurno } from "@/lib/panel/turnos";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { fechaAR } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, incluye, puede, usa } from "@/lib/panel/acceso";
+import { comprometido, type Encargo } from "@/lib/panel/encargos";
+import { aEncargo, COLUMNAS_ENCARGO } from "@/lib/panel/encargos-datos";
+import type { Conocido } from "@/components/gestion/form-encargo";
 import { alcanzaPara } from "@/lib/panel/recetas";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
@@ -17,18 +20,23 @@ import { cantidadDe } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Venta de mostrador" };
 
-export default async function PaginaMostrador() {
+export default async function PaginaMostrador({ searchParams }: { searchParams: Promise<{ pedido?: string; para?: string }> }) {
   const r = await accesoPanel();
   if ("falta" in r) redirect("/panel");
   const a = r.acceso;
   const estado = estadoSeccion(a, SECCIONES.find((s) => s.id === "mostrador")!);
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
+  const { pedido: pedidoTxt, para } = await searchParams;
   // Lo apagado en "Mi gestión" no se ve ni se aplica acá.
   const conClientes = usa(a, "clientes");
   const conFiado = incluye(a, "gestion") && conClientes;
   const nada = Promise.resolve({ data: [] });
   const esDueno = a.rol === "dueno";
   const supabase = await supabaseServidor();
+  // Pedidos para llevar y con envío: los abiertos, y los últimos para completar solos los datos del cliente.
+  const conEncargos = usa(a, "encargos") && incluye(a, "gestion");
+  const encargosAbiertos = conEncargos ? supabase.from("encargos").select(COLUMNAS_ENCARGO).eq("comercio_id", a.comercio.id).in("estado", ["anotado", "listo", "en_camino"]).is("venta_id", null).limit(500) : null;
+  const encargosViejos = conEncargos ? supabase.from("encargos").select("nombre, telefono, direccion").eq("comercio_id", a.comercio.id).order("creado_en", { ascending: false }).limit(400) : null;
   const ahora = new Date();
   const hoy = fechaAR(ahora);
   // Las ventas de los últimos 7 días: las de hoy se listan y todas sirven para buscar una devolución.
@@ -66,6 +74,22 @@ export default async function PaginaMostrador() {
     usa(a, "recetas") ? paginado((d, h) => supabase.from("recetas").select("producto_id, rinde").eq("comercio_id", a.comercio.id).eq("forma", "venta").order("producto_id").range(d, h)) : nada,
     usa(a, "recetas") ? paginado((d, h) => supabase.from("receta_items").select("producto_id, insumo_id, cantidad").eq("comercio_id", a.comercio.id).order("producto_id").order("insumo_id").range(d, h)) : nada,
   ]);
+  const [abiertos, viejos] = await Promise.all([encargosAbiertos, encargosViejos]);
+  const encargos: Encargo[] = (abiertos?.data ?? []).map(aEncargo);
+  const elegido = encargos.find((e) => e.id === Number(pedidoTxt)) ?? null;
+  const pedido: PedidoMostrador | null = !conEncargos
+    ? null
+    : pedidoTxt === "nuevo"
+      ? { encargo: null, modo: "nuevo" }
+      : elegido
+        ? { encargo: elegido, modo: para === "entregar" || para === "cobrar" ? para : "cambiar" }
+        : null;
+  const conocidos = new Map<string, Conocido>();
+  for (const c of [...(viejos?.data ?? []), ...(conEncargos ? (clientes ?? []).map((x) => ({ nombre: x.nombre, telefono: x.telefono, direccion: null })) : [])]) {
+    const clave = c.nombre.trim().toLocaleLowerCase("es");
+    const ya = conocidos.get(clave);
+    conocidos.set(clave, ya ? { ...ya, telefono: ya.telefono ?? c.telefono, direccion: ya.direccion ?? c.direccion } : c);
+  }
   const cobrosSinVenta = (cobrosMP ?? []).map((c): CobroSinVenta => ({ id: c.id, monto: Number(c.monto), creado: c.creado_en, medio: medioDeVenta(c.medio), detalle: c.detalle as unknown as DetalleCobro }));
   const nombreDe = new Map((personas ?? []).map((p) => [p.usuario_id, p.nombre]));
   const saldo = new Map((saldos ?? []).map((s) => [s.cliente_id, Number(s.saldo)]));
@@ -91,6 +115,12 @@ export default async function PaginaMostrador() {
           </div>
         ) : null}
         <Mostrador
+          // Otro pedido: se arranca de cero.
+          key={`${pedidoTxt ?? ""}-${para ?? ""}`}
+          pedidoInicial={pedido}
+          conEncargos={conEncargos}
+          conocidos={[...conocidos.values()]}
+          prometido={comprometido(encargos.filter((e) => e.id !== elegido?.id))}
           turno={!usa(a, "turnos") ? "no-usa" : (turno as unknown as EstadoTurno | null)?.turno ? "abierto" : "cerrado"}
           comercioId={a.comercio.id}
           comercioNombre={a.comercio.nombre}

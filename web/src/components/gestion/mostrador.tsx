@@ -28,6 +28,9 @@ import { alCobrar, escucharImpresora, esDirecta, impresoraServidor, imprimirTick
 import type { DatosTicket } from "@/lib/panel/ticket";
 import { cantidadDe, importe, porUnidad, redondear3, sumarCantidades, textoCantidad, vaSuelto } from "@/lib/panel/peso";
 import { CampoCantidad } from "@/components/gestion/campo-cantidad";
+import { ENVIO, esEnvio, paraCuando, type Encargo } from "@/lib/panel/encargos";
+import { guardarEncargo } from "@/app/panel/pedidos/acciones";
+import { FormEncargo, type Conocido, type DatosForm } from "./form-encargo";
 import { PedirPeso } from "@/components/gestion/pedir-peso";
 
 export type ProductoMostrador = {
@@ -71,6 +74,9 @@ export type CobroSinVenta = { id: number; monto: number; creado: string; medio: 
 export type ClienteMostrador = { id: number; nombre: string; saldo: number; limite: number | null; telefono?: string | null; lista?: number | null };
 type Ultima = { numero: number; total: number; absorbido: number; medio: MedioPago; lineas: { nombre: string; cantidad: number; unidad?: string; importe: number }[]; cliente: { nombre: string; telefono?: string | null } | null; ticket: DatosTicket };
 
+// El pedido para llevar o con envío que se anota, se cambia o se cobra.
+export type PedidoMostrador = { encargo: Encargo | null; modo: "nuevo" | "cambiar" | "cobrar" | "entregar" };
+
 type Linea = { clave: string; producto?: ProductoMostrador; nombre: string; cantidad: number; precio: number; etiquetas?: string[] }; // etiquetas: las de balanza ya leídas
 
 const POR_TANDA = 25; // productos que se ven de entrada (después, "Ver más")
@@ -103,6 +109,10 @@ export function Mostrador({
   promos = [],
   redondeo = 0,
   balanza = [],
+  pedidoInicial = null,
+  conEncargos = false,
+  conocidos = [],
+  prometido = {},
 }: {
   comercioId: number;
   comercioNombre: string;
@@ -123,6 +133,10 @@ export function Mostrador({
   listas?: ListaPrecios[]; // listas de precios (mayorista, etc.)
   balanza?: FormatoBalanza[]; // cómo son las etiquetas de su balanza (vacío: no usa)
   redondeo?: number; // de a cuánto baja el total en efectivo (0: no redondea)
+  pedidoInicial?: PedidoMostrador | null; // se abrió desde Pedidos y envíos
+  conEncargos?: boolean; // el comercio usa "Pedidos para llevar y con envío"
+  conocidos?: Conocido[]; // datos de pedidos anteriores
+  prometido?: Record<number, number>; // cuánto de cada producto está en pedidos sin cobrar
   promos?: Promo[]; // promos activas (2x1, combos, descuentos): las aplica la base al registrar
 }) {
   const [busca, setBusca] = useState("");
@@ -134,13 +148,22 @@ export function Mostrador({
   // Lo que el comercio no cobra porque no tiene cambio (queda anotado y lo descuenta la caja).
   const [absorbido, setAbsorbido] = useState("");
   const conCodigo = useConCodigo();
-  const [lineas, setLineas] = useState<Linea[]>([]);
-  const [medio, setMedio] = useState<MedioPago>("efectivo");
+  const router = useRouter();
+  const [pedido, setPedido] = useState<PedidoMostrador | null>(pedidoInicial);
+  const [volverAPedidos, setVolverAPedidos] = useState(false);
+  const delPedido = pedidoInicial?.encargo;
+  const [lineas, setLineas] = useState<Linea[]>(() =>
+    (delPedido?.items ?? []).map((i, n) => {
+      const producto = i.producto ? productos.find((p) => p.id === i.producto) : undefined;
+      return { clave: producto ? `p${producto.id}` : esEnvio(i) ? "envio" : `l${n}`, producto, nombre: i.nombre, cantidad: i.cantidad, precio: i.precio };
+    }),
+  );
+  const [medio, setMedio] = useState<MedioPago>(() => (delPedido?.medio && (delPedido.medio !== "fiado" || conFiado) ? (delPedido.medio as MedioPago) : "efectivo"));
   // Con cuánto paga (solo efectivo), para calcular el vuelto.
-  const [pagaCon, setPagaCon] = useState("");
-  const [clienteId, setClienteId] = useState<number | null>(null);
+  const [pagaCon, setPagaCon] = useState(delPedido?.pagaCon ? String(Math.round(delPedido.pagaCon)) : "");
+  const [clienteId, setClienteId] = useState<number | null>(conClientes ? (delPedido?.cliente ?? null) : null);
   // Con qué lista de precios se cobra (null = precio normal).
-  const [listaId, setListaId] = useState<number | null>(null);
+  const [listaId, setListaId] = useState<number | null>(delPedido?.lista ?? null);
   const lista = listas.find((l) => l.id === listaId) ?? null;
   const precioDe = (p: ProductoMostrador, l: ListaPrecios | null = lista) => precioEnLista(p.precio, l, l?.fijos?.[p.id]) ?? 0;
   // Cambiar de lista: los productos ya sumados pasan al precio de la lista nueva.
@@ -242,7 +265,7 @@ export function Mostrador({
   const nAbsorbido = Math.round((nRedondeo + nSinCambio) * 100) / 100;
   const aCobrar = Math.round((total - nAbsorbido) * 100) / 100;
   const vuelto = medio === "efectivo" ? calcularVuelto(aCobrar, Number(pagaCon)) : null;
-  const cuanto = sumarCantidades(lineas.map((l) => ({ cantidad: l.cantidad, unidad: l.producto?.unidad })));
+  const cuanto = sumarCantidades(lineas.filter((l) => l.clave !== "envio").map((l) => ({ cantidad: l.cantidad, unidad: l.producto?.unidad })));
   const enVenta = (id: number) => lineas.find((l) => l.producto?.id === id)?.cantidad ?? 0;
 
   // Lo que va por peso: primero se pregunta cuánto.
@@ -362,8 +385,49 @@ export function Mostrador({
 
   const itemsVenta = (): ItemVenta[] => lineas.map((l) => (l.producto ? { producto: l.producto.id, cantidad: l.cantidad, precio: l.precio } : { nombre: l.nombre, cantidad: l.cantidad, precio: l.precio }));
 
+  // El costo de envío es un renglón más de la venta.
+  const envio = lineas.find((l) => l.clave === "envio")?.precio ?? null;
+  const cambiarEnvio = (n: number | null) =>
+    setLineas((ls) => {
+      const resto = ls.filter((l) => l.clave !== "envio");
+      return n ? [...resto, { clave: "envio", nombre: ENVIO, cantidad: 1, precio: n }] : resto;
+    });
+  const cobroDeEncargo = pedido?.encargo && (pedido.modo === "cobrar" || pedido.modo === "entregar") ? { id: pedido.encargo.id, entregado: pedido.modo === "entregar" } : null;
+
+  function guardarPedido(d: DatosForm) {
+    setAviso(null);
+    if (!lineas.some((l) => l.clave !== "envio")) return setAviso({ tono: "mal", texto: "Sumá al menos un producto al pedido." });
+    if (medio === "fiado" && !cliente) return setAviso({ tono: "mal", texto: "Si lo va a llevar fiado, elegí a qué cliente." });
+    empezar(async () => {
+      try {
+        const r = await guardarEncargo(
+          comercioId,
+          pedido?.encargo?.id ?? null,
+          { ...d, cliente: clienteId, lista: listaId, medio, pagaCon: medio === "efectivo" ? Number(pagaCon) || null : null, total: Math.round((total - nRedondeo) * 100) / 100 },
+          itemsVenta(),
+        );
+        if (r.error) return setAviso({ tono: "mal", texto: r.error });
+        if (pedido?.encargo) return router.push("/panel/pedidos");
+        setPedido(null);
+        setLineas([]);
+        setMedio("efectivo");
+        setPagaCon("");
+        setAbsorbido("");
+        setClienteId(null);
+        setListaId(null);
+        setUltima(null);
+        setVolverAPedidos(true);
+        setAviso({ tono: "bien", texto: `Pedido N.º ${r.numero} de ${d.nombre} anotado. El stock baja cuando lo cobrás.` });
+      } catch {
+        setAviso({ tono: "mal", texto: "Sin conexión no se puede guardar el pedido. Probá de nuevo cuando vuelva internet." });
+      }
+    });
+  }
+
   function cobrar() {
     if (!lineas.length) return;
+    // Con el formulario del pedido abierto, F4 no cobra por error.
+    if (pedido && !cobroDeEncargo) return setAviso({ tono: "mal", texto: pedido.encargo ? "Estás cambiando un pedido: guardá los cambios y cobralo desde Pedidos." : "Estás anotando un pedido: guardalo, o tocá “No es un pedido” para cobrar ahora." });
     if (turno === "cerrado") return setAviso({ tono: "mal", texto: "Para cobrar, primero abrí el turno (arriba de todo)." });
     if (medio === "fiado" && !cliente) return setAviso({ tono: "mal", texto: "Para fiar, elegí a qué cliente." });
     if (medio === "qr" && conMP) return pedirQR();
@@ -377,7 +441,7 @@ export function Mostrador({
     if (monto <= 0) return setAviso({ tono: "mal", texto: "No hay nada para cobrar con QR." });
     empezar(async () => {
       try {
-        const r = await crearCobroQR(comercioId, monto, { items: itemsVenta(), cliente: clienteId, absorbido: nAbsorbido, lista: listaId });
+        const r = await crearCobroQR(comercioId, monto, { items: itemsVenta(), cliente: clienteId, absorbido: nAbsorbido, lista: listaId, encargo: cobroDeEncargo });
         if (r.error || !r.id || !r.qr) return setAviso({ tono: "mal", texto: r.error ?? "No pudimos crear el QR. Probá de nuevo." });
         setQr({ id: r.id, texto: r.qr, monto });
       } catch {
@@ -391,7 +455,7 @@ export function Mostrador({
     setAviso(null);
     empezar(async () => {
       try {
-        const r = await conCodigo(() => registrarVenta(comercioId, c.detalle.items, c.medio, c.detalle.cliente, c.detalle.absorbido ?? 0, c.id, c.detalle.lista ?? null));
+        const r = await conCodigo(() => registrarVenta(comercioId, c.detalle.items, c.medio, c.detalle.cliente, c.detalle.absorbido ?? 0, c.id, c.detalle.lista ?? null, c.detalle.encargo ?? null));
         if (r.error) return setAviso({ tono: "mal", texto: r.error });
         setCobrosHechos((x) => [...x, c.id]);
         setAviso({ tono: "bien", texto: `Venta N.º ${String(r.numero ?? "").padStart(5, "0")} registrada: ${plataExacta(r.total ?? c.monto)}, cobrada con Mercado Pago.` });
@@ -435,12 +499,14 @@ export function Mostrador({
         lista: listaId,
         total,
         absorbido: abs,
+        encargo: cobroDeEncargo,
         creada: new Date().toISOString(),
         dudosa,
       });
       const suTicket = ticket(null, total);
       if (conTicket) conImpresora(() => alCobrar(suTicket, medio === "efectivo"));
       setUltima(null);
+      setPedido(null);
       setLineas([]);
       setMedio("efectivo");
       setPagaCon("");
@@ -457,7 +523,7 @@ export function Mostrador({
     empezar(async () => {
       let r: Awaited<ReturnType<typeof registrarVenta>>;
       try {
-        r = await conCodigo(() => registrarVenta(comercioId, items, medio, clienteId, abs, cobro, listaId));
+        r = await conCodigo(() => registrarVenta(comercioId, items, medio, clienteId, abs, cobro, listaId, cobroDeEncargo));
       } catch (e) {
         if (cobro) return sinConexionCobrado();
         if (esFaltaDeConexion(e)) return guardarSinConexion(true);
@@ -481,8 +547,10 @@ export function Mostrador({
         absorbido: abs,
         medio,
         lineas: lineas.map((l, i) => ({ nombre: l.nombre, cantidad: l.cantidad, unidad: l.producto?.unidad, importe: importe(l.precio, l.cantidad) - (conPromos.lineas[i]?.descuento ?? 0) })),
-        cliente: cliente ? { nombre: cliente.nombre, telefono: cliente.telefono } : null,
+        cliente: cliente ? { nombre: cliente.nombre, telefono: cliente.telefono } : pedido?.encargo ? { nombre: pedido.encargo.nombre, telefono: pedido.encargo.telefono } : null,
       });
+      if (pedido) setVolverAPedidos(true);
+      setPedido(null);
       setLineas([]);
       setMedio("efectivo");
       setPagaCon("");
@@ -563,6 +631,19 @@ export function Mostrador({
                 </li>
               ))}
           </ul>
+        </div>
+      ) : null}
+      {pedido?.encargo ? (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-l-4 border-naranja-vivo bg-naranja/10 px-3 py-2 text-sm xl:col-span-full">
+          <p className="min-w-0">
+            <b>
+              {pedido.modo === "cambiar" ? "Cambiando" : "Cobrando"} el pedido N.º {pedido.encargo.numero} de {pedido.encargo.nombre}
+            </b>{" "}
+            ({pedido.modo === "entregar" ? "queda como entregado" : pedido.modo === "cobrar" ? "queda pagado, falta entregarlo" : paraCuando(pedido.encargo.para)})
+          </p>
+          <Link href="/panel/pedidos" className="text-xs font-semibold underline">
+            Dejarlo como está
+          </Link>
         </div>
       ) : null}
       {/* Productos para elegir */}
@@ -734,6 +815,7 @@ export function Mostrador({
                   const sin = p.exacto ? (p.stock ?? 0) <= 0 : !!p.alcanza && p.alcanza.cuanto <= 0;
                   const textoStock = p.alcanza ? (sin ? `Falta ${p.alcanza.limita}` : `Alcanza para ${textoCantidad(p.alcanza.cuanto, p.unidad)}`) : null;
                   const bajo = p.exacto && !sin && (p.stock ?? 0) <= (p.minimo ?? 0);
+                  const enPedidos = prometido[p.id] ? `${textoCantidad(prometido[p.id], p.unidad)} en pedidos` : null;
                   const datos = [p.marca, p.medida, p.color, p.material, p.codigo].filter(Boolean).join(" · ");
                   return (
                     <li key={p.id}>
@@ -744,6 +826,7 @@ export function Mostrador({
                       >
                         <span className="min-w-0 flex-1">
                           <span className="line-clamp-2 block text-sm font-semibold break-words">{p.nombre}</span>
+                          {enPedidos ? <span className="block text-xs font-semibold text-[#b45309]">{enPedidos}</span> : null}
                           {datos || p.ubicacion ? (
                             <span className="block text-xs break-words text-marino/60">
                               {p.ubicacion ? <span className="font-semibold text-marino/75">📍 {p.ubicacion}</span> : null}
@@ -795,7 +878,7 @@ export function Mostrador({
       <div ref={zonaCobro} className="scroll-mt-28 space-y-4 xl:sticky xl:top-4 xl:self-start">
         <div className="rounded-2xl border border-(--t-borde)">
           <div className="flex items-center justify-between gap-2 border-b border-(--t-borde) px-3 py-2">
-            <p className="text-sm font-semibold">🧾 Venta actual</p>
+            <p className="text-sm font-semibold">🧾 {pedido?.encargo ? `Pedido N.º ${pedido.encargo.numero}` : pedido ? "Pedido nuevo" : "Venta actual"}</p>
             <button type="button" onClick={() => setLibre(libre ? null : { nombre: "", precio: "" })} className="text-xs underline">
               + Ítem suelto
             </button>
@@ -967,7 +1050,7 @@ export function Mostrador({
               ) : null}
             </div>
           ) : null}
-          <p className="mt-3 text-xs text-(--t-suave)">¿Cómo pagó?</p>
+          <p className="mt-3 text-xs text-(--t-suave)">{pedido && !cobroDeEncargo ? "¿Cómo va a pagar?" : "¿Cómo pagó?"}</p>
           <div role="radiogroup" aria-label="Medio de pago" className="mt-1 grid grid-cols-3 gap-1.5">
             {opcionesPago.map((m, i) => (
               <button
@@ -1045,9 +1128,43 @@ export function Mostrador({
             </div>
           ) : null}
 
+          {pedido && !cobroDeEncargo ? (
+            <FormEncargo
+              inicial={pedido.encargo}
+              sugerido={cliente}
+              conocidos={conocidos}
+              envio={envio}
+              alCambiarEnvio={cambiarEnvio}
+              alGuardar={guardarPedido}
+              alCerrar={
+                pedido.encargo
+                  ? undefined
+                  : () => {
+                      cambiarEnvio(null);
+                      setPedido(null);
+                    }
+              }
+              guardando={cobrando}
+              pago={`Paga con ${nombreMedio(medio).toLowerCase()}${medio === "efectivo" && Number(pagaCon) ? ` (${plataExacta(Number(pagaCon))})` : ""}: lo cambiás acá arriba. El stock baja recién al cobrarlo.`}
+            />
+          ) : (
           <button type="button" onClick={cobrar} disabled={!lineas.length || cobrando} aria-keyshortcuts="F4" className="boton mt-4 w-full rounded-xl py-3.5 text-base font-bold">
             {cobrando ? (medio === "qr" && conMP ? "Creando el QR…" : "Registrando…") : !lineas.length ? "Cobrar" : medio === "fiado" ? `Anotar fiado ${plataExacta(total)}` : medio === "qr" && conMP ? `Mostrar QR de ${plataExacta(aCobrar)}` : `Cobrar ${plataExacta(aCobrar)}`}
           </button>
+          )}
+          {conEncargos && !pedido && lineas.length ? (
+            <button
+              type="button"
+              onClick={() => {
+                setAviso(null);
+                setVolverAPedidos(false);
+                setPedido({ encargo: null, modo: "nuevo" });
+              }}
+              className="mt-2 w-full rounded-xl border border-(--t-borde) py-2.5 text-sm font-semibold hover:bg-(--t-capa-2)"
+            >
+              🛵 Anotar como pedido
+            </button>
+          ) : null}
           {lineas.length ? (
             <button
               type="button"
@@ -1068,6 +1185,14 @@ export function Mostrador({
           {aviso ? (
             <p role={aviso.tono === "mal" ? "alert" : "status"} className={`mt-3 rounded-xl px-3 py-2 text-sm ${aviso.tono === "bien" ? "bg-(--t-bien)/15 text-(--t-bien)" : "bg-(--t-mal)/15 text-(--t-mal)"}`}>
               {aviso.texto}
+              {volverAPedidos && aviso.tono === "bien" ? (
+                <>
+                  {" "}
+                  <Link href="/panel/pedidos" className="font-semibold underline">
+                    Ver los pedidos
+                  </Link>
+                </>
+              ) : null}
             </p>
           ) : null}
           {errorImpresora ? (
@@ -1160,7 +1285,7 @@ export function Mostrador({
             <span className="text-sm">
               {cuanto} · <b className="text-lg">{plataExacta(aCobrar)}</b>
             </span>
-            <span className="boton rounded-xl px-4 py-2 text-sm font-bold">Ver venta y cobrar</span>
+            <span className="boton rounded-xl px-4 py-2 text-sm font-bold">{pedido && !cobroDeEncargo ? "Completar el pedido" : "Ver venta y cobrar"}</span>
           </button>
         </div>
       ) : null}

@@ -44,6 +44,7 @@ export const SECCIONES: Seccion[] = [
   { id: "resumen", nombre: "Resumen", icono: "inicio", grupo: "Vender", href: "/panel", estado: "nuevo" },
   { id: "reservas", nombre: "Reservas", icono: "reservas", grupo: "Vender", href: "/panel/reservas", permiso: "vender", estado: "nuevo" },
   { id: "mostrador", nombre: "Venta de mostrador", corto: "Mostrador", icono: "mostrador", grupo: "Vender", href: "/panel/mostrador", permiso: "vender", funcion: "stock", estado: "nuevo" },
+  { id: "encargos", nombre: "Pedidos y envíos", corto: "Pedidos", icono: "camion", grupo: "Vender", href: "/panel/pedidos", permiso: "vender", funcion: "gestion", estado: "nuevo" },
   { id: "tareas", nombre: "Tareas del día", corto: "Tareas", icono: "tilde", grupo: "Vender", href: "/panel/tareas", permiso: "vender", estado: "nuevo" },
   { id: "clientes", nombre: "Clientes y fiado", corto: "Clientes", icono: "fiado", grupo: "Vender", href: "/panel/clientes", permiso: "vender", funcion: "gestion", estado: "nuevo" },
   { id: "preguntas", nombre: "Preguntas", icono: "preguntas", grupo: "Vender", href: "/panel/preguntas", permiso: "vender", estado: "nuevo" },

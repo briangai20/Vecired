@@ -220,7 +220,12 @@ function imprimirPorSistema(renglones: Renglon[], ancho: AnchoRollo) {
 // ---------------------------------------------------------------------
 export async function imprimirTicket(d: DatosTicket, { cajon = false } = {}): Promise<{ error?: string }> {
   const c = leerImpresora();
-  const renglones = renglonesTicket(d, c.ancho, c.pie);
+  return imprimirRenglones(renglonesTicket(d, c.ancho, c.pie), { cajon });
+}
+
+// Cualquier papel armado en renglones (un ticket, la comanda de un pedido).
+export async function imprimirRenglones(renglones: Renglon[], { cajon = false } = {}): Promise<{ error?: string }> {
+  const c = leerImpresora();
   if (esDirecta(c)) return mandar(bytesTicket(renglones, { cajon }), c);
   try {
     imprimirPorSistema(renglones, c.ancho);

@@ -50,7 +50,7 @@ export function cortar(texto: string, n: number): string[] {
 
 // "Izquierda ......... derecha": si no entra, la izquierda sigue abajo (y si
 // casi no queda lugar, la derecha va en su propio renglón).
-function dosPuntas(izq: string, der: string, n: number): string[] {
+export function dosPuntas(izq: string, der: string, n: number): string[] {
   const lugar = n - der.length - 1;
   if (lugar < Math.min(8, izq.length)) return [...cortar(izq, n), ...cortar(der, n).map((t) => t.padStart(n))];
   const sangria = /^ */.exec(izq)![0];

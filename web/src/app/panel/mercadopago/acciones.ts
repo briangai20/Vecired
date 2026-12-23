@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import type { ItemVenta } from "@/app/(sitio)/comerciante/acciones";
+import type { CobroDeEncargo, ItemVenta } from "@/app/(sitio)/comerciante/acciones";
 import { accesoPanel, puede } from "@/lib/panel/acceso";
 import { cancelarOrden, comercioParaMP, crearOrdenQR, desconectar, ErrorMP, mpListo } from "@/lib/mercadopago/api";
 import { actualizarCobro } from "@/lib/mercadopago/cobros";
@@ -10,7 +10,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/tipos";
 
 // Lo que se está vendiendo, para registrar la venta cuando se paga.
-export type DetalleCobro = { items: ItemVenta[]; cliente: number | null; absorbido?: number; lista?: number | null };
+export type DetalleCobro = { items: ItemVenta[]; cliente: number | null; absorbido?: number; lista?: number | null; encargo?: CobroDeEncargo | null };
 
 async function vendedor(comercioId: number) {
   const r = await accesoPanel();

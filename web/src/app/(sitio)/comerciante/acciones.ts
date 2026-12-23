@@ -830,6 +830,9 @@ export type ItemVenta = { producto?: number; nombre?: string; cantidad: number; 
 
 // Registra una venta del local: baja el mismo stock que usan las reservas.
 // Si es fiada, se anota en la cuenta del cliente (supabase/32_gestion_completa.sql).
+// El pedido para llevar o con envío que se está cobrando (supabase/65_pedidos_y_envios.sql).
+export type CobroDeEncargo = { id: number; entregado: boolean };
+
 export async function registrarVenta(
   comercioId: number,
   items: ItemVenta[],
@@ -838,6 +841,7 @@ export async function registrarVenta(
   absorbido = 0, // lo que el comercio no cobró porque no tenía cambio
   cobro?: number | null, // cobro de Mercado Pago ya pagado que se registra como esta venta
   lista?: number | null, // lista de precios con la que se cobró (supabase/54_listas_de_precios.sql)
+  encargo?: CobroDeEncargo | null,
 ): Promise<{ numero?: number; total?: number; faltantes?: number; error?: string }> {
   const supabase = await comerciante();
   if (!items.length) return { error: "Agregá al menos un producto." };
@@ -862,10 +866,16 @@ export async function registrarVenta(
     cantidad: limpiarCantidad(i.cantidad, 9999),
     precio: i.precio == null || !Number.isFinite(i.precio) ? null : Math.max(0, i.precio),
   }));
-  const { data, error } = await supabase.rpc("registrar_venta", { p_comercio: comercioId, p_items: limpios, p_medio: medio, p_cliente: cliente ?? null,
+  const comun = {
+    p_items: limpios,
+    p_medio: medio,
+    p_cliente: cliente ?? null,
     p_absorbido: Number.isFinite(absorbido) && absorbido > 0 ? Math.round(absorbido * 100) / 100 : 0,
     p_lista: lista && Number.isInteger(lista) ? lista : null,
-  });
+  };
+  const { data, error } = encargo
+    ? await supabase.rpc("cobrar_encargo", { p_encargo: encargo.id, p_entregado: encargo.entregado, ...comun })
+    : await supabase.rpc("registrar_venta", { p_comercio: comercioId, ...comun });
   if (cobro && db) await db.from("mp_cobros").update(error ? { tomado_en: null } : { venta_id: data?.[0]?.venta_id ?? null }).eq("id", cobro);
   if (error) return { error: explicarError(error, "la venta") };
   refresh();
