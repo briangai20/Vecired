@@ -13,7 +13,7 @@ import { configARCA } from "@/lib/arca/api";
 import { numeroFactura } from "@/lib/arca/piezas";
 import { Devolver } from "./devolver";
 import { FacturaDeVenta } from "./facturar";
-import { BotonImprimir } from "./imprimir";
+import { BotonImprimir, BotonTicket } from "./imprimir";
 
 export const metadata: Metadata = { title: "Comprobante" };
 
@@ -32,7 +32,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
   const supabase = await supabaseServidor();
   const { data: v } = await supabase
     .from("ventas")
-    .select("id, numero, total, descuento, medio_pago, creada_en, anulada_en, cliente:clientes(nombre, telefono), venta_items(id, producto_id, nombre, cantidad, precio_unitario, descuento, promo), devoluciones(id, total, medio_pago, motivo, creada_en, devolucion_items(id, venta_item_id, nombre, cantidad, precio_unitario, al_stock))")
+    .select("id, numero, total, descuento, absorbido, medio_pago, creada_en, anulada_en, cliente:clientes(nombre, telefono), venta_items(id, producto_id, nombre, cantidad, precio_unitario, descuento, promo), devoluciones(id, total, medio_pago, motivo, creada_en, devolucion_items(id, venta_item_id, nombre, cantidad, precio_unitario, al_stock))")
     .eq("comercio_id", a.comercio.id)
     .eq("numero", numero)
     .maybeSingle();
@@ -51,6 +51,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
   });
   const items = [...(v.venta_items ?? [])].sort((x, y) => x.id - y.id);
   const unidades = items.reduce((t, i) => t + i.cantidad, 0);
@@ -63,6 +64,23 @@ export default async function PaginaComprobante({ params, searchParams }: { para
   return (
     <div className="mx-auto max-w-sm">
       <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
+        <BotonTicket
+          ticket={{
+            comercio: c.nombre,
+            direccion: c.direccion,
+            whatsapp: c.whatsapp,
+            numero: v.numero,
+            fecha: fecha.replace(",", ""),
+            items: items.map((i) => ({ nombre: i.nombre, cantidad: i.cantidad, importe: Number(i.precio_unitario) * i.cantidad, descuento: Number(i.descuento ?? 0), promo: i.promo })),
+            total: Number(v.total),
+            descuento: Number(v.descuento ?? 0),
+            absorbido: Number(v.absorbido ?? 0),
+            medio: nombreMedio(v.medio_pago),
+            cliente: v.cliente?.nombre ?? null,
+            devuelto,
+            anulada: !!v.anulada_en,
+          }}
+        />
         <BotonImprimir auto={imprimir === "1"} />
         {facturas?.find((f) => f.tipo === 11 && f.estado === "emitida") ? (
           <Link href={`/panel/factura/${facturas.find((f) => f.tipo === 11 && f.estado === "emitida")!.id}`} className="rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-marino/5">

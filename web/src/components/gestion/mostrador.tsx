@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { coincideExacto, normalizar, palabrasBuscadas } from "@/lib/busqueda";
 import { plata, plataExacta } from "@/lib/formato";
 import Link from "next/link";
@@ -21,6 +21,8 @@ import { CobroQR } from "./cobro-qr";
 import { crearCobroQR, type DetalleCobro } from "@/app/panel/mercadopago/acciones";
 import { precioEnLista, textoAjuste, type ListaPrecios } from "@/lib/panel/listas";
 import { aplicarPromos, hoyEnArgentina, type Promo } from "@/lib/panel/promos-mostrador";
+import { abrirCajon, alCobrar, escucharImpresora, esDirecta, impresoraServidor, imprimirTicket, leerImpresora } from "@/lib/panel/impresora";
+import type { DatosTicket } from "@/lib/panel/ticket";
 
 export type ProductoMostrador = {
   id: number;
@@ -59,7 +61,7 @@ export type VentaHoy = {
 export type CobroSinVenta = { id: number; monto: number; creado: string; medio: MedioPago; detalle: DetalleCobro };
 
 export type ClienteMostrador = { id: number; nombre: string; saldo: number; limite: number | null; telefono?: string | null; lista?: number | null };
-type Ultima = { numero: number; total: number; medio: MedioPago; lineas: { nombre: string; cantidad: number; precio: number }[]; cliente: { nombre: string; telefono?: string | null } | null };
+type Ultima = { numero: number; total: number; medio: MedioPago; lineas: { nombre: string; cantidad: number; precio: number }[]; cliente: { nombre: string; telefono?: string | null } | null; ticket: DatosTicket };
 
 type Linea = { clave: string; producto?: ProductoMostrador; nombre: string; cantidad: number; precio: number };
 
@@ -75,6 +77,7 @@ const SIN_FILTROS: Filtros = { marca: "", talle: "", medida: "", color: "", mate
 export function Mostrador({
   comercioId,
   comercioNombre,
+  comercioDatos,
   productos,
   ventasHoy,
   clientes,
@@ -90,6 +93,7 @@ export function Mostrador({
 }: {
   comercioId: number;
   comercioNombre: string;
+  comercioDatos?: { direccion: string | null; whatsapp: string | null }; // para el ticket
   productos: ProductoMostrador[];
   ventasHoy: VentaHoy[];
   clientes: ClienteMostrador[];
@@ -145,6 +149,16 @@ export function Mostrador({
   const [codigoNuevo, setCodigoNuevo] = useState<string | null>(null);
   // La última venta cobrada, para mandar o imprimir el comprobante.
   const [ultima, setUltima] = useState<Ultima | null>(null);
+  // La impresora de tickets de este equipo (Impresora y cajón).
+  const impresora = useSyncExternalStore(escucharImpresora, leerImpresora, impresoraServidor);
+  const [errorImpresora, setErrorImpresora] = useState<string | null>(null);
+  // La venta ya quedó registrada: si la impresora falla, solo se avisa.
+  // Va un instante después, para que la pantalla ya muestre la venta cobrada
+  // (la ventana de imprimir la deja congelada mientras está abierta).
+  const conImpresora = (trabajo: () => Promise<{ error?: string }>) => {
+    setErrorImpresora(null);
+    setTimeout(() => trabajo().then((r) => setErrorImpresora(r.error ?? null)), 60);
+  };
   const campo = useRef<HTMLInputElement>(null);
   const zonaCobro = useRef<HTMLDivElement>(null);
 
@@ -306,6 +320,23 @@ export function Mostrador({
     const abs = medio === "fiado" ? 0 : nAbsorbido;
     setAviso(null);
     const items = itemsVenta();
+    const ticket = (numero: number | null, totalVenta: number): DatosTicket => ({
+      comercio: comercioNombre,
+      ...comercioDatos,
+      numero,
+      fecha: new Date().toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).replace(",", ""),
+      items: lineas.map((l, i) => {
+        const descuento = conPromos.lineas[i]?.descuento ?? 0;
+        return { nombre: l.nombre, cantidad: l.cantidad, importe: l.precio * l.cantidad - descuento, descuento, promo: conPromos.lineas[i]?.etiquetas.join(" + ") || null };
+      }),
+      total: totalVenta,
+      descuento: conPromos.descuento,
+      absorbido: abs,
+      medio: nombreMedio(medio),
+      cliente: cliente?.nombre ?? null,
+      pagaCon: medio === "efectivo" && vuelto != null ? Number(pagaCon) : null,
+      vuelto,
+    });
     // Sin internet (o si se corta al mandarla): queda guardada en este equipo
     // y se registra sola cuando vuelve la conexión.
     const guardarSinConexion = (dudosa: boolean) => {
@@ -321,6 +352,8 @@ export function Mostrador({
         creada: new Date().toISOString(),
         dudosa,
       });
+      const suTicket = ticket(null, total);
+      conImpresora(() => alCobrar(suTicket, medio === "efectivo"));
       setUltima(null);
       setLineas([]);
       setMedio("efectivo");
@@ -352,7 +385,10 @@ export function Mostrador({
           return queda <= (l.producto!.minimo ?? 0) && (l.producto!.stock ?? 0) > (l.producto!.minimo ?? 0);
         })
         .map((l) => l.nombre);
+      const suTicket = ticket(r.numero ?? null, r.total ?? total);
+      conImpresora(() => alCobrar(suTicket, medio === "efectivo"));
       setUltima({
+        ticket: suTicket,
         numero: r.numero ?? 0,
         total: r.total ?? total,
         medio,
@@ -897,7 +933,27 @@ export function Mostrador({
               {aviso.texto}
             </p>
           ) : null}
-          {ultima && ultima.numero && aviso?.tono === "bien" ? <Comprobante ultima={ultima} comercio={comercioNombre} conFactura={conFactura} /> : null}
+          {errorImpresora ? (
+            <p role="alert" className="mt-2 rounded-xl bg-(--t-mal)/15 px-3 py-2 text-sm text-(--t-mal)">
+              Impresora: {errorImpresora}{" "}
+              <Link href="/panel/impresora" className="underline">
+                Revisar
+              </Link>
+            </p>
+          ) : null}
+          {ultima && ultima.numero && aviso?.tono === "bien" ? (
+            <Comprobante ultima={ultima} comercio={comercioNombre} conFactura={conFactura} alImprimir={impresora.modo === "no" ? undefined : () => conImpresora(() => imprimirTicket(ultima.ticket))} />
+          ) : null}
+          <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-(--t-suave)">
+            {esDirecta(impresora) ? (
+              <button type="button" onClick={() => conImpresora(abrirCajon)} className="underline">
+                Abrir el cajón
+              </button>
+            ) : null}
+            <Link href="/panel/impresora" className="underline">
+              {impresora.modo === "no" ? "Configurar impresora de tickets" : "Impresora y cajón"}
+            </Link>
+          </div>
         </div>
 
         <details className="rounded-2xl border border-(--t-borde) p-3" open={deHoy.length > 0}>
@@ -1036,7 +1092,7 @@ function ClienteRapido({ alGuardar }: { alGuardar: (c: ClienteMostrador) => void
 
 // Después de cobrar: mandar el comprobante por WhatsApp (al cliente, si tiene
 // número) o abrirlo para imprimir.
-function Comprobante({ ultima, comercio, conFactura }: { ultima: Ultima; comercio: string; conFactura: boolean }) {
+function Comprobante({ ultima, comercio, conFactura, alImprimir }: { ultima: Ultima; comercio: string; conFactura: boolean; alImprimir?: () => void }) {
   const n = String(ultima.numero).padStart(5, "0");
   const ahora = new Date().toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const texto =
@@ -1050,9 +1106,15 @@ function Comprobante({ ultima, comercio, conFactura }: { ultima: Ultima; comerci
       <BotonWhatsapp telefono={ultima.cliente?.telefono} texto={texto} titulo="Comprobante por WhatsApp" className="rounded-lg bg-[#25d366] px-3 py-1.5 font-semibold text-white hover:bg-[#1ebe5a]">
         {ultima.cliente?.telefono ? `WhatsApp a ${ultima.cliente.nombre.split(" ")[0]}` : "Por WhatsApp"}
       </BotonWhatsapp>
-      <a href={`/panel/comprobante/${ultima.numero}?imprimir=1`} target="_blank" rel="noopener" className="rounded-lg border border-(--t-borde) px-3 py-1.5 font-semibold hover:bg-(--t-capa-2)">
-        Imprimir
-      </a>
+      {alImprimir ? (
+        <button type="button" onClick={alImprimir} className="rounded-lg border border-(--t-borde) px-3 py-1.5 font-semibold hover:bg-(--t-capa-2)">
+          Imprimir ticket
+        </button>
+      ) : (
+        <a href={`/panel/comprobante/${ultima.numero}?imprimir=1`} target="_blank" rel="noopener" className="rounded-lg border border-(--t-borde) px-3 py-1.5 font-semibold hover:bg-(--t-capa-2)">
+          Imprimir
+        </a>
+      )}
       {conFactura ? (
         <a href={`/panel/comprobante/${ultima.numero}?facturar=1`} className="rounded-lg border border-(--t-borde) px-3 py-1.5 font-semibold hover:bg-(--t-capa-2)">
           Hacer factura

@@ -68,6 +68,7 @@ export default async function PaginaMostrador() {
         <Mostrador
           comercioId={a.comercio.id}
           comercioNombre={a.comercio.nombre}
+          comercioDatos={{ direccion: a.comercio.direccion, whatsapp: a.comercio.whatsapp }}
           puedeAnular={puede(a, "productos")}
           puedeCargar={puede(a, "productos")}
           conMP={!!conexionMP?.length}

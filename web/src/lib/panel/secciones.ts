@@ -64,6 +64,7 @@ export const SECCIONES: Seccion[] = [
   { id: "caja", nombre: "Ventas y caja", corto: "Caja", icono: "plata", grupo: "Números", href: "/panel/caja", permiso: "numeros", funcion: "reportes", estado: "nuevo" },
   { id: "facturas", nombre: "Facturas de ARCA", corto: "Facturas", icono: "plata", grupo: "Cuenta", href: "/panel/facturas", permiso: "vender", estado: "nuevo" },
   { id: "cobros", nombre: "Cobros con Mercado Pago", corto: "Mercado Pago", icono: "plata", grupo: "Cuenta", href: "/panel/mercadopago", permiso: "vender", estado: "nuevo" },
+  { id: "impresora", nombre: "Impresora y cajón", corto: "Impresora", icono: "mostrador", grupo: "Cuenta", href: "/panel/impresora", permiso: "vender", funcion: "stock", estado: "nuevo" },
   { id: "sucursales", nombre: "Sucursales", icono: "inicio", grupo: "Cuenta", href: "/panel/sucursales", permiso: "numeros", funcion: "gestion", estado: "nuevo" },
   { id: "comercio", nombre: "Mi comercio", icono: "ajustes", grupo: "Cuenta", href: "/panel/comercio", permiso: "comercio", estado: "nuevo" },
   { id: "seguridad", nombre: "Seguridad y registro", corto: "Seguridad", icono: "candado", grupo: "Cuenta", href: "/panel/seguridad", permiso: "plan", estado: "nuevo" },

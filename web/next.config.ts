@@ -40,8 +40,9 @@ const SEGURIDAD = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // Ubicación y cámara (para leer códigos de barras) solo para VeciRed; nada de micrófono ni pagos.
-  { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=(), payment=(), usb=(), browsing-topics=()" },
+  // Ubicación, cámara (para leer códigos de barras) y USB o puerto serie (impresora de
+  // tickets) solo para VeciRed; nada de micrófono ni pagos.
+  { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=(), payment=(), usb=(self), serial=(self), browsing-topics=()" },
 ];
 
 const nextConfig: NextConfig = {
