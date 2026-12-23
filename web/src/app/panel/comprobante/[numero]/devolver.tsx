@@ -13,7 +13,7 @@ type Item = { id: number; nombre: string; cantidad: number; unidad: string; qued
 
 // Devolver productos de una venta: cuáles y cuántos, si vuelven al stock y cómo
 // se devuelve la plata. Se abre desde el comprobante (o con ?devolver=1 desde el mostrador).
-export function Devolver({ venta, items, abierto }: { venta: { id: number; medio_pago: string; cliente: string | null }; items: Item[]; abierto: boolean }) {
+export function Devolver({ venta, items, abierto }: { venta: { id: number; medio_pago: string; cliente: string | null; cobrado: number }; items: Item[]; abierto: boolean }) {
   const [ver, setVer] = useState(abierto);
   const [cant, setCant] = useState<Record<number, number>>({});
   // Lo devuelto vuelve al stock salvo que se destilde (vino fallado, roto…).
@@ -26,7 +26,8 @@ export function Devolver({ venta, items, abierto }: { venta: { id: number; medio
   const conCodigo = useConCodigo();
 
   const quedan = new Map(items.map((i) => [i.id, i.quedan]));
-  const total = totalADevolver(items, cant, quedan);
+  // Nunca más de lo que se cobró (si hubo redondeo, se cobró un poco menos).
+  const total = Math.min(totalADevolver(items, cant, quedan), Math.round(venta.cobrado * 100) / 100);
   const elegidos = items.map((i) => ({ cantidad: Math.min(cant[i.id] ?? 0, i.quedan), unidad: i.unidad })).filter((i) => i.cantidad > 0);
   const unidades = elegidos.length;
   const poner = (id: number, n: number, max: number) => setCant((c) => ({ ...c, [id]: Math.max(0, Math.min(max, n)) }));

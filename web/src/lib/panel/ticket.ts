@@ -84,7 +84,10 @@ export function renglonesTicket(d: DatosTicket, ancho: AnchoRollo, pie = ""): Re
   raya();
   poner(dosPuntas("TOTAL", plataExacta(d.total), n / 2), { negrita: true, grande: true });
   if (d.descuento) poner(dosPuntas("Ahorraste con promos", plataExacta(d.descuento), n));
-  if (d.absorbido) poner(dosPuntas("Redondeo a tu favor", `-${plataExacta(d.absorbido)}`, n));
+  if (d.absorbido) {
+    poner(dosPuntas("Redondeo a tu favor", `-${plataExacta(d.absorbido)}`, n));
+    poner(dosPuntas("Pagás", plataExacta(centavos(d.total - d.absorbido)), n), { negrita: true });
+  }
   poner(dosPuntas("Pago", d.medio, n));
   if (d.pagaCon) {
     poner(dosPuntas("Pagó con", plataExacta(d.pagaCon), n));

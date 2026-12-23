@@ -36,6 +36,7 @@ export type Acceso = {
   rol: Rol;
   permisos: Permiso[];
   funciones: string[] | null; // las que eligió en "Mi gestión" (null: todavía no eligió, ve todas)
+  redondeo: number; // de a cuánto redondea en efectivo (0: no usa esa función)
   gestionDesde: string | null; // cuándo eligió por última vez
   plan: Plan;
   enPrueba: boolean; // piloto: todo incluido y sin cobrar
@@ -52,7 +53,7 @@ export const accesoPanel = cache(async (): Promise<{ acceso: Acceso } | { falta:
     usuario.rol === "comerciante" ? supabase.from("comercios").select("*").eq("dueno_id", usuario.id).order("id") : Promise.resolve({ data: [] as Tabla<"comercios">[] }),
     supabase.from("comercio_miembros").select("rol, permisos, comercio:comercios(*)").eq("usuario_id", usuario.id).order("id"),
     // Qué funciones usa cada local (supabase/58_gestion_por_comercio.sql).
-    supabase.from("gestion_comercio").select("comercio_id, funciones, actualizado_en"),
+    supabase.from("gestion_comercio").select("comercio_id, funciones, redondeo, actualizado_en"),
     cookies(),
   ]);
   // Sus locales abiertos primero (en el orden en que los creó) y después los
@@ -85,6 +86,7 @@ export const accesoPanel = cache(async (): Promise<{ acceso: Acceso } | { falta:
       rol,
       permisos,
       funciones: gestionDe(comercio.id)?.funciones ?? null,
+      redondeo: usaFuncion(gestionDe(comercio.id)?.funciones ?? null, "redondeo") ? (gestionDe(comercio.id)?.redondeo ?? 0) : 0,
       gestionDesde: gestionDe(comercio.id)?.actualizado_en ?? null,
       // Durante el piloto, todos los comercios tienen el Pro gratis.
       plan: "pro",

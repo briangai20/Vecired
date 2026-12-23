@@ -145,7 +145,7 @@ export default async function PaginaSeguridad({ searchParams }: { searchParams: 
                       <span className="text-right">
                         <b>{plata(x.total)}</b> en {x.ventas} {x.ventas === 1 ? "venta" : "ventas"}
                         <span className="block text-xs text-marino/60">
-                          {[x.anuladas ? `${x.anuladas} anulada${x.anuladas === 1 ? "" : "s"}` : null, x.absorbido ? `absorbió ${plata(x.absorbido)}` : null].filter(Boolean).join(" · ") || " "}
+                          {[x.anuladas ? `${x.anuladas} anulada${x.anuladas === 1 ? "" : "s"}` : null, x.absorbido ? `no cobró ${plata(x.absorbido)} (redondeo o sin cambio)` : null].filter(Boolean).join(" · ") || " "}
                         </span>
                       </span>
                     </li>

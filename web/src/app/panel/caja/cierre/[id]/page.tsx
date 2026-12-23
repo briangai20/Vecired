@@ -53,7 +53,7 @@ export default async function PaginaCierre({ params }: { params: Promise<{ id: s
     ...(d.cobrado ? [["Cobros de fiados", `+${plata(d.cobrado)}`] as [string, string]] : []),
     ...(d.entradas ? [["Ingresos de plata", `+${plata(d.entradas)}`] as [string, string]] : []),
     ...(d.salidas ? [["Gastos y retiros", `−${plata(d.salidas)}`] as [string, string]] : []),
-    ...(d.absorbido ? [["Absorbido por el comercio (sin cambio)", `−${plata(d.absorbido)}`] as [string, string]] : []),
+    ...(d.absorbido ? [["No cobrado (redondeo o sin cambio)", `−${plata(d.absorbido)}`] as [string, string]] : []),
     ...(d.devuelto ? [["Devoluciones", `−${plata(d.devuelto)}`] as [string, string]] : []),
   ];
 

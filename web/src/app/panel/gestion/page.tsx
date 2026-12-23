@@ -52,6 +52,7 @@ export default async function PaginaGestion() {
       <ElegirGestion
         rubro={nombreRubro(a.comercio.rubro)}
         elegidas={elegidas}
+        redondeo={a.redondeo || 10}
         opciones={modulos.map((m) => ({ id: m.id, nombre: m.nombre, detalle: m.detalle, icono: m.icono, nueva: !!m.desde, sugerida: sugerencia.includes(m.id), ojo: ojo[m.id] }))}
       />
       <p className="mt-5 text-sm text-marino/65">

@@ -194,7 +194,7 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
                       <p className="text-xs text-marino/50">
                         {v.anulada_en ? "Anulada" : nombreMedio(v.medio_pago)}
                         {v.cliente ? ` · ${v.cliente.nombre}` : ""}
-                        {Number(v.absorbido) ? <span className="text-[#b45309]"> · absorbido {plata(Number(v.absorbido))}</span> : null}
+                        {Number(v.absorbido) ? <span className="text-[#b45309]"> · sin cobrar {plataExacta(Number(v.absorbido))}</span> : null}
                         {esDueno && v.autor_id ? ` · vendió ${nombreDe.get(v.autor_id) ?? "otra cuenta"}` : ""}
                         {v.devoluciones.length ? <span className="text-[#c92a2a]"> · Devolvieron {plataExacta(v.devoluciones.reduce((t, d) => t + Number(d.total), 0))}</span> : null}
                       </p>
@@ -262,7 +262,7 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
                 ) : null}
                 {absorbido ? (
                   <div className="flex justify-between text-[#b45309]">
-                    <dt>Absorbido por el comercio (sin cambio)</dt>
+                    <dt>No cobrado (redondeo o sin cambio)</dt>
                     <dd className="font-semibold">−{plata(absorbido)}</dd>
                   </div>
                 ) : null}

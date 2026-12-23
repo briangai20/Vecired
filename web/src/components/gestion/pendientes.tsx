@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { registrarVenta, ventaYaRegistrada } from "@/app/(sitio)/comerciante/acciones";
-import { plata } from "@/lib/formato";
+import { useConCodigo } from "@/components/panel/codigo";
+import { plataExacta } from "@/lib/formato";
 import { nombreMedio } from "@/lib/panel/gestion";
 import { escucharPendientes, esFaltaDeConexion, leerPendientes, marcarPendiente, sacarPendiente, type Pendiente } from "@/lib/panel/ventas-pendientes";
 
@@ -35,6 +36,7 @@ export function VentasPendientes({ comercioId }: { comercioId: number }) {
   const [mandando, setMandando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const ocupado = useRef(false);
+  const conCodigo = useConCodigo();
 
   const mandar = useCallback(async () => {
     if (ocupado.current || !navigator.onLine) return;
@@ -57,7 +59,7 @@ export function VentasPendientes({ comercioId }: { comercioId: number }) {
               continue;
             }
           }
-          const r = await registrarVenta(comercioId, p.items, p.medio, p.cliente, 0, null, p.lista ?? null);
+          const r = await conCodigo(() => registrarVenta(comercioId, p.items, p.medio, p.cliente, p.absorbido ?? 0, null, p.lista ?? null));
           if (r.error) marcarPendiente(p.id, { error: r.error });
           else {
             sacarPendiente(p.id);
@@ -81,7 +83,7 @@ export function VentasPendientes({ comercioId }: { comercioId: number }) {
       setMandando(false);
       if (listas) setAviso(`Listo: se registr${listas === 1 ? "ó 1 venta" : `aron ${listas} ventas`} que cobraste sin internet.`);
     }
-  }, [comercioId]);
+  }, [comercioId, conCodigo]);
 
   // El service worker guarda una copia del mostrador para abrirlo sin internet (public/sw.js).
   useEffect(() => {
@@ -101,7 +103,7 @@ export function VentasPendientes({ comercioId }: { comercioId: number }) {
   }, [mandar]);
 
   if (conInternet && !lista.length && !aviso) return null;
-  const total = lista.reduce((t, p) => t + p.total, 0);
+  const total = lista.reduce((t, p) => t + p.total - (p.absorbido ?? 0), 0);
 
   return (
     <div className="space-y-2 xl:col-span-2" aria-live="polite">
@@ -123,7 +125,7 @@ export function VentasPendientes({ comercioId }: { comercioId: number }) {
         <div className="rounded-xl border border-[#b45309]/40 bg-white p-3 text-sm text-marino">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-semibold">
-              {lista.length === 1 ? "1 venta" : `${lista.length} ventas`} sin registrar · {plata(total)}
+              {lista.length === 1 ? "1 venta" : `${lista.length} ventas`} sin registrar · {plataExacta(total)}
             </p>
             <button type="button" onClick={mandar} disabled={!conInternet || mandando} className="rounded-lg bg-marino px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
               {mandando ? "Mandando…" : conInternet ? "Mandar ahora" : "Esperando conexión"}
@@ -137,7 +139,7 @@ export function VentasPendientes({ comercioId }: { comercioId: number }) {
                   {p.items.length} {p.items.length === 1 ? "producto" : "productos"} · {nombreMedio(p.medio)}
                   {p.clienteNombre ? ` · ${p.clienteNombre}` : ""}
                 </span>
-                <b>{plata(p.total)}</b>
+                <b>{plataExacta(p.total - (p.absorbido ?? 0))}</b>
                 {p.error ? (
                   <span className="basis-full text-[#b42318]">
                     {p.error}{" "}

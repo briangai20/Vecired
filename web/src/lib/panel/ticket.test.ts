@@ -39,6 +39,11 @@ describe("ticket de la venta", () => {
     expect(t).toContain("N.º 00042");
     expect(t).toContain("No válido como factura");
   });
+  it("con redondeo muestra lo que se descontó y lo que se paga", () => {
+    const t = texto({ ...venta, total: 2901.08, absorbido: 1.08 });
+    expect(t).toMatch(/Redondeo a tu favor +-\$ 1,08/);
+    expect(t).toMatch(/Pagás +\$ 2\.900/);
+  });
   it("sin internet avisa que falta el número", () => {
     expect(texto({ ...venta, numero: null })).toContain("Sin número");
   });

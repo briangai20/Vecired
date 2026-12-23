@@ -14,6 +14,7 @@ export type Pendiente = {
   clienteNombre: string | null;
   lista?: number | null; // lista de precios con la que se cobró
   total: number;
+  absorbido?: number; // lo que no se cobró: redondeo en efectivo o falta de cambio
   creada: string; // cuándo se cobró (ISO)
   dudosa: boolean;
   error?: string; // si el servidor la rechazó (se muestra y se puede descartar)

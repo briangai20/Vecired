@@ -12,6 +12,7 @@ import { useConCodigo } from "@/components/panel/codigo";
 import { anularVenta, registrarVenta, type ItemVenta, type MedioPago } from "@/app/(sitio)/comerciante/acciones";
 import { guardarCliente } from "@/app/panel/gestion-acciones";
 import { esFaltaDeConexion, idPendiente, sumarPendiente } from "@/lib/panel/ventas-pendientes";
+import { redondeoDe } from "@/lib/panel/redondeo";
 import { calcularVuelto, pagosSugeridos } from "@/lib/panel/vuelto";
 import { CARACTERISTICAS, caracteristicas, ordenarOpciones, type Caracteristica } from "@/lib/panel/caracteristicas";
 import { CodigoNuevo } from "./codigo-nuevo";
@@ -66,7 +67,7 @@ export type VentaHoy = {
 export type CobroSinVenta = { id: number; monto: number; creado: string; medio: MedioPago; detalle: DetalleCobro };
 
 export type ClienteMostrador = { id: number; nombre: string; saldo: number; limite: number | null; telefono?: string | null; lista?: number | null };
-type Ultima = { numero: number; total: number; medio: MedioPago; lineas: { nombre: string; cantidad: number; unidad?: string; importe: number }[]; cliente: { nombre: string; telefono?: string | null } | null; ticket: DatosTicket };
+type Ultima = { numero: number; total: number; absorbido: number; medio: MedioPago; lineas: { nombre: string; cantidad: number; unidad?: string; importe: number }[]; cliente: { nombre: string; telefono?: string | null } | null; ticket: DatosTicket };
 
 type Linea = { clave: string; producto?: ProductoMostrador; nombre: string; cantidad: number; precio: number };
 
@@ -98,6 +99,7 @@ export function Mostrador({
   cobrosSinVenta = [],
   listas = [],
   promos = [],
+  redondeo = 0,
 }: {
   comercioId: number;
   comercioNombre: string;
@@ -116,6 +118,7 @@ export function Mostrador({
   conFactura?: boolean; // VeciRed tiene la factura de ARCA habilitada: ofrece "Hacer factura"
   cobrosSinVenta?: CobroSinVenta[];
   listas?: ListaPrecios[]; // listas de precios (mayorista, etc.)
+  redondeo?: number; // de a cuánto baja el total en efectivo (0: no redondea)
   promos?: Promo[]; // promos activas (2x1, combos, descuentos): las aplica la base al registrar
 }) {
   const [busca, setBusca] = useState("");
@@ -228,8 +231,11 @@ export function Mostrador({
     [lineas, promos, medio],
   );
   const total = Math.round((bruto - conPromos.descuento) * 100) / 100;
-  const nAbsorbido = Math.max(0, Math.min(total, Number(absorbido.replace(",", ".")) || 0));
-  const aCobrar = total - nAbsorbido;
+  // Lo que no se cobra: el redondeo en efectivo (solo) y lo que se perdona por no tener cambio (a mano).
+  const nRedondeo = medio === "efectivo" ? redondeoDe(total, redondeo) : 0;
+  const nSinCambio = medio === "fiado" ? 0 : Math.max(0, Math.min(total - nRedondeo, Number(absorbido.replace(",", ".")) || 0));
+  const nAbsorbido = Math.round((nRedondeo + nSinCambio) * 100) / 100;
+  const aCobrar = Math.round((total - nAbsorbido) * 100) / 100;
   const vuelto = medio === "efectivo" ? calcularVuelto(aCobrar, Number(pagaCon)) : null;
   const cuanto = sumarCantidades(lineas.map((l) => ({ cantidad: l.cantidad, unidad: l.producto?.unidad })));
   const enVenta = (id: number) => lineas.find((l) => l.producto?.id === id)?.cantidad ?? 0;
@@ -346,7 +352,7 @@ export function Mostrador({
   }
 
   function registrar(medio: MedioPago, cobro?: number) {
-    const abs = medio === "fiado" ? 0 : nAbsorbido;
+    const abs = nAbsorbido;
     setAviso(null);
     const items = itemsVenta();
     const ticket = (numero: number | null, totalVenta: number): DatosTicket => ({
@@ -378,6 +384,7 @@ export function Mostrador({
         clienteNombre: cliente?.nombre ?? null,
         lista: listaId,
         total,
+        absorbido: abs,
         creada: new Date().toISOString(),
         dudosa,
       });
@@ -387,9 +394,10 @@ export function Mostrador({
       setLineas([]);
       setMedio("efectivo");
       setPagaCon("");
+      setAbsorbido("");
       setClienteId(null);
       setListaId(null);
-      setAviso({ tono: "bien", texto: `Sin internet: la venta de ${plataExacta(total)} quedó guardada en este equipo. Se registra sola cuando vuelva la conexión.` });
+      setAviso({ tono: "bien", texto: `Sin internet: la venta de ${plataExacta(aCobrar)} quedó guardada en este equipo. Se registra sola cuando vuelva la conexión.` });
       campo.current?.focus();
     };
     // Ya cobrado con Mercado Pago: no se guarda en el equipo (queda en "cobros sin registrar").
@@ -420,6 +428,7 @@ export function Mostrador({
         ticket: suTicket,
         numero: r.numero ?? 0,
         total: r.total ?? total,
+        absorbido: abs,
         medio,
         lineas: lineas.map((l, i) => ({ nombre: l.nombre, cantidad: l.cantidad, unidad: l.producto?.unidad, importe: importe(l.precio, l.cantidad) - (conPromos.lineas[i]?.descuento ?? 0) })),
         cliente: cliente ? { nombre: cliente.nombre, telefono: cliente.telefono } : null,
@@ -434,7 +443,7 @@ export function Mostrador({
         tono: "bien",
         texto: `Venta N.º ${String(r.numero ?? "").padStart(5, "0")} registrada: ${plataExacta(r.total ?? 0)}${conPromos.descuento ? ` (con ${plataExacta(conPromos.descuento)} de promos)` : ""}${medio === "fiado" && cliente ? `, fiada a ${cliente.nombre}` : ""}${cobro ? `, cobrada con Mercado Pago (${nombreMedio(medio)})` : ""}.${
           r.faltantes ? ` Ojo: vendiste ${Number.isInteger(r.faltantes) && !lineas.some((l) => vaSuelto(l.producto?.unidad)) ? sumarCantidades([{ cantidad: r.faltantes }]) : "más de lo"} que ${Number.isInteger(r.faltantes) && !lineas.some((l) => vaSuelto(l.producto?.unidad)) ? "no figuraban" : "figuraba"} en el stock: revisá el stock de esos productos.` : ""
-        }${abs ? ` El comercio absorbió ${plataExacta(abs)} por no tener cambio (queda anotado en la caja).` : ""}${vuelto ? ` Vuelto: ${plataExacta(vuelto)}.` : ""}${bajos.length ? ` Hay que reponer: ${bajos.join(", ")}.` : ""}`,
+        }${nRedondeo ? ` Redondeo a favor del cliente: ${plataExacta(nRedondeo)}.` : ""}${nSinCambio ? ` El comercio absorbió ${plataExacta(nSinCambio)} por no tener cambio (queda anotado en la caja).` : ""}${abs ? ` Cobraste ${plataExacta(aCobrar)}.` : ""}${vuelto ? ` Vuelto: ${plataExacta(vuelto)}.` : ""}${bajos.length ? ` Hay que reponer: ${bajos.join(", ")}.` : ""}`,
       });
       campo.current?.focus();
     });
@@ -827,9 +836,14 @@ export function Mostrador({
               ))}
             </div>
           ) : null}
-          {nAbsorbido && medio !== "fiado" ? (
+          {nRedondeo ? (
+            <p className="text-right text-xs text-(--t-suave)">
+              {plataExacta(total)} − {plataExacta(nRedondeo)} de redondeo en efectivo
+            </p>
+          ) : null}
+          {nSinCambio ? (
             <p className="text-right text-xs text-[#b45309]">
-              {plataExacta(total)} − {plataExacta(nAbsorbido)} que absorbe el comercio
+              {plataExacta(total - nRedondeo)} − {plataExacta(nSinCambio)} que absorbe el comercio
             </p>
           ) : null}
 
@@ -936,7 +950,7 @@ export function Mostrador({
                   <div className="mt-2">
                     <p className="font-semibold text-[#c92a2a]">Faltan {plataExacta(aCobrar - Number(pagaCon))}.</p>
                     {aCobrar - Number(pagaCon) <= Math.max(500, total * 0.1) ? (
-                      <button type="button" onClick={() => setAbsorbido(String(Math.round((nAbsorbido + aCobrar - Number(pagaCon)) * 100) / 100))} className="mt-1 text-left underline">
+                      <button type="button" onClick={() => setAbsorbido(String(Math.round((nSinCambio + aCobrar - Number(pagaCon)) * 100) / 100))} className="mt-1 text-left underline">
                         ¿No tiene más? Que el comercio absorba esos {plataExacta(aCobrar - Number(pagaCon))}
                       </button>
                     ) : null}
@@ -1035,7 +1049,7 @@ export function Mostrador({
                     <span className="text-(--t-tenue)">
                       {v.anulada ? "Anulada" : nombreMedio(v.medio)}
                       {v.cliente ? ` · ${v.cliente}` : ""}
-                      {v.absorbido ? ` · absorbido ${plataExacta(v.absorbido)}` : ""}
+                      {v.absorbido ? ` · sin cobrar ${plataExacta(v.absorbido)}` : ""}
                       {verVendedor && v.vendedor ? ` · vendió ${v.vendedor}` : ""}
                     </span>
                     <span className="flex items-center gap-3">
@@ -1159,7 +1173,7 @@ function Comprobante({ ultima, comercio, conFactura, alImprimir }: { ultima: Ult
     `${ultima.cliente ? `¡Hola ${ultima.cliente.nombre.split(" ")[0]}! ` : ""}Te paso el comprobante de tu compra en ${comercio}:\n` +
     `Comprobante N.º ${n} · ${ahora}\n` +
     ultima.lineas.map((l) => `• ${cantidadDe(l.cantidad, l.unidad, l.nombre)}: ${plataExacta(l.importe)}`).join("\n") +
-    `\nTotal: ${plataExacta(ultima.total)} (${nombreMedio(ultima.medio)})\n¡Gracias!`;
+    `\n${ultima.absorbido ? `Redondeo a tu favor: -${plataExacta(ultima.absorbido)}\n` : ""}Total: ${plataExacta(ultima.total - ultima.absorbido)} (${nombreMedio(ultima.medio)})\n¡Gracias!`;
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
       <span className="text-(--t-suave)">Comprobante:</span>

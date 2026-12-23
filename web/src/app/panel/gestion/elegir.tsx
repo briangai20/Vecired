@@ -2,19 +2,22 @@
 
 import { useState, useTransition } from "react";
 import { IconoPanel } from "@/components/panel/iconos";
+import { plataExacta } from "@/lib/formato";
+import { PASOS_REDONDEO, redondeoDe } from "@/lib/panel/redondeo";
 import type { Icono } from "@/lib/panel/secciones";
 import { guardarGestion } from "./acciones";
 
 type Opcion = { id: string; nombre: string; detalle: string; icono: Icono; sugerida: boolean; nueva: boolean; ojo?: string };
 
 // Los interruptores de "Mi gestión". Nada cambia hasta tocar el botón.
-export function ElegirGestion({ opciones, elegidas, rubro }: { opciones: Opcion[]; elegidas: string[] | null; rubro: string }) {
+export function ElegirGestion({ opciones, elegidas, rubro, redondeo }: { opciones: Opcion[]; elegidas: string[] | null; rubro: string; redondeo: number }) {
   const sugeridas = opciones.filter((o) => o.sugerida).map((o) => o.id);
   const [prendidas, setPrendidas] = useState(new Set(elegidas ?? sugeridas));
+  const [paso, setPaso] = useState(redondeo);
   const [mensaje, setMensaje] = useState<{ error?: string; ok?: string }>({});
   const [guardando, empezar] = useTransition();
   const igual = (ids: string[]) => ids.length === prendidas.size && ids.every((id) => prendidas.has(id));
-  const cambiada = elegidas === null || !igual(elegidas);
+  const cambiada = elegidas === null || !igual(elegidas) || (prendidas.has("redondeo") && paso !== redondeo);
 
   const poner = (nuevas: Set<string>) => {
     setPrendidas(nuevas);
@@ -59,11 +62,37 @@ export function ElegirGestion({ opciones, elegidas, rubro }: { opciones: Opcion[
         })}
       </ul>
 
+      {prendidas.has("redondeo") ? (
+        <fieldset className="caja mt-3 p-4">
+          <legend className="float-left mb-2 w-full font-bold">¿De a cuánto redondeás en efectivo?</legend>
+          <div className="clear-both flex flex-wrap gap-2">
+            {PASOS_REDONDEO.map((p) => (
+              <label key={p} className="cursor-pointer rounded-xl border border-marino/15 px-4 py-2 text-sm font-semibold has-[:checked]:border-naranja has-[:checked]:bg-naranja/10 has-[:focus-visible]:outline-2">
+                <input
+                  type="radio"
+                  name="paso-redondeo"
+                  checked={paso === p}
+                  onChange={() => {
+                    setPaso(p);
+                    setMensaje({});
+                  }}
+                  className="sr-only"
+                />
+                De a $ {p}
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-sm text-marino/70">
+            Ejemplo: {plataExacta(2987.5)} se cobra <b>{plataExacta(2987.5 - redondeoDe(2987.5, paso))}</b>. Siempre baja, así que en cada venta dejás de cobrar menos de $ {paso}. Las ventas más chicas que $ {paso} no se redondean.
+          </p>
+        </fieldset>
+      ) : null}
+
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button
           type="button"
           disabled={guardando || !cambiada}
-          onClick={() => empezar(async () => setMensaje(await guardarGestion([...prendidas])))}
+          onClick={() => empezar(async () => setMensaje(await guardarGestion([...prendidas], paso)))}
           className="boton rounded-xl px-5 py-2.5 text-sm font-semibold disabled:opacity-50"
         >
           {guardando ? "Guardando…" : elegidas === null ? "Usar esta gestión" : "Guardar cambios"}
