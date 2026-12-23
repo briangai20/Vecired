@@ -40,7 +40,7 @@ export default async function PaginaGestion() {
       <p className="mb-4 rounded-xl border-l-4 border-naranja bg-naranja/10 px-3 py-2 text-sm">
         {elegidas === null ? (
           <>
-            <b>Hoy ves todas las funciones.</b> Te dejamos prendidas las que más se usan en {nombreRubro(a.comercio.rubro)}: cambiá lo que quieras y confirmá.
+            <b>Hoy ves todas las funciones{modulos.some((m) => m.desde) ? ", menos las nuevas" : ""}.</b> Te dejamos prendidas las que más se usan en {nombreRubro(a.comercio.rubro)}: cambiá lo que quieras y confirmá.
           </>
         ) : (
           <>
@@ -52,7 +52,7 @@ export default async function PaginaGestion() {
       <ElegirGestion
         rubro={nombreRubro(a.comercio.rubro)}
         elegidas={elegidas}
-        opciones={modulos.map((m) => ({ id: m.id, nombre: m.nombre, detalle: m.detalle, icono: m.icono, sugerida: sugerencia.includes(m.id), ojo: ojo[m.id] }))}
+        opciones={modulos.map((m) => ({ id: m.id, nombre: m.nombre, detalle: m.detalle, icono: m.icono, nueva: !!m.desde, sugerida: sugerencia.includes(m.id), ojo: ojo[m.id] }))}
       />
       <p className="mt-5 text-sm text-marino/65">
         Siempre están: resumen, reservas, venta de mostrador, preguntas, reseñas, productos y stock, ofertas, ventas y caja, estadísticas y los datos de tu cuenta.

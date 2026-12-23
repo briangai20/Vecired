@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { accesoPanel } from "@/lib/panel/acceso";
+import { accesoPanel, usa } from "@/lib/panel/acceso";
 import { modulosPara } from "@/lib/panel/modulos";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 
@@ -17,6 +17,10 @@ export async function guardarGestion(funciones: string[]): Promise<{ error?: str
   const elegidas = modulosPara(!!otros?.length)
     .map((m) => m.id)
     .filter((id) => Array.isArray(funciones) && funciones.includes(id));
+  if (usa(a, "turnos") && !elegidas.includes("turnos")) {
+    const { data: abierto } = await supabase.from("turnos_caja").select("cajero").eq("comercio_id", a.comercio.id).is("cerrado_en", null).maybeSingle();
+    if (abierto) return { error: `Está abierto el turno de ${abierto.cajero}: cerralo antes de apagar los turnos.` };
+  }
   const { error } = await supabase.from("gestion_comercio").upsert({ comercio_id: a.comercio.id, funciones: elegidas, actualizado_en: new Date().toISOString() });
   if (error) {
     console.error("[mi gestión]", error.code, error.message);
@@ -24,4 +28,13 @@ export async function guardarGestion(funciones: string[]): Promise<{ error?: str
   }
   refresh();
   return { ok: "Listo: el panel ya muestra solo lo que elegiste." };
+}
+
+// "Ahora no" en el aviso de una función nueva: queda como estaba y no se avisa más.
+export async function descartarNovedades() {
+  const r = await accesoPanel();
+  if ("falta" in r || r.acceso.rol !== "dueno") return;
+  const supabase = await supabaseServidor();
+  await supabase.from("gestion_comercio").update({ actualizado_en: new Date().toISOString() }).eq("comercio_id", r.acceso.comercio.id);
+  refresh();
 }

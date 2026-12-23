@@ -16,12 +16,13 @@ import { calcularVuelto, pagosSugeridos } from "@/lib/panel/vuelto";
 import { CARACTERISTICAS, caracteristicas, ordenarOpciones, type Caracteristica } from "@/lib/panel/caracteristicas";
 import { CodigoNuevo } from "./codigo-nuevo";
 import { BotonLector } from "./lector-codigo";
+import { abrirCajonSinVenta } from "./cajon";
 import { VentasPendientes } from "./pendientes";
 import { CobroQR } from "./cobro-qr";
 import { crearCobroQR, type DetalleCobro } from "@/app/panel/mercadopago/acciones";
 import { precioEnLista, textoAjuste, type ListaPrecios } from "@/lib/panel/listas";
 import { aplicarPromos, hoyEnArgentina, type Promo } from "@/lib/panel/promos-mostrador";
-import { abrirCajon, alCobrar, escucharImpresora, esDirecta, impresoraServidor, imprimirTicket, leerImpresora } from "@/lib/panel/impresora";
+import { alCobrar, escucharImpresora, esDirecta, impresoraServidor, imprimirTicket, leerImpresora } from "@/lib/panel/impresora";
 import type { DatosTicket } from "@/lib/panel/ticket";
 
 export type ProductoMostrador = {
@@ -85,6 +86,7 @@ export function Mostrador({
   conFiado = true,
   conClientes = true,
   conTicket = true,
+  turno = "no-usa",
   verVendedor = false,
   puedeCargar = false,
   conMP = false,
@@ -102,6 +104,7 @@ export function Mostrador({
   puedeAnular?: boolean; // los empleados no anulan ventas (el dueño y los encargados, sí)
   conFiado?: boolean;
   conClientes?: boolean; // el comercio usa "Clientes y fiado" (Mi gestión)
+  turno?: "no-usa" | "abierto" | "cerrado"; // turnos por cajero: cerrado, no se cobra
   conTicket?: boolean; // el comercio usa "Ticket y cajón" (Mi gestión)
   verVendedor?: boolean; // solo el dueño ve quién hizo cada venta
   puedeCargar?: boolean; // puede cargar productos (guardar un código nuevo)
@@ -284,6 +287,7 @@ export function Mostrador({
 
   function cobrar() {
     if (!lineas.length) return;
+    if (turno === "cerrado") return setAviso({ tono: "mal", texto: "Para cobrar, primero abrí el turno (arriba de todo)." });
     if (medio === "fiado" && !cliente) return setAviso({ tono: "mal", texto: "Para fiar, elegí a qué cliente." });
     if (medio === "qr" && conMP) return pedirQR();
     registrar(medio);
@@ -955,7 +959,7 @@ export function Mostrador({
           {conTicket ? (
             <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-(--t-suave)">
               {esDirecta(impresora) ? (
-                <button type="button" onClick={() => conImpresora(abrirCajon)} className="underline">
+                <button type="button" onClick={() => conImpresora(() => abrirCajonSinVenta(conCodigo, turno !== "no-usa"))} className="underline">
                   Abrir el cajón
                 </button>
               ) : null}

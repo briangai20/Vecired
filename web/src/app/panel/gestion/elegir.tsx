@@ -5,7 +5,7 @@ import { IconoPanel } from "@/components/panel/iconos";
 import type { Icono } from "@/lib/panel/secciones";
 import { guardarGestion } from "./acciones";
 
-type Opcion = { id: string; nombre: string; detalle: string; icono: Icono; sugerida: boolean; ojo?: string };
+type Opcion = { id: string; nombre: string; detalle: string; icono: Icono; sugerida: boolean; nueva: boolean; ojo?: string };
 
 // Los interruptores de "Mi gestión". Nada cambia hasta tocar el botón.
 export function ElegirGestion({ opciones, elegidas, rubro }: { opciones: Opcion[]; elegidas: string[] | null; rubro: string }) {
@@ -38,7 +38,10 @@ export function ElegirGestion({ opciones, elegidas, rubro }: { opciones: Opcion[
                   <IconoPanel nombre={o.icono} className="h-5 w-5" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-bold">{o.nombre}</span>
+                  <span className="block font-bold">
+                    {o.nombre}
+                    {o.nueva ? <span className="ml-2 rounded-md bg-[#c2410c] px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">Nueva</span> : null}
+                  </span>
                   <span className="mt-0.5 block text-sm text-marino/70">{o.detalle}</span>
                   {o.sugerida ? <span className="mt-1.5 inline-block rounded-md bg-marino/5 px-2 py-0.5 text-xs font-semibold text-marino/75">Sugerida para {rubro}</span> : null}
                   {o.ojo && !si ? <span className="mt-1.5 block text-xs font-semibold text-[#c2410c]">{o.ojo}</span> : null}

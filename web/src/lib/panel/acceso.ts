@@ -36,6 +36,7 @@ export type Acceso = {
   rol: Rol;
   permisos: Permiso[];
   funciones: string[] | null; // las que eligió en "Mi gestión" (null: todavía no eligió, ve todas)
+  gestionDesde: string | null; // cuándo eligió por última vez
   plan: Plan;
   enPrueba: boolean; // piloto: todo incluido y sin cobrar
 };
@@ -51,7 +52,7 @@ export const accesoPanel = cache(async (): Promise<{ acceso: Acceso } | { falta:
     usuario.rol === "comerciante" ? supabase.from("comercios").select("*").eq("dueno_id", usuario.id).order("id") : Promise.resolve({ data: [] as Tabla<"comercios">[] }),
     supabase.from("comercio_miembros").select("rol, permisos, comercio:comercios(*)").eq("usuario_id", usuario.id).order("id"),
     // Qué funciones usa cada local (supabase/58_gestion_por_comercio.sql).
-    supabase.from("gestion_comercio").select("comercio_id, funciones"),
+    supabase.from("gestion_comercio").select("comercio_id, funciones, actualizado_en"),
     cookies(),
   ]);
   // Sus locales abiertos primero (en el orden en que los creó) y después los
@@ -73,6 +74,7 @@ export const accesoPanel = cache(async (): Promise<{ acceso: Acceso } | { falta:
   }
   const fijado = opciones.find((o) => o.comercio.id === Number(tarro.get(COOKIE_EQUIPO)?.value));
   const elegido = Number(tarro.get(COOKIE_LOCAL)?.value);
+  const gestionDe = (id: number) => gestiones?.find((g) => g.comercio_id === id);
   const { comercio, rol, permisos } = fijado ?? opciones.find((o) => o.comercio.id === elegido) ?? opciones[0];
   return {
     acceso: {
@@ -82,7 +84,8 @@ export const accesoPanel = cache(async (): Promise<{ acceso: Acceso } | { falta:
       fijo: !!fijado,
       rol,
       permisos,
-      funciones: gestiones?.find((g) => g.comercio_id === comercio.id)?.funciones ?? null,
+      funciones: gestionDe(comercio.id)?.funciones ?? null,
+      gestionDesde: gestionDe(comercio.id)?.actualizado_en ?? null,
       // Durante el piloto, todos los comercios tienen el Pro gratis.
       plan: "pro",
       enPrueba: true,

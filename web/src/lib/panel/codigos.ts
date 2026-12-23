@@ -15,6 +15,7 @@ export type AccionCodigo =
   | "borrar"
   | "retiros"
   | "absorbido"
+  | "cajon"
   | "datos"
   | "comercio";
 
@@ -29,6 +30,7 @@ export const ACCIONES_CODIGO: { v: AccionCodigo; t: string; detalle: string }[] 
   { v: "caja", t: "Borrar movimientos de la caja", detalle: "Gastos, retiros o ingresos ya anotados." },
   { v: "retiros", t: "Anotar gastos y retiros de la caja", detalle: "Cada vez que sale plata de la caja." },
   { v: "absorbido", t: "Absorber plata por falta de cambio", detalle: "Cuando se le bonifica algo al cliente porque no hay vuelto." },
+  { v: "cajon", t: "Abrir el cajón sin una venta", detalle: "Desde el botón del mostrador, con la impresora de tickets conectada." },
   { v: "borrar", t: "Borrar productos o clientes", detalle: "" },
   { v: "datos", t: "Cambiar el nombre de un producto", detalle: "" },
   { v: "comercio", t: "Cambiar los datos del comercio", detalle: "Nombre, dirección, rubro o WhatsApp." },
@@ -52,6 +54,8 @@ export const NOMBRE_ACCION: Record<string, string> = {
   datos: "Cambió un nombre",
   comercio: "Datos del comercio",
   cierre: "Cierre de caja",
+  turno: "Turno de cajero",
+  cajon: "Abrió el cajón",
   codigos: "Códigos",
   codigo_incorrecto: "Código incorrecto",
 };

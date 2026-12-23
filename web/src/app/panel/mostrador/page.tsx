@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { Mostrador, type CobroSinVenta, type VentaHoy } from "@/components/gestion/mostrador";
 import type { DetalleCobro } from "@/app/panel/mercadopago/acciones";
 import { medioDeVenta } from "@/lib/mercadopago/piezas";
+import { PanelTurno } from "@/components/gestion/turno";
+import type { EstadoTurno } from "@/lib/panel/turnos";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { fechaAR } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, incluye, puede, usa } from "@/lib/panel/acceso";
@@ -29,7 +31,7 @@ export default async function PaginaMostrador() {
   const hoy = fechaAR(ahora);
   // Las ventas de los últimos 7 días: las de hoy se listan y todas sirven para buscar una devolución.
   const hace7 = new Date(new Date(`${hoy}T00:00:00-03:00`).getTime() - 6 * 86_400_000).toISOString();
-  const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }, { data: conexionMP }, { data: cobrosMP }, { data: listas }, { data: fijos }, { data: promos }, { data: promoItems }] = await Promise.all([
+  const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }, { data: conexionMP }, { data: cobrosMP }, { data: listas }, { data: fijos }, { data: promos }, { data: promoItems }, { data: turno }] = await Promise.all([
     paginado((d, h) => supabase
       .from("productos")
       .select("id, nombre, precio, stock, stock_minimo, modo, codigo, marca, grupo, medida, material, color, ubicacion, activo")
@@ -56,6 +58,8 @@ export default async function PaginaMostrador() {
     // Promos del mostrador (supabase/56_promos.sql): las activas, para mostrar la rebaja antes de cobrar.
     usa(a, "promos") ? supabase.from("promos").select("*").eq("comercio_id", a.comercio.id).eq("activa", true).order("id") : nada,
     supabase.from("promo_items").select("promo_id, producto_id, cantidad").eq("comercio_id", a.comercio.id).order("producto_id"),
+    // Turnos por cajero (supabase/59_turnos_por_cajero.sql), si el comercio los usa.
+    usa(a, "turnos") ? supabase.rpc("estado_turno", { p_comercio: a.comercio.id }) : Promise.resolve({ data: null }),
   ]);
   const cobrosSinVenta = (cobrosMP ?? []).map((c): CobroSinVenta => ({ id: c.id, monto: Number(c.monto), creado: c.creado_en, medio: medioDeVenta(c.medio), detalle: c.detalle as unknown as DetalleCobro }));
   const nombreDe = new Map((personas ?? []).map((p) => [p.usuario_id, p.nombre]));
@@ -68,7 +72,13 @@ export default async function PaginaMostrador() {
         detalle="Tocá los productos (o leé el código de barras), elegí cómo pagó y cobrá. Baja el mismo stock que las reservas de VeciRed."
       />
       <div className="caja p-4 sm:p-5">
+        {turno ? (
+          <div className="mb-4">
+            <PanelTurno comercioId={a.comercio.id} estado={turno as unknown as EstadoTurno} />
+          </div>
+        ) : null}
         <Mostrador
+          turno={!usa(a, "turnos") ? "no-usa" : (turno as unknown as EstadoTurno | null)?.turno ? "abierto" : "cerrado"}
           comercioId={a.comercio.id}
           comercioNombre={a.comercio.nombre}
           comercioDatos={{ direccion: a.comercio.direccion, whatsapp: a.comercio.whatsapp }}

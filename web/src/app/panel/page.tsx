@@ -5,7 +5,9 @@ import { Dato, Encabezado } from "@/components/panel/partes";
 import { IconoPanel } from "@/components/panel/iconos";
 import { PrimerosPasos, type Paso } from "@/components/panel/primeros-pasos";
 import { disponibilidad, fechaAR, plata } from "@/lib/formato";
-import { accesoPanel, estadoSeccion, puede } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion, puede, usa } from "@/lib/panel/acceso";
+import { novedades } from "@/lib/panel/modulos";
+import { descartarNovedades } from "./gestion/acciones";
 import { hayQueReponer, hoyAR, tocaHoy, type TareaFija } from "@/lib/panel/gestion";
 import { DIAS_FIADO_VIEJO, deudores } from "@/lib/panel/fiado";
 import { SECCIONES } from "@/lib/panel/secciones";
@@ -42,31 +44,38 @@ export default async function Resumen() {
   const verNumeros = puede(a, "numeros");
   const ver = (id: string) => estadoSeccion(a, SECCIONES.find((s) => s.id === id)!) === "ok";
   const [verCaja, verClientes, verTareas, verReponer, verCompras] = [ver("caja"), ver("clientes"), ver("tareas"), ver("reponer"), ver("compras")];
+  const conTurnos = usa(a, "turnos");
   const nada = Promise.resolve({ data: null });
 
   // Efectivo que debería haber en la caja: el fondo del último cierre más lo
   // que entró y salió en efectivo desde entonces (igual que en Ventas y caja).
   async function caja() {
-    const { data: ultimo } = await supabase.from("caja_cierres").select("hasta, deja_en_caja").eq("comercio_id", c.id).order("hasta", { ascending: false }).limit(1).maybeSingle();
-    const desde = ultimo ? ultimo.hasta : inicioHoy;
-    const [{ data: v }, { data: cobros }, { data: movs }, { data: devs }] = await Promise.all([
-      paginado((d, h) => supabase.from("ventas").select("total").eq("comercio_id", c.id).eq("medio_pago", "efectivo").is("anulada_en", null).gte("creada_en", desde).order("id").range(d, h)),
+    const [{ data: ultimo }, { data: turno }] = await Promise.all([
+      supabase.from("caja_cierres").select("hasta, deja_en_caja").eq("comercio_id", c.id).order("hasta", { ascending: false }).limit(1).maybeSingle(),
+      // Con un turno de cajero abierto, la caja es la de ese turno.
+      conTurnos ? supabase.from("turnos_caja").select("cajero, abierto_en, fondo").eq("comercio_id", c.id).is("cerrado_en", null).maybeSingle() : Promise.resolve({ data: null }),
+    ]);
+    const desde = turno ? turno.abierto_en : ultimo ? ultimo.hasta : inicioHoy;
+    const [{ data: v }, { data: cobros }, { data: movs }, { data: devs }, { data: anuladas }] = await Promise.all([
+      paginado((d, h) => supabase.from("ventas").select("total, absorbido").eq("comercio_id", c.id).eq("medio_pago", "efectivo").is("anulada_en", null).gte("creada_en", desde).order("id").range(d, h)),
       paginado((d, h) => supabase.from("cuenta_movimientos").select("monto").eq("comercio_id", c.id).eq("tipo", "pago").eq("medio_pago", "efectivo").gte("creado_en", desde).order("id").range(d, h)),
       supabase.from("caja_movimientos").select("tipo, monto").eq("comercio_id", c.id).eq("medio_pago", "efectivo").gte("creado_en", desde),
       supabase.from("devoluciones").select("total").eq("comercio_id", c.id).eq("medio_pago", "efectivo").gte("creada_en", desde),
+      supabase.from("ventas").select("total, absorbido").eq("comercio_id", c.id).eq("medio_pago", "efectivo").lt("creada_en", desde).gte("anulada_en", desde),
     ]);
     const efectivo =
-      Number(ultimo?.deja_en_caja ?? 0) +
-      (v ?? []).reduce((t, x) => t + Number(x.total), 0) -
+      Number(turno ? turno.fondo : (ultimo?.deja_en_caja ?? 0)) +
+      (v ?? []).reduce((t, x) => t + Number(x.total) - Number(x.absorbido), 0) -
+      (anuladas ?? []).reduce((t, x) => t + Number(x.total) - Number(x.absorbido), 0) -
       (cobros ?? []).reduce((t, x) => t + Number(x.monto), 0) +
       (movs ?? []).reduce((t, x) => t + (x.tipo === "ingreso" ? 1 : -1) * Number(x.monto), 0) -
       (devs ?? []).reduce((t, x) => t + Number(x.total), 0);
     // Quedó sin cerrar: hubo ventas desde el último cierre en algún día anterior a hoy.
     const { count: sinCerrar } =
-      ultimo && new Date(desde) < new Date(inicioHoy)
+      ultimo && !turno && new Date(desde) < new Date(inicioHoy)
         ? await supabase.from("ventas").select("id", { count: "exact", head: true }).eq("comercio_id", c.id).is("anulada_en", null).gte("creada_en", desde).lt("creada_en", inicioHoy)
         : { count: 0 };
-    return { efectivo, desde, cerroHoy: !!ultimo && fechaAR(new Date(ultimo.hasta)) === h.fecha, sinCerrar: !!sinCerrar };
+    return { efectivo, desde, cajero: turno?.cajero ?? null, cerroHoy: !turno && !!ultimo && fechaAR(new Date(ultimo.hasta)) === h.fecha, sinCerrar: !!sinCerrar };
   }
 
   const haceUnaSemana = new Date(ahora.getTime() - 7 * DIA);
@@ -177,7 +186,7 @@ export default async function Resumen() {
     datosCaja && {
       titulo: "Efectivo en la caja",
       valor: plata(datosCaja.efectivo),
-      detalle: datosCaja.cerroHoy ? `desde el cierre de las ${hora(datosCaja.desde)}` : `contando desde el ${fechaCorta(datosCaja.desde)}`,
+      detalle: datosCaja.cajero ? `turno de ${datosCaja.cajero}, desde las ${hora(datosCaja.desde)}` : datosCaja.cerroHoy ? `desde el cierre de las ${hora(datosCaja.desde)}` : `contando desde el ${fechaCorta(datosCaja.desde)}`,
       href: "/panel/caja",
       ver: true,
     },
@@ -224,7 +233,7 @@ export default async function Resumen() {
       ? { texto: `Cobrar fiados viejos: ${viejos.length === 1 ? "1 cliente" : `${viejos.length} clientes`}`, detalle: `Deben ${plata(viejos.reduce((t, d) => t + d.saldo, 0))} hace más de ${DIAS_FIADO_VIEJO} días`, href: "/panel/clientes?ver=viejos", urgente: true }
       : null,
     resenas ? { texto: `Responder ${resenas === 1 ? "1 reseña" : `${resenas} reseñas`}`, detalle: "Contestar las opiniones suma confianza", href: "/panel/resenas" } : null,
-    datosCaja && !datosCaja.cerroHoy && validas.length ? { texto: "Cerrar la caja al terminar el día", detalle: `Efectivo esperado: ${plata(datosCaja.efectivo)}`, href: "/panel/caja" } : null,
+    datosCaja && !conTurnos && !datosCaja.cerroHoy && validas.length ? { texto: "Cerrar la caja al terminar el día", detalle: `Efectivo esperado: ${plata(datosCaja.efectivo)}`, href: "/panel/caja" } : null,
   ].filter((x): x is { texto: string; detalle: string; href: string; urgente?: boolean } => !!x);
 
   // Guía para el que recién empieza (solo quien maneja el comercio).
@@ -238,6 +247,8 @@ export default async function Resumen() {
         ...(ver("mostrador") ? [{ texto: "Hacer la primera venta en el mostrador", detalle: "Tocás los productos y cobrás: el stock baja solo", href: "/panel/mostrador", hecho: (ventasTotales ?? 0) > 0 }] : []),
       ]
     : [];
+
+  const nuevas = a.rol === "dueno" ? novedades(a.funciones, a.gestionDesde, c.rubro, a.locales.length > 1) : [];
 
   return (
     <>
@@ -281,6 +292,20 @@ export default async function Resumen() {
         <Link href="/panel/gestion" className="mb-4 block rounded-xl border-l-4 border-naranja-vivo bg-white px-3 py-2 text-sm text-marino shadow-sm hover:bg-naranja/10">
           <b>Armá tu gestión.</b> Elegí qué funciones usa tu comercio y escondé las que no te sirven. Ya te marcamos las de tu rubro. <span className="font-semibold text-[#c2410c]">Ir a Mi gestión →</span>
         </Link>
+      ) : null}
+
+      {nuevas.length ? (
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border-l-4 border-naranja-vivo bg-white px-3 py-2 text-sm text-marino shadow-sm">
+          <p className="min-w-0 flex-1 basis-60">
+            <b>Nuevo para tu comercio: {nuevas.map((m) => m.nombre).join(", ")}.</b> {nuevas[0].detalle}
+          </p>
+          <Link href="/panel/gestion" className="font-semibold text-[#c2410c] hover:underline">
+            Prenderlo en Mi gestión →
+          </Link>
+          <form action={descartarNovedades}>
+            <button className="text-xs text-marino/65 underline">Ahora no</button>
+          </form>
+        </div>
       ) : null}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

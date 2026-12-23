@@ -91,7 +91,7 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
     todas((d, h) =>
       supabase
         .from("caja_cierres")
-        .select("id, desde, hasta, total_ventas, fondo_inicial, efectivo_esperado, efectivo_contado, deja_en_caja, nota")
+        .select("id, desde, hasta, total_ventas, fondo_inicial, efectivo_esperado, efectivo_contado, deja_en_caja, nota, cajero")
         .eq("comercio_id", c)
         .gte("hasta", desde)
         .lt("hasta", hasta)
@@ -246,15 +246,16 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
     hoja(
       "Caja",
       ["Fecha", "Tipo", "Concepto", "Medio de pago", "Monto"],
-      caja.map((m) => [fecha(m.creado_en), txt(m.tipo === "gasto" ? "Gasto" : m.tipo === "retiro" ? "Retiro" : "Ingreso"), txt(m.concepto), txt(nombreMedio(m.medio_pago)), plata(m.monto)]),
+      caja.map((m) => [fecha(m.creado_en), txt(m.tipo === "gasto" ? "Gasto" : m.tipo === "retiro" ? "Retiro" : m.tipo === "absorbido" ? "Absorbido" : "Ingreso"), txt(m.concepto), txt(nombreMedio(m.medio_pago)), plata(m.monto)]),
       [18, 10, 36, 16, 14],
     ),
     hoja(
       "Cierres de caja",
-      ["Desde", "Hasta", "Vendido", "Fondo inicial", "Efectivo esperado", "Efectivo contado", "Diferencia", "Quedó en la caja", "Nota"],
+      ["Desde", "Hasta", "Cajero", "Vendido", "Fondo inicial", "Efectivo esperado", "Efectivo contado", "Diferencia", "Quedó en la caja", "Nota"],
       cierres.map((x) => [
         fecha(x.desde),
         fecha(x.hasta),
+        txt(x.cajero),
         plata(x.total_ventas),
         plata(x.fondo_inicial),
         plata(x.efectivo_esperado),
@@ -263,7 +264,7 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
         plata(x.deja_en_caja),
         txt(x.nota),
       ]),
-      [18, 18, 14, 14, 16, 16, 13, 16, 30],
+      [18, 18, 16, 14, 14, 16, 16, 13, 16, 30],
     ),
   ];
 

@@ -14,6 +14,8 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
 import { borrarMovimientoCaja } from "../gestion-acciones";
 import { VerMas } from "@/components/panel/ver-mas";
+import { PanelTurno } from "@/components/gestion/turno";
+import { porCajero, type EstadoTurno } from "@/lib/panel/turnos";
 import { FormCierre, FormMovimiento } from "./formularios";
 
 export const metadata: Metadata = { title: "Ventas y caja" };
@@ -39,10 +41,20 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
   const supabase = await supabaseServidor();
 
   const { data: ultimo } = await supabase.from("caja_cierres").select("*").eq("comercio_id", c).order("hasta", { ascending: false }).limit(1).maybeSingle();
+  // Turnos por cajero (si el comercio los usa): con uno abierto, la caja es la de ese turno.
+  const conTurnos = usa(a, "turnos");
+  const [{ data: estadoTurno }, { data: turno }, { data: deCajeros }] = conTurnos
+    ? await Promise.all([
+        supabase.rpc("estado_turno", { p_comercio: c }),
+        supabase.from("turnos_caja").select("cajero, abierto_en, fondo").eq("comercio_id", c).is("cerrado_en", null).maybeSingle(),
+        supabase.from("caja_cierres").select("cajero, efectivo_esperado, efectivo_contado").eq("comercio_id", c).not("cajero", "is", null).gte("hasta", new Date(ahora.getTime() - 30 * DIA).toISOString()).limit(1000),
+      ])
+    : [{ data: null }, { data: null }, { data: null }];
+  const cajeros = porCajero(deCajeros ?? []);
   // El turno arranca en el último cierre (o hoy a las 0 h si nunca se cerró).
-  const desde = ultimo ? ultimo.hasta : new Date(`${hoy}T00:00:00-03:00`).toISOString();
+  const desde = turno ? turno.abierto_en : ultimo ? ultimo.hasta : new Date(`${hoy}T00:00:00-03:00`).toISOString();
 
-  const [{ data: ventasDia }, { data: ventasTurno }, { data: cobros }, { data: movsCaja }, { data: semana }, { data: cierres }, { data: devolucionesTurno }] = await Promise.all([
+  const [{ data: ventasDia }, { data: ventasTurno }, { data: cobros }, { data: movsCaja }, { data: semana }, { data: cierres }, { data: devueltas }, { data: anuladas }] = await Promise.all([
     supabase
       .from("ventas")
       .select("id, numero, total, medio_pago, creada_en, anulada_en, absorbido, autor_id, cliente:clientes(nombre), venta_items(nombre, cantidad), devoluciones(total)")
@@ -55,9 +67,15 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
     paginado((d, h) => supabase.from("cuenta_movimientos").select("monto, medio_pago, creado_en, cliente:clientes(nombre)").eq("comercio_id", c).eq("tipo", "pago").gte("creado_en", desde).order("id").range(d, h)),
     supabase.from("caja_movimientos").select("id, tipo, monto, medio_pago, concepto, creado_en").eq("comercio_id", c).gte("creado_en", desde).order("creado_en", { ascending: false }),
     paginado((d, h) => supabase.from("ventas").select("total, creada_en").eq("comercio_id", c).gte("creada_en", hace7).is("anulada_en", null).order("id").range(d, h)),
-    supabase.from("caja_cierres").select("id, hasta, total_ventas, efectivo_esperado, efectivo_contado, nota").eq("comercio_id", c).order("hasta", { ascending: false }).limit(10),
+    supabase.from("caja_cierres").select("id, hasta, total_ventas, efectivo_esperado, efectivo_contado, nota, cajero").eq("comercio_id", c).order("hasta", { ascending: false }).limit(10),
     paginado((d, h) => supabase.from("devoluciones").select("total, medio_pago, creada_en").eq("comercio_id", c).gte("creada_en", desde).order("id").range(d, h)),
+    // Ventas de antes que se anularon en este turno: la plata salió ahora de la caja.
+    paginado((d, h) => supabase.from("ventas").select("total, absorbido, medio_pago, anulada_en").eq("comercio_id", c).lt("creada_en", desde).gte("anulada_en", desde).neq("medio_pago", "fiado").order("id").range(d, h)),
   ]);
+  const devolucionesTurno = [
+    ...(devueltas ?? []),
+    ...(anuladas ?? []).map((v) => ({ total: Number(v.total) - Number(v.absorbido), medio_pago: v.medio_pago as string, creada_en: v.anulada_en! })),
+  ];
   // Quién vendió cada cosa: solo lo ve el dueño.
   const esDueno = a.rol === "dueno";
   const { data: personas } = esDueno ? await supabase.rpc("personas_comercio", { p_comercio: c }) : { data: [] };
@@ -68,9 +86,9 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
     ventas: ventasTurno ?? [],
     cobros: cobros ?? [],
     movimientos: movsCaja ?? [],
-    devoluciones: devolucionesTurno ?? [],
+    devoluciones: devolucionesTurno,
   });
-  const fondo = ultimo ? Number(ultimo.deja_en_caja) : 0;
+  const fondo = turno ? Number(turno.fondo) : ultimo ? Number(ultimo.deja_en_caja) : 0;
 
   // Si la caja no se cerró a la noche, el turno junta varios días: se ven
   // día por día y se puede cerrar solo hasta el fin de un día anterior.
@@ -78,7 +96,7 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
     ventas: (ventasTurno ?? []).map((v) => ({ ...v, fecha: v.creada_en })),
     cobros: (cobros ?? []).map((m) => ({ ...m, fecha: m.creado_en })),
     movimientos: (movsCaja ?? []).map((m) => ({ ...m, fecha: m.creado_en })),
-    devoluciones: (devolucionesTurno ?? []).map((d) => ({ ...d, fecha: d.creada_en })),
+    devoluciones: devolucionesTurno.map((d) => ({ ...d, fecha: d.creada_en })),
   };
   const diasTurno = cuentaPorDia(datosTurno);
   const diasSinCerrar = diasTurno.filter((d) => d.dia < hoy);
@@ -120,7 +138,12 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
   return (
     <>
       <Encabezado titulo="Ventas y caja" detalle="Lo que vendiste en el local, cómo te pagaron y el cierre de caja. Las reservas de VeciRed se cobran aparte, al retirar." />
-      {diasSinCerrar.length ? (
+      {conTurnos && estadoTurno ? (
+        <div className="caja mb-4">
+          <PanelTurno comercioId={c} estado={estadoTurno as unknown as EstadoTurno} />
+        </div>
+      ) : null}
+      {diasSinCerrar.length && !turno ? (
         <p role="alert" className="mb-4 rounded-xl border-l-4 border-naranja-vivo bg-naranja/15 px-3 py-2 text-sm">
           <b>La caja no se cierra desde el {fechaCorta(desde)}.</b> {diasTurno.length > 1 ? `Este turno junta ${diasTurno.length} días: en “Caja del turno” ves cuánto entró cada uno. ` : ""}Si
           la noche del {fechaLarga(diasSinCerrar[0].dia)} contaste la plata, cerrá solo ese día con lo que contaste{diasTurno.length > diasSinCerrar.length || diasSinCerrar.length > 1 ? " y después el resto" : ""}.
@@ -205,7 +228,7 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
             <section className="caja space-y-3 p-4 sm:p-5">
               <div>
                 <h2 className="text-base font-bold">Caja del turno</h2>
-                <p className="text-xs text-marino/60">Desde {ultimo ? "el último cierre" : "hoy a las 0 h"} ({fechaCorta(desde)}).</p>
+                <p className="text-xs text-marino/60">Desde {turno ? `que abrió ${turno.cajero}` : ultimo ? "el último cierre" : "hoy a las 0 h"} ({fechaCorta(desde)}).</p>
               </div>
               <dl className="space-y-1 text-sm">
                 <div className="flex justify-between">
@@ -287,28 +310,43 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
                   </ul>
                 </div>
               ) : null}
-              <div className="border-t border-marino/10 pt-3">
-                <p className="mb-2 text-sm font-bold">Cierre de caja</p>
-                <FormCierre
-                  desde={desde}
-                  fondo={fondo}
-                  opciones={[
-                    {
-                      clave: "todo",
-                      titulo: diasSinCerrar.length ? "Todo el turno, hasta ahora" : "",
-                      efectivoTurno,
-                      total: vendido,
-                      absorbido,
-                      detalle: detalleCierre({ porMedio, vendido, fiado, cobrado, entradas, salidas, devuelto, absorbido, entro, efectivo: efectivoTurno }),
-                    },
-                    ...diasSinCerrar.map(({ dia: d }) => {
-                      const hasta = finDelDia(d);
-                      const k = cuentaHasta(datosTurno, hasta);
-                      return { clave: d, titulo: `Solo hasta el ${fechaLarga(d)} (todo ese día)`, hasta, efectivoTurno: k.efectivo, total: k.vendido, absorbido: k.absorbido, detalle: detalleCierre(k, d) };
-                    }),
-                  ]}
-                />
-              </div>
+              {turno ? (
+                <div className="border-t border-marino/10 pt-3 text-sm">
+                  <div className="flex justify-between">
+                    <span>Abrió con</span>
+                    <span>{plata(fondo)}</span>
+                  </div>
+                  <div className="flex justify-between font-bold">
+                    <span>Efectivo que tendría que haber ahora</span>
+                    <span>{plata(fondo + efectivoTurno)}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-marino/60">En el mostrador no se muestra: el cajero cuenta la plata sin saber cuánto tiene que haber.</p>
+                </div>
+              ) : conTurnos && !entro && !vendido ? null : (
+                <div className="border-t border-marino/10 pt-3">
+                  <p className="mb-2 text-sm font-bold">Cierre de caja</p>
+                  {conTurnos ? <p className="mb-2 text-xs text-marino/60">Hay movimientos de antes de abrir el turno. Cerralos acá o abrí el turno: la diferencia queda anotada.</p> : null}
+                  <FormCierre
+                    desde={desde}
+                    fondo={fondo}
+                    opciones={[
+                      {
+                        clave: "todo",
+                        titulo: diasSinCerrar.length ? "Todo el turno, hasta ahora" : "",
+                        efectivoTurno,
+                        total: vendido,
+                        absorbido,
+                        detalle: detalleCierre({ porMedio, vendido, fiado, cobrado, entradas, salidas, devuelto, absorbido, entro, efectivo: efectivoTurno }),
+                      },
+                      ...diasSinCerrar.map(({ dia: d }) => {
+                        const hasta = finDelDia(d);
+                        const k = cuentaHasta(datosTurno, hasta);
+                        return { clave: d, titulo: `Solo hasta el ${fechaLarga(d)} (todo ese día)`, hasta, efectivoTurno: k.efectivo, total: k.vendido, absorbido: k.absorbido, detalle: detalleCierre(k, d) };
+                      }),
+                    ]}
+                  />
+                </div>
+              )}
             </section>
   
             <section className="caja space-y-3 p-4 sm:p-5">
@@ -340,6 +378,28 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
               ) : null}
             </section>
   
+            {cajeros.length ? (
+              <section className="caja p-4 sm:p-5">
+                <h2 className="text-base font-bold">Por cajero</h2>
+                <p className="text-xs text-marino/60">Lo que faltó y sobró en sus turnos de los últimos 30 días.</p>
+                <ul className="mt-2 divide-y divide-marino/10 text-sm">
+                  {cajeros.map((x) => (
+                    <li key={x.nombre} className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5">
+                      <span>
+                        <b>{x.nombre}</b> <span className="text-xs text-marino/60">{x.turnos === 1 ? "1 turno" : `${x.turnos} turnos`}</span>
+                      </span>
+                      <span className="text-xs">
+                        {x.faltante ? <b className="text-[#c92a2a]">faltaron {plata(x.faltante)}</b> : null}
+                        {x.faltante && x.sobrante ? " · " : ""}
+                        {x.sobrante ? <span className="text-[#b45309]">sobraron {plata(x.sobrante)}</span> : null}
+                        {!x.faltante && !x.sobrante ? <span className="text-[#15803d]">siempre justo</span> : null}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
             {cierres?.length ? (
               <section className="caja p-4 sm:p-5">
                 <h2 className="text-base font-bold">Cierres anteriores</h2>
@@ -350,7 +410,10 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
                       <li key={ci.id} className="text-xs">
                         <Link href={`/panel/caja/cierre/${ci.id}`} className="-mx-2 block rounded-lg px-2 py-1.5 hover:bg-marino/5">
                         <div className="flex justify-between gap-2">
-                          <span className="font-semibold">{fechaCorta(ci.hasta)}</span>
+                          <span className="font-semibold">
+                            {fechaCorta(ci.hasta)}
+                            {ci.cajero ? ` · ${ci.cajero}` : ""}
+                          </span>
                           <span>Vendido {plata(Number(ci.total_ventas))}</span>
                         </div>
                         <p className={d === 0 ? "text-[#15803d]" : d > 0 ? "text-[#b45309]" : "text-[#c92a2a]"}>

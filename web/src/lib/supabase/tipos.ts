@@ -247,6 +247,12 @@ export type Database = {
         Update: { vence?: string; cantidad?: number | null; nota?: string | null; retirado_en?: string | null }
         Relationships: [{ foreignKeyName: "vencimientos_producto_id_fkey"; columns: ["producto_id"]; isOneToOne: false; referencedRelation: "productos"; referencedColumns: ["id"] }]
       }
+      turnos_caja: {
+        Row: { id: number; comercio_id: number; cajero: string; autor_id: string | null; abierto_en: string; fondo: number; fondo_esperado: number | null; cerrado_en: string | null; cierre_id: number | null }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       gestion_comercio: {
         Row: { comercio_id: number; funciones: string[]; actualizado_en: string }
         Insert: { comercio_id: number; funciones: string[]; actualizado_en?: string }
@@ -472,7 +478,7 @@ export type Database = {
         Relationships: []
       }
       caja_cierres: {
-        Row: { id: number; comercio_id: number; desde: string; hasta: string; total_ventas: number; fondo_inicial: number; efectivo_esperado: number; efectivo_contado: number; deja_en_caja: number; detalle: Json; nota: string | null; autor_id: string | null }
+        Row: { id: number; comercio_id: number; desde: string; hasta: string; total_ventas: number; fondo_inicial: number; efectivo_esperado: number; efectivo_contado: number; deja_en_caja: number; detalle: Json; nota: string | null; autor_id: string | null; cajero: string | null }
         Insert: { comercio_id: number; desde: string; hasta?: string; total_ventas?: number; fondo_inicial?: number; efectivo_esperado?: number; efectivo_contado: number; deja_en_caja?: number; detalle?: Json; nota?: string | null; autor_id?: string }
         Update: never
         Relationships: []
@@ -1031,6 +1037,11 @@ export type Database = {
         Returns: { venta_id: number; numero: number; total: number; faltantes: number }[]
       }
       anular_venta: { Args: { p_venta: number }; Returns: undefined }
+      estado_turno: { Args: { p_comercio: number }; Returns: Json }
+      abrir_turno: { Args: { p_comercio: number; p_cajero: string; p_fondo: number }; Returns: number }
+      cerrar_turno: { Args: { p_turno: number; p_contado: number; p_deja: number; p_nota?: string; p_sigue?: string }; Returns: { cierre_id: number; esperado: number; diferencia: number }[] }
+      movimiento_turno: { Args: { p_comercio: number; p_tipo: string; p_monto: number; p_concepto: string }; Returns: undefined }
+      anotar_cajon: { Args: { p_comercio: number }; Returns: undefined }
       // Códigos y registro (supabase/44_codigos_registro_y_caja.sql).
       estado_codigos: { Args: { p_comercio: number }; Returns: Json }
       desbloquear: { Args: { p_comercio: number; p_codigo: string }; Returns: { rol: "dueno" | "encargado"; hasta: string }[] }

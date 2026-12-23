@@ -13,6 +13,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 export const metadata: Metadata = { title: "Resumen del cierre" };
 
 type Detalle = { porMedio?: Record<string, number>; vendido?: number; fiado?: number; cobrado?: number; entradas?: number; salidas?: number; devuelto?: number; absorbido?: number;
+  apertura?: number | null; // lo que tenía que haber al abrir el turno
   // Solo si el turno juntó varios días (la caja no se cerró a la noche).
   porDia?: { dia: string; vendido: number; entro: number; efectivo: number; porMedio: Record<string, number> }[];
 };
@@ -56,14 +57,19 @@ export default async function PaginaCierre({ params }: { params: Promise<{ id: s
     ...(d.devuelto ? [["Devoluciones", `−${plata(d.devuelto)}`] as [string, string]] : []),
   ];
 
+  // Turno por cajero: si al abrir contó otra cosa que lo que habían dejado.
+  const difApertura = d.apertura == null ? 0 : Number(ci.fondo_inicial) - Number(d.apertura);
+  const textoApertura = difApertura ? `Al abrir ${difApertura > 0 ? "sobraban" : "faltaban"} ${plata(Math.abs(difApertura))} (tenía que haber ${plata(Number(d.apertura))})` : "";
+
   const texto =
-    `Cierre de caja de ${a.comercio.nombre}\n` +
+    `${ci.cajero ? `Turno de ${ci.cajero} en` : "Cierre de caja de"} ${a.comercio.nombre}\n` +
     `Turno: ${fmt(ci.desde)} a ${fmt(ci.hasta)}\n` +
     filas.map(([t, v]) => `${t}: ${v}`).join("\n") +
     `\nEntró a la caja: ${plata(entro)}\n` +
     (medios.length ? `Por medio de pago:\n${medios.map((m) => `• ${m.t}: ${plata(d.porMedio![m.v])}`).join("\n")}\n` : "") +
     (d.porDia?.length ? `Día por día:\n${d.porDia.map((x) => `• ${diaLargo(x.dia)}: entró ${plata(x.entro)} (${mediosDe(x.porMedio) || "sin plata"})`).join("\n")}\n` : "") +
     `Efectivo esperado: ${plata(esperado)} (fondo ${plata(Number(ci.fondo_inicial))})\n` +
+    (textoApertura ? `${textoApertura}\n` : "") +
     `Efectivo contado: ${plata(contado)} → ${textoDif}\n` +
     `Queda en la caja: ${plata(Number(ci.deja_en_caja))}` +
     (ci.nota ? `\nNota: ${ci.nota}` : "");
@@ -82,7 +88,7 @@ export default async function PaginaCierre({ params }: { params: Promise<{ id: s
 
       <article className="caja p-5 text-sm text-marino print:rounded-none print:p-0 print:shadow-none">
         <header className="border-b border-dashed border-marino/30 pb-3 text-center">
-          <h1 className="text-lg font-black">Cierre de caja</h1>
+          <h1 className="text-lg font-black">{ci.cajero ? `Turno de ${ci.cajero}` : "Cierre de caja"}</h1>
           <p className="text-xs">{a.comercio.nombre}</p>
           <p className="mt-1 text-xs text-marino/65">
             Turno del {fmt(ci.desde)}
@@ -140,6 +146,7 @@ export default async function PaginaCierre({ params }: { params: Promise<{ id: s
             <dt>Fondo con el que abrió</dt>
             <dd>{plata(Number(ci.fondo_inicial))}</dd>
           </div>
+          {textoApertura ? <p className="text-xs text-[#b45309]">{textoApertura}.</p> : null}
           <div className="flex justify-between">
             <dt>Efectivo esperado</dt>
             <dd className="font-semibold">{plata(esperado)}</dd>

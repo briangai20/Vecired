@@ -2,7 +2,6 @@
 
 import { useState, useSyncExternalStore } from "react";
 import {
-  abrirCajon,
   conectarImpresora,
   escucharImpresora,
   esDirecta,
@@ -15,11 +14,13 @@ import {
   VELOCIDADES,
   type ModoImpresora,
 } from "@/lib/panel/impresora";
+import { abrirCajonSinVenta } from "@/components/gestion/cajon";
+import { useConCodigo } from "@/components/panel/codigo";
 import { renglonesTicket, type DatosTicket } from "@/lib/panel/ticket";
 
 const nada = () => () => {};
 
-export function ConfigurarImpresora({ comercio }: { comercio: { nombre: string; direccion: string | null; whatsapp: string | null } }) {
+export function ConfigurarImpresora({ comercio, conTurnos }: { conTurnos: boolean; comercio: { nombre: string; direccion: string | null; whatsapp: string | null } }) {
   const c = useSyncExternalStore(escucharImpresora, leerImpresora, impresoraServidor);
   // Lo que puede este navegador (en el servidor todavía no se sabe).
   const usb = useSyncExternalStore(nada, hayUSB, () => false);
@@ -27,6 +28,7 @@ export function ConfigurarImpresora({ comercio }: { comercio: { nombre: string; 
   const windows = useSyncExternalStore(nada, () => /Windows/.test(navigator.userAgent), () => false);
   const [msj, setMsj] = useState<{ error?: string; ok?: string }>({});
   const [ocupado, setOcupado] = useState(false);
+  const conCodigo = useConCodigo();
   const directa = esDirecta(c);
 
   const ejemplo: DatosTicket = {
@@ -166,7 +168,7 @@ export function ConfigurarImpresora({ comercio }: { comercio: { nombre: string; 
                 Imprimir uno de prueba
               </button>
               {directa ? (
-                <button type="button" disabled={ocupado} onClick={() => hacer(abrirCajon, "Mandamos la orden de abrir el cajón.")} className="rounded-xl border border-marino/20 px-4 py-2.5 text-sm font-semibold hover:bg-marino/5">
+                <button type="button" disabled={ocupado} onClick={() => hacer(() => abrirCajonSinVenta(conCodigo, conTurnos), "Mandamos la orden de abrir el cajón.")} className="rounded-xl border border-marino/20 px-4 py-2.5 text-sm font-semibold hover:bg-marino/5">
                   Probar el cajón
                 </button>
               ) : null}

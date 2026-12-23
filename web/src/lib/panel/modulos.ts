@@ -15,12 +15,16 @@ export type Modulo = {
   secciones: string[]; // ids de lib/panel/secciones.ts que se muestran o se esconden
   rubros: Tipo[]; // a quiénes les viene sugerida
   variosLocales?: boolean; // solo tiene sentido con más de un local
+  // Se sumó después de "Mi gestión" (fecha ISO): quien todavía no eligió no la ve
+  // hasta prenderla, y a quien ya había elegido se le avisa que existe.
+  desde?: string;
 };
 
 const TODOS: Tipo[] = ["almacen", "ferreteria", "merceria", "mascotas", "general"];
 
 export const MODULOS: Modulo[] = [
   { id: "ticket", nombre: "Ticket y cajón", detalle: "Imprimir el ticket al cobrar y abrir el cajón de la plata.", icono: "mostrador", secciones: ["impresora"], rubros: ["almacen"] },
+  { id: "turnos", nombre: "Turnos por cajero", detalle: "Cada cajero abre y cierra contando la plata: si falta, sabés en qué turno fue. Para cobrar hay que abrir un turno.", icono: "gente", secciones: [], rubros: ["almacen"], desde: "2026-12-23T13:31:00-03:00" },
   { id: "promos", nombre: "Promos y combos", detalle: "2x1, combos y descuentos que se aplican solos en el mostrador.", icono: "ofertas", secciones: ["promos"], rubros: ["almacen", "merceria", "mascotas", "general"] },
   { id: "listas", nombre: "Listas de precios", detalle: "Precio mayorista o especial para algunos clientes.", icono: "plata", secciones: ["listas"], rubros: ["ferreteria", "merceria"] },
   { id: "clientes", nombre: "Clientes y fiado", detalle: "Tus clientes, lo que te deben y sus pagos.", icono: "fiado", secciones: ["clientes"], rubros: TODOS },
@@ -68,8 +72,16 @@ export function sugeridos(rubro: string, variosLocales: boolean) {
     .map((m) => m.id);
 }
 
-// ¿El comercio usa esta función? null: todavía no eligió, usa todas.
-export const usaFuncion = (funciones: string[] | null, id: string) => funciones === null || funciones.includes(id);
+// ¿El comercio usa esta función? null: todavía no eligió, usa todas las que ya estaban.
+export const usaFuncion = (funciones: string[] | null, id: string) => (funciones === null ? !MODULOS.find((m) => m.id === id)?.desde : funciones.includes(id));
+
+// Funciones sugeridas para el rubro que salieron después de la última vez que
+// el comercio eligió: se le avisa en el resumen hasta que elija o las descarte.
+export function novedades(funciones: string[] | null, elegidoEn: string | null, rubro: string, variosLocales: boolean) {
+  if (!funciones || !elegidoEn) return [];
+  const ids = sugeridos(rubro, variosLocales);
+  return MODULOS.filter((m) => m.desde && ids.includes(m.id) && !funciones.includes(m.id) && new Date(m.desde) > new Date(elegidoEn));
+}
 
 // ¿Esta sección del panel está apagada?
 export const seccionApagada = (funciones: string[] | null, seccion: string) => {

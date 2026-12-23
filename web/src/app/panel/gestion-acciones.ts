@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { plata } from "@/lib/formato";
-import { accesoPanel, puede } from "@/lib/panel/acceso";
+import { accesoPanel, puede, usa } from "@/lib/panel/acceso";
 import { mensajeCodigo } from "@/lib/panel/codigos";
 import { limpiarFactura, type DatosFactura } from "@/lib/panel/factura";
 import type { Medio, Momento, RolTarea } from "@/lib/panel/gestion";
@@ -312,6 +312,10 @@ export async function borrarMovimientoCaja(d: FormData) {
 
 export async function cerrarCaja(_: Resultado, d: FormData): Promise<Resultado> {
   const { a, supabase } = await con("numeros");
+  if (usa(a, "turnos")) {
+    const { data: abierto } = await supabase.from("turnos_caja").select("cajero").eq("comercio_id", a.comercio.id).is("cerrado_en", null).maybeSingle();
+    if (abierto) return { error: `Está abierto el turno de ${abierto.cajero}: cerralo desde el turno.` };
+  }
   const contado = num(d, "contado");
   if (contado == null || Number.isNaN(contado) || contado < 0) return { error: "Poné cuánto efectivo contaste." };
   const fondo = Math.max(0, num(d, "fondo") || 0);

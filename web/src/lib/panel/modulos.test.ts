@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MODULOS, seccionApagada, sugeridos, tipoRubro, usaFuncion } from "./modulos";
+import { MODULOS, novedades, seccionApagada, sugeridos, tipoRubro, usaFuncion } from "./modulos";
 import { SECCIONES } from "./secciones";
 
 describe("mi gestión", () => {
@@ -14,7 +14,7 @@ describe("mi gestión", () => {
   });
 
   it("sugiere según el rubro", () => {
-    expect(sugeridos("Kiosco", false)).toEqual(["ticket", "promos", "clientes", "compras", "vencimientos", "perdidas"]);
+    expect(sugeridos("Kiosco", false)).toEqual(["ticket", "turnos", "promos", "clientes", "compras", "vencimientos", "perdidas"]);
     expect(sugeridos("Ferretería", false)).toEqual(["listas", "clientes", "compras"]);
     expect(sugeridos("Mercería", false)).toEqual(["promos", "listas", "clientes", "compras"]);
     expect(sugeridos("Mascotas", false)).toEqual(["promos", "clientes", "compras", "vencimientos", "perdidas"]);
@@ -33,6 +33,18 @@ describe("mi gestión", () => {
     expect(seccionApagada(["compras"], "reponer")).toBe(false);
     expect(seccionApagada([], "reponer")).toBe(true);
     for (const id of ["resumen", "mostrador", "productos", "reservas", "caja", "gestion"]) expect(seccionApagada([], id)).toBe(false);
+  });
+
+  it("lo nuevo no se prende solo y se avisa una vez a quien le sirve", () => {
+    expect(usaFuncion(null, "turnos")).toBe(false);
+    expect(usaFuncion(["turnos"], "turnos")).toBe(true);
+    const antes = "2026-12-23T12:00:00Z";
+    const ids = (f: string[] | null, cuando: string | null, rubro: string) => novedades(f, cuando, rubro, false).map((m) => m.id);
+    expect(ids(["ticket"], antes, "Kiosco")).toEqual(["turnos"]);
+    expect(ids(["turnos"], antes, "Kiosco")).toEqual([]);
+    expect(ids(["ticket"], "2026-12-23T16:32:00Z", "Kiosco")).toEqual([]);
+    expect(ids(["ticket"], antes, "Ferretería")).toEqual([]);
+    expect(ids(null, null, "Kiosco")).toEqual([]);
   });
 
   it("cada función apunta a secciones que existen", () => {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
-import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { ConfigurarImpresora } from "./configurar";
 
@@ -17,7 +17,7 @@ export default async function PaginaImpresora() {
   return (
     <>
       <Encabezado titulo="Impresora y cajón" detalle="El ticket sale al cobrar y el cajón se abre solo. Se configura en cada compu o celular donde cobrás: lo que elijas acá vale para este equipo." />
-      <ConfigurarImpresora comercio={{ nombre: a.comercio.nombre, direccion: a.comercio.direccion, whatsapp: a.comercio.whatsapp }} />
+      <ConfigurarImpresora conTurnos={usa(a, "turnos")} comercio={{ nombre: a.comercio.nombre, direccion: a.comercio.direccion, whatsapp: a.comercio.whatsapp }} />
     </>
   );
 }
