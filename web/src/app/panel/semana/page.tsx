@@ -12,6 +12,7 @@ import { lunesDe, nombreSemana, resumenSemana, sumarDias, textoSemana } from "@/
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { BotonImprimir } from "../comprobante/[numero]/imprimir";
 import { RecibirPorMail } from "./recibir";
+import { sumarCantidades } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Resumen de la semana" };
 
@@ -90,7 +91,7 @@ export default async function PaginaSemana({ searchParams }: { searchParams: Pro
                     {i + 1}. {p.nombre}
                   </span>
                   <span className="shrink-0 text-marino/70">
-                    {p.unidades} u. · <b className="text-marino">{plata(p.total)}</b>
+                    {sumarCantidades([{ cantidad: p.unidades, unidad: p.unidad }])} · <b className="text-marino">{plata(p.total)}</b>
                   </span>
                 </li>
               ))}

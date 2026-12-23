@@ -70,4 +70,13 @@ describe("promos del mostrador", () => {
     expect(resumenPromo(promos[4], nombres, {})).toBe("20 % menos · Mar");
     expect(hoyEnArgentina(new Date("2026-12-22T02:00:00Z"))).toEqual({ hoy: "2026-12-21", dia: 1 });
   });
+
+  it("por peso da lo mismo que la base", () => {
+    const diez: Promo = { ...base, id: 90, nombre: "10 %", tipo: "cantidad", producto: 1, modo: "porcentaje", porcentaje: 10 };
+    // 0,333 kg a $ 12.345: 4.110,89 − 411,08 = 3.699,81 (probado contra registrar_venta)
+    const r = aplicarPromos([{ producto: 1, cantidad: 0.333, precio: 12345 }], [diez], { medio: "efectivo", dia: 1, hoy: "2026-12-21" });
+    expect(r.descuento).toBe(411.08);
+    const general: Promo = { ...base, id: 91, nombre: "General", tipo: "descuento", porcentaje: 100 };
+    expect(aplicarPromos([{ producto: 1, cantidad: 0.333, precio: 12345 }], [general], { medio: "efectivo", dia: 1, hoy: "2026-12-21" }).descuento).toBe(4110.89);
+  });
 });

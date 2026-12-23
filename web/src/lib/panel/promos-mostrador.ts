@@ -3,6 +3,9 @@
 // que cambiarlo allá. Todo va en centavos y redondeando para abajo, para que
 // la pantalla y la base den exactamente lo mismo.
 //
+// Lo que va por peso (0,235 kg) redondea a centavos el importe de cada
+// renglón antes de aplicar las promos.
+//
 // Orden:
 //   1. Promos por cantidad de un producto (2x1, 2da al 50 %, % de descuento):
 //      en cada renglón, la que más conviene.
@@ -10,6 +13,8 @@
 //      la mayor cantidad posible de cada combo (primero el que más ahorra).
 //   3. Descuento general (por medio de pago, día o monto mínimo): el de mayor
 //      porcentaje que se cumpla, sobre lo que queda después de 1 y 2.
+
+import { importeCentavos } from "./peso";
 
 export type TipoPromo = "cantidad" | "combo" | "descuento";
 export type ModoCantidad = "nxm" | "segunda" | "porcentaje";
@@ -62,7 +67,7 @@ export function valeHoy(p: Pick<Promo, "dias" | "hasta">, dia: number, hoy: stri
 function descuentoCantidad(p: Promo, precio: number, cantidad: number): number {
   if (p.modo === "nxm" && p.lleva && p.paga != null && p.lleva > p.paga) return Math.floor(cantidad / p.lleva) * (p.lleva - p.paga) * precio;
   if (p.modo === "segunda" && p.porcentaje) return Math.floor((Math.floor(cantidad / 2) * precio * p.porcentaje) / 100);
-  if (p.modo === "porcentaje" && p.porcentaje) return Math.floor((cantidad * precio * p.porcentaje) / 100);
+  if (p.modo === "porcentaje" && p.porcentaje) return Math.floor((Math.round(cantidad * 1000) * precio * p.porcentaje) / 100_000);
   return 0;
 }
 
@@ -98,7 +103,7 @@ export function aplicarPromos(lineas: LineaPromo[], promos: Promo[], o: { medio:
 
   // 1. Por cantidad.
   lineas.forEach((l, i) => {
-    if (!l.producto || l.cantidad < 1 || precios[i] <= 0) return;
+    if (!l.producto || l.cantidad <= 0 || precios[i] <= 0) return;
     let mejor = 0;
     let cual: Promo | null = null;
     for (const p of vigentes) {
@@ -142,7 +147,7 @@ export function aplicarPromos(lineas: LineaPromo[], promos: Promo[], o: { medio:
   }
 
   // 3. Descuento general.
-  const netos = lineas.map((l, i) => Math.max(0, l.cantidad * precios[i] - desc[i]));
+  const netos = lineas.map((l, i) => Math.max(0, importeCentavos(precios[i], l.cantidad) - desc[i]));
   const subtotal = netos.reduce((t, n) => t + n, 0);
   const general = vigentes
     .filter((p) => p.tipo === "descuento" && p.porcentaje && (!p.medios.length || p.medios.includes(o.medio)) && subtotal >= centavos(p.minimo))

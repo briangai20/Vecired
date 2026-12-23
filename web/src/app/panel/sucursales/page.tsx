@@ -12,6 +12,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
 import { elegirLocal } from "./acciones";
 import { EquipoFijo } from "./equipo";
+import { textoCantidad } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Sucursales" };
 
@@ -63,7 +64,7 @@ export default async function PaginaSucursales({ searchParams }: { searchParams:
     q
       ? supabase
           .from("productos")
-          .select("id, comercio_id, nombre, codigo, medida, color, stock, modo")
+          .select("id, comercio_id, nombre, codigo, medida, color, stock, unidad, modo")
           .in("comercio_id", ids)
           .or(`nombre.ilike.%${q.replace(/[%_,()*\\]/g, " ")}%,codigo.eq.${q.replace(/[,()*\\]/g, "")}`)
           .order("nombre")
@@ -183,7 +184,7 @@ export default async function PaginaSucursales({ searchParams }: { searchParams:
                         <td className="py-1.5 pr-2 break-words">{p.nombre}</td>
                         {p.locales.map((x) => (
                           <td key={x.id} className={`py-1.5 pl-3 text-right ${x.stock === undefined ? "text-(--t-tenue)" : x.stock != null && x.stock <= 0 ? "text-[#b42318]" : "font-semibold"}`}>
-                            {x.stock === undefined ? "no lo tiene" : x.stock == null ? "sin contar" : x.stock}
+                            {x.stock === undefined ? "no lo tiene" : x.stock == null ? "sin contar" : textoCantidad(x.stock, p.unidad)}
                           </td>
                         ))}
                       </tr>

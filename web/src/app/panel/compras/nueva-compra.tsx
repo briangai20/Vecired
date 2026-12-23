@@ -8,8 +8,10 @@ import { FACTURA_VACIA, type DatosFactura } from "@/lib/panel/factura";
 import { registrarCompra } from "../gestion-acciones";
 import { useConCodigo } from "@/components/panel/codigo";
 import { CamposFactura } from "./campos-factura";
+import { porUnidad, redondear3, textoCantidad, unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
+import { CampoCantidad } from "@/components/gestion/campo-cantidad";
 
-type Producto = { id: number; nombre: string; codigo: string | null; stock: number | null; exacto: boolean; proveedor: number | null; ultimoCosto: number | null };
+type Producto = { id: number; nombre: string; codigo: string | null; unidad: string; stock: number | null; exacto: boolean; proveedor: number | null; ultimoCosto: number | null };
 type Linea = { producto: Producto; cantidad: number; costo: number; vence: string };
 
 // Cargar lo que trajo el proveedor: el stock sube solo (también en la web).
@@ -46,7 +48,7 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [], conV
 
   function sumar(p: Producto) {
     setAviso(null);
-    setLineas((ls) => (ls.some((l) => l.producto.id === p.id) ? ls.map((l) => (l.producto.id === p.id ? { ...l, cantidad: l.cantidad + 1 } : l)) : [...ls, { producto: p, cantidad: 1, costo: p.ultimoCosto ?? 0, vence: "" }]));
+    setLineas((ls) => (ls.some((l) => l.producto.id === p.id) ? ls.map((l) => (l.producto.id === p.id ? { ...l, cantidad: redondear3(l.cantidad + 1) } : l)) : [...ls, { producto: p, cantidad: 1, costo: p.ultimoCosto ?? 0, vence: "" }]));
     setBusca("");
   }
   // Con la cámara: suma una unidad del producto con ese código.
@@ -67,7 +69,7 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [], conV
         registrarCompra(
           proveedor,
           remito,
-          lineas.map((l) => ({ producto: l.producto.id, cantidad: l.cantidad, costo: l.costo, vence: l.vence || null })),
+          lineas.map((l) => ({ producto: l.producto.id, cantidad: l.cantidad, unidad: l.producto.unidad, costo: l.costo, vence: l.vence || null })),
           factura,
         ),
       );
@@ -129,7 +131,7 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [], conV
               <li key={p.id}>
                 <button type="button" onClick={() => sumar(p)} className="flex w-full justify-between gap-3 px-3 py-2 text-left hover:bg-naranja/10">
                   <span className="min-w-0 truncate font-semibold">{p.nombre}</span>
-                  <span className="shrink-0 text-xs text-marino/60">hay {p.exacto ? (p.stock ?? 0) : "s/cant."}</span>
+                  <span className="shrink-0 text-xs text-marino/60">hay {p.exacto ? textoCantidad(p.stock ?? 0, p.unidad) : "s/cant."}</span>
                 </button>
               </li>
             ))}
@@ -172,28 +174,29 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [], conV
                   <td className="col-span-2 pr-9 sm:px-3 sm:py-2">
                     <p className="font-semibold">{l.producto.nombre}</p>
                     <p className="text-xs text-marino/60">
-                      Stock {l.producto.exacto ? (l.producto.stock ?? 0) : 0} → {(l.producto.exacto ? (l.producto.stock ?? 0) : 0) + l.cantidad}
+                      Stock {textoCantidad(l.producto.exacto ? (l.producto.stock ?? 0) : 0)} → {textoCantidad((l.producto.exacto ? (l.producto.stock ?? 0) : 0) + l.cantidad, l.producto.unidad)}
                     </p>
                   </td>
                   <td className="sm:px-2 sm:py-2">
                     <span className="mb-0.5 block text-xs text-marino/60 sm:hidden">Cantidad</span>
-                    <input
-                      value={l.cantidad}
-                      onChange={(e) => cambiar(l.producto.id, { cantidad: Math.max(1, Math.min(99999, Number(e.target.value.replace(/\D/g, "")) || 1)) })}
-                      inputMode="numeric"
+                    <CampoCantidad
+                      valor={l.cantidad}
+                      alCambiar={(n) => cambiar(l.producto.id, { cantidad: n })}
+                      unidad={l.producto.unidad}
                       aria-label={`Cantidad de ${l.producto.nombre}`}
                       className="campo w-full py-1.5 sm:w-20"
                     />
                   </td>
-                  <td className="sm:px-2 sm:py-2">
-                    <span className="mb-0.5 block text-xs text-marino/60 sm:hidden">Precio de compra c/u</span>
+                  <td className="sm:px-2 sm:py-2 sm:whitespace-nowrap">
+                    <span className="mb-0.5 block text-xs text-marino/60 sm:hidden">Precio de compra {vaSuelto(l.producto.unidad) ? UNIDADES[unidadDe(l.producto.unidad)].t.toLowerCase() : "c/u"}</span>
                     <input
                       value={l.costo}
                       onChange={(e) => cambiar(l.producto.id, { costo: Math.max(0, Number(e.target.value.replace(",", ".")) || 0) })}
                       inputMode="decimal"
                       aria-label={`Costo de ${l.producto.nombre}`}
-                      className="campo w-full py-1.5 sm:w-24"
+                      className="campo w-full py-1.5 sm:w-22"
                     />
+                    {vaSuelto(l.producto.unidad) ? <span className="ml-1 hidden text-xs sm:inline">{porUnidad(l.producto.unidad)}</span> : null}
                   </td>
                   {conVencimiento ? (
                     <td className="sm:px-2 sm:py-2">
@@ -201,7 +204,7 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [], conV
                       <input type="date" value={l.vence} onChange={(e) => cambiar(l.producto.id, { vence: e.target.value })} aria-label={`Vencimiento de ${l.producto.nombre}`} className="campo w-full py-1.5 sm:w-36" />
                     </td>
                   ) : null}
-                  <td className={`${conVencimiento ? "" : "col-span-2 "}self-end text-right font-semibold sm:px-3 sm:py-2`}>
+                  <td className={`${conVencimiento ? "" : "col-span-2 "}self-end text-right font-semibold whitespace-nowrap sm:px-3 sm:py-2`}>
                     <span className="block text-xs font-normal text-marino/60 sm:hidden">Subtotal</span>
                     {plata(l.cantidad * l.costo)}
                   </td>

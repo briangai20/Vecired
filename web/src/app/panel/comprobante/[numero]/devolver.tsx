@@ -2,12 +2,14 @@
 
 import { useConCodigo } from "@/components/panel/codigo";
 import { useState, useTransition } from "react";
-import { plata } from "@/lib/formato";
+import { plataExacta } from "@/lib/formato";
 import { mediosDevolucion, totalADevolver } from "@/lib/panel/devoluciones";
 import { MEDIOS } from "@/lib/panel/gestion";
 import { devolverVenta } from "../../gestion-acciones";
+import { porUnidad, sumarCantidades, textoCantidad, vaSuelto } from "@/lib/panel/peso";
+import { CampoCantidad } from "@/components/gestion/campo-cantidad";
 
-type Item = { id: number; nombre: string; cantidad: number; quedan: number; precio_unitario: number; producto: boolean };
+type Item = { id: number; nombre: string; cantidad: number; unidad: string; quedan: number; precio_unitario: number; producto: boolean };
 
 // Devolver productos de una venta: cuáles y cuántos, si vuelven al stock y cómo
 // se devuelve la plata. Se abre desde el comprobante (o con ?devolver=1 desde el mostrador).
@@ -25,7 +27,8 @@ export function Devolver({ venta, items, abierto }: { venta: { id: number; medio
 
   const quedan = new Map(items.map((i) => [i.id, i.quedan]));
   const total = totalADevolver(items, cant, quedan);
-  const unidades = items.reduce((t, i) => t + Math.min(cant[i.id] ?? 0, i.quedan), 0);
+  const elegidos = items.map((i) => ({ cantidad: Math.min(cant[i.id] ?? 0, i.quedan), unidad: i.unidad })).filter((i) => i.cantidad > 0);
+  const unidades = elegidos.length;
   const poner = (id: number, n: number, max: number) => setCant((c) => ({ ...c, [id]: Math.max(0, Math.min(max, n)) }));
   const nombre = (m: string) => (m === "cuenta" ? `A la cuenta de ${venta.cliente ?? "el cliente"}` : (MEDIOS.find((x) => x.v === m)?.t ?? m));
 
@@ -63,7 +66,7 @@ export function Devolver({ venta, items, abierto }: { venta: { id: number; medio
         <h2 id="titulo-devolver" className="text-base font-bold">
           ¿Qué te devuelven?
         </h2>
-        <p className="text-xs text-marino/60">Elegí cuántos de cada producto. Lo que vuelve sano se suma al stock.</p>
+        <p className="text-xs text-marino/60">Elegí cuánto de cada producto. Lo que vuelve sano se suma al stock.</p>
       </div>
 
       <ul className="divide-y divide-marino/10">
@@ -75,10 +78,13 @@ export function Devolver({ venta, items, abierto }: { venta: { id: number; medio
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{i.nombre}</span>
                   <span className="text-xs text-marino/60">
-                    {plata(i.precio_unitario)} c/u · {i.quedan === i.cantidad ? `vendiste ${i.cantidad}` : i.quedan ? `quedan ${i.quedan} de ${i.cantidad}` : "ya se devolvió todo"}
+                    {plataExacta(i.precio_unitario)}
+                    {porUnidad(i.unidad) || " c/u"} · {i.quedan === i.cantidad ? `vendiste ${textoCantidad(i.cantidad, i.unidad)}` : i.quedan ? `quedan ${textoCantidad(i.quedan)} de ${textoCantidad(i.cantidad, i.unidad)}` : "ya se devolvió todo"}
                   </span>
                 </span>
-                {i.quedan ? (
+                {i.quedan && vaSuelto(i.unidad) ? (
+                  <CampoCantidad valor={n} alCambiar={(x) => poner(i.id, x, i.quedan)} unidad={i.unidad} cero vacio placeholder="0" aria-label={`Cuánto devuelve de ${i.nombre}`} className="campo w-20 px-2 py-1.5 text-right font-bold" />
+                ) : i.quedan ? (
                   <span className="flex shrink-0 items-center gap-1">
                     <button type="button" onClick={() => poner(i.id, n - 1, i.quedan)} disabled={!n} aria-label={`Uno menos de ${i.nombre}`} className="grid h-9 w-9 place-items-center rounded-lg border border-marino/20 text-lg font-bold disabled:opacity-40">
                       −
@@ -140,9 +146,9 @@ export function Devolver({ venta, items, abierto }: { venta: { id: number; medio
         <p>
           {unidades ? (
             <>
-              Le devolvés <b className="text-lg">{plata(total)}</b>
+              Le devolvés <b className="text-lg">{plataExacta(total)}</b>
               <span className="block text-xs text-marino/60">
-                {unidades} {unidades === 1 ? "unidad" : "unidades"}
+                {sumarCantidades(elegidos)}
                 {medio === "cuenta" ? " · a su cuenta" : ` · en ${nombre(medio).toLowerCase()}`}
               </span>
             </>

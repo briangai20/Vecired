@@ -24,7 +24,7 @@ export default async function PaginaEtiquetas({ searchParams }: { searchParams: 
   const supabase = await supabaseServidor();
   const [{ data: productos }, { data: proveedores }] = await Promise.all([
     paginado((d, h) =>
-      supabase.from("productos").select("id, nombre, precio, marca, medida, grupo, codigo, proveedor_id, activo").eq("comercio_id", a.comercio.id).not("precio", "is", null).order("nombre").order("id").range(d, h),
+      supabase.from("productos").select("id, nombre, precio, unidad, marca, medida, grupo, codigo, proveedor_id, activo").eq("comercio_id", a.comercio.id).not("precio", "is", null).order("nombre").order("id").range(d, h),
     ),
     supabase.from("proveedores").select("id, nombre").eq("comercio_id", a.comercio.id).order("nombre"),
   ]);
@@ -51,6 +51,7 @@ export default async function PaginaEtiquetas({ searchParams }: { searchParams: 
           id: p.id,
           nombre: p.nombre,
           precio: Number(p.precio),
+          unidad: p.unidad,
           marca: p.marca ?? "",
           medida: p.medida ?? "",
           grupo: p.grupo ?? "",

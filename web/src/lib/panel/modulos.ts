@@ -25,6 +25,7 @@ const TODOS: Tipo[] = ["almacen", "ferreteria", "merceria", "mascotas", "general
 export const MODULOS: Modulo[] = [
   { id: "ticket", nombre: "Ticket y cajón", detalle: "Imprimir el ticket al cobrar y abrir el cajón de la plata.", icono: "mostrador", secciones: ["impresora"], rubros: ["almacen"] },
   { id: "turnos", nombre: "Turnos por cajero", detalle: "Cada cajero abre y cierra contando la plata: si falta, sabés en qué turno fue. Para cobrar hay que abrir un turno.", icono: "gente", secciones: [], rubros: ["almacen"], desde: "2026-12-23T13:31:00-03:00" },
+  { id: "peso", nombre: "Venta por peso o a granel", detalle: "Productos por kilo, metro o litro: ponés lo que marca la balanza (o cuánta plata quiere llevar) y calcula el precio y el stock.", icono: "caja", secciones: [], rubros: ["almacen", "ferreteria", "merceria", "mascotas"], desde: "2026-12-23T13:43:00-03:00" },
   { id: "promos", nombre: "Promos y combos", detalle: "2x1, combos y descuentos que se aplican solos en el mostrador.", icono: "ofertas", secciones: ["promos"], rubros: ["almacen", "merceria", "mascotas", "general"] },
   { id: "listas", nombre: "Listas de precios", detalle: "Precio mayorista o especial para algunos clientes.", icono: "plata", secciones: ["listas"], rubros: ["ferreteria", "merceria"] },
   { id: "clientes", nombre: "Clientes y fiado", detalle: "Tus clientes, lo que te deben y sus pagos.", icono: "fiado", secciones: ["clientes"], rubros: TODOS },

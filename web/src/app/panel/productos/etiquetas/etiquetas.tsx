@@ -2,11 +2,13 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { barras, codigoDeBarras } from "@/lib/panel/codigo-barras";
+import { porUnidad, unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
 
 export type ProductoEtiqueta = {
   id: number;
   nombre: string;
   precio: number;
+  unidad: string;
   marca: string;
   medida: string;
   grupo: string;
@@ -163,7 +165,7 @@ export function Etiquetas({
                           {p.activo ? "" : " · oculto en la web"}
                         </span>
                       </span>
-                      <b className="shrink-0">{precioEtiqueta(p.precio)}</b>
+                      <b className="shrink-0">{precioEtiqueta(p.precio) + porUnidad(p.unidad)}</b>
                     </label>
                     {n != null ? (
                       <label className="flex shrink-0 items-center gap-1 text-xs text-marino/70">
@@ -253,7 +255,10 @@ function Etiqueta({ p, tamano, conCodigo, fecha, comercio }: { p: ProductoEtique
     >
       <p className={`line-clamp-2 font-bold leading-tight ${grande ? "text-[13pt]" : "text-[9pt]"}`}>{p.nombre}</p>
       {detalle ? <p className={`truncate leading-tight text-black/70 ${grande ? "text-[9pt]" : "text-[6.5pt]"}`}>{detalle}</p> : null}
-      <p className={`mt-auto font-black leading-none tracking-tight ${grande ? "text-[32pt]" : "text-[20pt]"}`}>{precioEtiqueta(p.precio)}</p>
+      <p className={`mt-auto font-black leading-none tracking-tight ${grande ? "text-[32pt]" : "text-[20pt]"}`}>
+        {precioEtiqueta(p.precio)}
+        {vaSuelto(p.unidad) ? <span className={grande ? "text-[13pt]" : "text-[9pt]"}> {UNIDADES[unidadDe(p.unidad)].t.toLowerCase()}</span> : null}
+      </p>
       <div className="mt-1 flex items-end justify-between gap-2">
         {codigo ? <Barras codigo={codigo} alto={grande ? 11 : 7} ancho={grande ? 52 : 36} /> : <span />}
         <span className={`text-right leading-tight text-black/60 ${grande ? "text-[8pt]" : "text-[6pt]"}`}>

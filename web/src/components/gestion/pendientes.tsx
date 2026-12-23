@@ -134,7 +134,7 @@ export function VentasPendientes({ comercioId }: { comercioId: number }) {
               <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-xs">
                 <span className="font-semibold">{hora(p.creada)}</span>
                 <span className="min-w-0 flex-1 truncate">
-                  {p.items.reduce((t, i) => t + i.cantidad, 0)} u. · {nombreMedio(p.medio)}
+                  {p.items.length} {p.items.length === 1 ? "producto" : "productos"} · {nombreMedio(p.medio)}
                   {p.clienteNombre ? ` · ${p.clienteNombre}` : ""}
                 </span>
                 <b>{plata(p.total)}</b>

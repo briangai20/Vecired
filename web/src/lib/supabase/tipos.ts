@@ -212,7 +212,7 @@ export type Database = {
         Relationships: []
       }
       stock_movimientos: {
-        Row: { id: number; comercio_id: number; producto_id: number | null; producto_nombre: string; cantidad: number; stock_resultante: number | null; motivo: "venta" | "venta_anulada" | "reserva" | "devolucion" | "ajuste" | "inicial" | "compra" | "vencido" | "conteo" | "perdida" | "pase"; venta_id: number | null; autor_id: string | null; nota: string | null; creado_en: string }
+        Row: { id: number; comercio_id: number; producto_id: number | null; producto_nombre: string; cantidad: number; stock_resultante: number | null; unidad: "unidad" | "kg" | "metro" | "litro"; motivo: "venta" | "venta_anulada" | "reserva" | "devolucion" | "ajuste" | "inicial" | "compra" | "vencido" | "conteo" | "perdida" | "pase"; venta_id: number | null; autor_id: string | null; nota: string | null; creado_en: string }
         Insert: never
         Update: never
         Relationships: []
@@ -224,7 +224,7 @@ export type Database = {
         Relationships: [{ foreignKeyName: "ventas_cliente_id_fkey"; columns: ["cliente_id"]; isOneToOne: false; referencedRelation: "clientes"; referencedColumns: ["id"] }]
       }
       venta_items: {
-        Row: { id: number; venta_id: number; producto_id: number | null; nombre: string; cantidad: number; precio_unitario: number; sin_stock: number; descuento: number; promo: string | null }
+        Row: { id: number; venta_id: number; producto_id: number | null; nombre: string; cantidad: number; precio_unitario: number; sin_stock: number; descuento: number; promo: string | null; unidad: "unidad" | "kg" | "metro" | "litro" }
         Insert: never
         Update: never
         Relationships: [{ foreignKeyName: "venta_items_venta_id_fkey"; columns: ["venta_id"]; isOneToOne: false; referencedRelation: "ventas"; referencedColumns: ["id"] }]
@@ -236,7 +236,7 @@ export type Database = {
         Relationships: [{ foreignKeyName: "devoluciones_venta_id_fkey"; columns: ["venta_id"]; isOneToOne: false; referencedRelation: "ventas"; referencedColumns: ["id"] }]
       }
       devolucion_items: {
-        Row: { id: number; devolucion_id: number; venta_item_id: number; producto_id: number | null; nombre: string; cantidad: number; precio_unitario: number; al_stock: boolean }
+        Row: { id: number; devolucion_id: number; venta_item_id: number; producto_id: number | null; nombre: string; cantidad: number; precio_unitario: number; al_stock: boolean; unidad: "unidad" | "kg" | "metro" | "litro" }
         Insert: never
         Update: never
         Relationships: [{ foreignKeyName: "devolucion_items_devolucion_id_fkey"; columns: ["devolucion_id"]; isOneToOne: false; referencedRelation: "devoluciones"; referencedColumns: ["id"] }]
@@ -314,7 +314,7 @@ export type Database = {
         Relationships: []
       }
       compra_items: {
-        Row: { id: number; compra_id: number; producto_id: number | null; nombre: string; cantidad: number; costo_unitario: number }
+        Row: { id: number; compra_id: number; producto_id: number | null; nombre: string; cantidad: number; costo_unitario: number; unidad: "unidad" | "kg" | "metro" | "litro" }
         Insert: never
         Update: never
         Relationships: [{ foreignKeyName: "compra_items_compra_id_fkey"; columns: ["compra_id"]; isOneToOne: false; referencedRelation: "compras"; referencedColumns: ["id"] }]
@@ -442,7 +442,7 @@ export type Database = {
         Relationships: []
       }
       perdidas: {
-        Row: { id: number; comercio_id: number; producto_id: number | null; producto_nombre: string; cantidad: number; tipo: "rotura" | "robo" | "perdida" | "vencido" | "uso" | "otro"; costo_unitario: number | null; precio_unitario: number | null; nota: string | null; autor_id: string | null; creada_en: string }
+        Row: { id: number; comercio_id: number; producto_id: number | null; producto_nombre: string; cantidad: number; unidad: "unidad" | "kg" | "metro" | "litro"; tipo: "rotura" | "robo" | "perdida" | "vencido" | "uso" | "otro"; costo_unitario: number | null; precio_unitario: number | null; nota: string | null; autor_id: string | null; creada_en: string }
         Insert: never
         Update: never
         Relationships: []
@@ -554,6 +554,7 @@ export type Database = {
           stock: number | null
           stock_minimo: number | null
           proveedor_id: number | null
+          unidad: "unidad" | "kg" | "metro" | "litro"
         }
         Insert: {
           activo?: boolean
@@ -577,6 +578,7 @@ export type Database = {
           stock?: number | null
           stock_minimo?: number | null
           proveedor_id?: number | null
+          unidad?: "unidad" | "kg" | "metro" | "litro"
         }
         Update: {
           activo?: boolean
@@ -600,6 +602,7 @@ export type Database = {
           stock?: number | null
           stock_minimo?: number | null
           proveedor_id?: number | null
+          unidad?: "unidad" | "kg" | "metro" | "litro"
         }
         Relationships: [
           {
@@ -949,7 +952,7 @@ export type Database = {
       cancelar_pase: { Args: { p_local: number; p_pase: number }; Returns: undefined }
       copiar_estructura: { Args: { p_origen: number; p_destino: number }; Returns: Json }
       otras_sucursales: { Args: { p_local: number }; Returns: { id: number; nombre: string; direccion: string }[] }
-      mercaderia_de: { Args: { p_local: number; p_otra: number }; Returns: { id: number; nombre: string; marca: string | null; medida: string | null; color: string | null; codigo: string | null; stock: number | null; exacto: boolean }[] }
+      mercaderia_de: { Args: { p_local: number; p_otra: number }; Returns: { id: number; nombre: string; marca: string | null; medida: string | null; color: string | null; codigo: string | null; stock: number | null; exacto: boolean; unidad: "unidad" | "kg" | "metro" | "litro" }[] }
       copiar_catalogo: { Args: { p_origen: number; p_destino: number }; Returns: number }
       registrar_perdida: { Args: { p_producto: number; p_cantidad: number; p_tipo: string; p_nota?: string | null }; Returns: number | null }
       borrar_mi_cuenta: { Args: never; Returns: undefined }

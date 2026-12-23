@@ -4,7 +4,9 @@ import { FotoProducto } from "@/components/foto-producto";
 import { Stock } from "@/components/insignias";
 import { confirmarStock, guardarProducto } from "./acciones";
 import { BotonGuardar } from "./boton-guardar";
+import { porUnidad, vaSuelto } from "@/lib/panel/peso";
 import { CampoCodigo } from "./campo-codigo";
+import { CampoUnidad } from "./campo-unidad";
 import { FotoNuevoProducto, FotosExtra, SubirFoto } from "./subir-foto";
 
 // Un producto editable (o el formulario de alta, si no se pasa producto).
@@ -17,8 +19,10 @@ const SOLO_SEMAFORO = "group-has-[option[value=exacto]:checked]:hidden group-has
 // inicial: datos para el alta (el código que leyó el lector y lo que se sabe de él).
 export type InicialProducto = { codigo?: string; nombre?: string; marca?: string };
 
-export function ProductoFila({ p, comercioId, ahora, inicial }: { p?: Tabla<"productos">; comercioId: number; ahora: Date; inicial?: InicialProducto }) {
+export function ProductoFila({ p, comercioId, ahora, inicial, conPeso = false }: { conPeso?: boolean; p?: Tabla<"productos">; comercioId: number; ahora: Date; inicial?: InicialProducto }) {
   const d = p ? disponibilidad(p, ahora) : null;
+  // Se puede elegir por kilo, metro o litro (o ya estaba así).
+  const eligeUnidad = conPeso || vaSuelto(p?.unidad);
   const plegar = (siempre: boolean) => (p && !siempre ? SOLO_ABIERTO : "");
   return (
     <form
@@ -43,7 +47,8 @@ export function ProductoFila({ p, comercioId, ahora, inicial }: { p?: Tabla<"pro
             <div className="min-w-0">
               <p className="line-clamp-3 text-sm leading-snug font-semibold break-words sm:text-base">{p.nombre}</p>
               <p className="text-xs text-(--t-suave)">
-                {plata(p.precio)} · {p.activo ? "Publicado" : "Oculto"}
+                {plata(p.precio)}
+                {porUnidad(p.unidad)} · {p.activo ? "Publicado" : "Oculto"}
               </p>
               <div className={`mt-1 ${SOLO_ABIERTO}`}>
                 <SubirFoto productoId={p.id} comercioId={comercioId} tieneFoto={!!p.foto_url} />
@@ -69,8 +74,16 @@ export function ProductoFila({ p, comercioId, ahora, inicial }: { p?: Tabla<"pro
         ) : null}
         <label className="block text-xs">
           Precio ($)
+          {eligeUnidad ? (
+            <>
+              <span className="hidden group-has-[option[value=kg]:checked]:inline"> por kilo</span>
+              <span className="hidden group-has-[option[value=metro]:checked]:inline"> por metro</span>
+              <span className="hidden group-has-[option[value=litro]:checked]:inline"> por litro</span>
+            </>
+          ) : null}
           <input name="precio" type="number" min={0} step="0.01" defaultValue={p?.precio ?? ""} placeholder="A consultar" className="campo mt-1" />
         </label>
+        {eligeUnidad ? <CampoUnidad valor={p?.unidad ?? "unidad"} className={plegar(vaSuelto(p?.unidad))} /> : null}
         <label className={`block text-xs ${plegar(false)}`}>
           Cómo mostrás el stock
           <select name="modo" defaultValue={p?.modo ?? "exacto"} className="campo mt-1">
@@ -82,7 +95,7 @@ export function ProductoFila({ p, comercioId, ahora, inicial }: { p?: Tabla<"pro
         </label>
         <label className={`block text-xs ${p ? plegar(p.modo === "exacto") : SOLO_EXACTO}`}>
           Cantidad<span className="max-sm:hidden"> (si es exacta)</span>
-          <input name="stock" type="number" min={0} step={1} defaultValue={p?.stock ?? ""} className="campo mt-1" />
+          <input name="stock" type="number" min={0} step={vaSuelto(p?.unidad) ? 0.001 : 1} defaultValue={p?.stock ?? ""} className="campo mt-1" />
         </label>
         <label className={`block text-xs ${p ? plegar(p.modo === "semaforo") : SOLO_SEMAFORO}`}>
           <span className="sm:hidden">Hay / poco</span>

@@ -199,9 +199,9 @@ function TarjetaProducto({ p, ahora }: { p: Tabla<"productos">; ahora: Date }) {
         {p.marca ? <p className="text-[11px] tracking-wider text-white/70 uppercase">{p.marca}</p> : null}
         <h3 className="line-clamp-2 text-sm leading-snug font-semibold sm:text-base">{p.nombre}</h3>
         <p className="mt-1 line-clamp-2 hidden min-h-10 text-xs text-white/75 sm:block">{p.descripcion}</p>
-        <p className="mt-auto pt-2 text-lg font-black sm:pt-3 sm:text-xl">{plata(p.precio)}</p>
+        <p className="mt-auto pt-2 text-lg font-black sm:pt-3 sm:text-xl">{plata(p.precio) + (p.precio == null ? "" : (d.por ?? ""))}</p>
         <span className="boton mt-3 block w-full rounded-xl px-2 py-2 text-center text-xs font-semibold sm:mt-4 sm:px-4 sm:py-2.5 sm:text-sm">
-          {d.sePuede ? "Ver y reservar" : d.texto}
+          {!d.sePuede ? d.texto : d.por ? "Ver" : "Ver y reservar"}
         </span>
       </div>
     </Link>

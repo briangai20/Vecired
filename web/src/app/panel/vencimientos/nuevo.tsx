@@ -3,8 +3,9 @@
 import { useActionState, useMemo, useState } from "react";
 import { coincideExacto, normalizar, palabrasBuscadas } from "@/lib/busqueda";
 import { agregarVencimiento } from "../gestion-acciones";
+import { unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
 
-type Producto = { id: number; nombre: string; codigo: string | null };
+type Producto = { id: number; nombre: string; codigo: string | null; unidad: string };
 
 // Anotar a mano una tanda que vence (lo que llega con la compra se anota solo
 // si se carga la fecha en Compras).
@@ -92,8 +93,8 @@ export function NuevoVencimiento({ productos, hoy }: { productos: Producto[]; ho
           <input name="vence" type="date" required min={`${Number(hoy.slice(0, 4)) - 1}${hoy.slice(4)}`} className="campo mt-1 w-full py-2 font-normal" />
         </label>
         <label className="text-xs font-semibold text-marino/70">
-          Cuántas unidades (opcional)
-          <input name="cantidad" type="number" min={1} max={99999} inputMode="numeric" className="campo mt-1 w-full py-2 font-normal" />
+          {vaSuelto(elegido?.unidad) ? `Cuánto, en ${UNIDADES[unidadDe(elegido?.unidad)].sufijo}` : "Cuántas unidades"} (opcional)
+          <input name="cantidad" type="number" min={vaSuelto(elegido?.unidad) ? 0.001 : 1} step={vaSuelto(elegido?.unidad) ? 0.001 : 1} max={99999} inputMode={vaSuelto(elegido?.unidad) ? "decimal" : "numeric"} className="campo mt-1 w-full py-2 font-normal" />
         </label>
       </div>
       <label className="block text-xs font-semibold text-marino/70">

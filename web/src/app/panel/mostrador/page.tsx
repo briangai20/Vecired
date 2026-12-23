@@ -12,6 +12,7 @@ import { accesoPanel, estadoSeccion, incluye, puede, usa } from "@/lib/panel/acc
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
+import { cantidadDe } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Venta de mostrador" };
 
@@ -34,12 +35,12 @@ export default async function PaginaMostrador() {
   const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }, { data: conexionMP }, { data: cobrosMP }, { data: listas }, { data: fijos }, { data: promos }, { data: promoItems }, { data: turno }] = await Promise.all([
     paginado((d, h) => supabase
       .from("productos")
-      .select("id, nombre, precio, stock, stock_minimo, modo, codigo, marca, grupo, medida, material, color, ubicacion, activo")
+      .select("id, nombre, precio, stock, stock_minimo, unidad, modo, codigo, marca, grupo, medida, material, color, ubicacion, activo")
       .eq("comercio_id", a.comercio.id)
       .order("nombre").range(d, h)),
     supabase
       .from("ventas")
-      .select("id, numero, total, medio_pago, creada_en, anulada_en, absorbido, autor_id, cliente:clientes(nombre), venta_items(nombre, cantidad), devoluciones(total)")
+      .select("id, numero, total, medio_pago, creada_en, anulada_en, absorbido, autor_id, cliente:clientes(nombre), venta_items(nombre, cantidad, unidad), devoluciones(total)")
       .eq("comercio_id", a.comercio.id)
       .gte("creada_en", hace7)
       .order("creada_en", { ascending: false })
@@ -120,6 +121,7 @@ export default async function PaginaMostrador() {
             nombre: p.nombre,
             precio: p.precio,
             stock: p.stock,
+            unidad: p.unidad,
             minimo: usa(a, "compras") ? p.stock_minimo : null,
             exacto: p.modo === "exacto",
             codigo: p.codigo,
@@ -146,7 +148,7 @@ export default async function PaginaMostrador() {
               absorbido: Number(v.absorbido) || 0,
               devuelto: (v.devoluciones ?? []).reduce((t, d) => t + Number(d.total), 0),
               vendedor: esDueno && v.autor_id ? (nombreDe.get(v.autor_id) ?? "Otra cuenta") : null,
-              detalle: (v.venta_items ?? []).map((i) => `${i.cantidad} × ${i.nombre}`).join(", "),
+              detalle: (v.venta_items ?? []).map((i) => cantidadDe(i.cantidad, i.unidad, i.nombre)).join(", "),
             }),
           )}
         />

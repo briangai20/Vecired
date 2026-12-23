@@ -1,5 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { detectarTabla, interpretarPlanilla } from "./importar";
+import { detectarTabla, interpretarPlanilla, leerStock, leerUnidad } from "./importar";
+
+describe("se vende por", () => {
+  it("reconoce la columna y lee kilos con decimales", () => {
+    const matriz = [
+      ["Producto", "Unidad de medida", "Precio", "Stock", "Stock mínimo"],
+      ["Queso cremoso", "KG", 12345, "12,5", 1.5],
+      ["Cable 2,5 mm", "Por metro", 900, 80.25, ""],
+      ["Yerba 1 kg", "UN", 4500, 6, 2],
+    ];
+    const tabla = detectarTabla(matriz)!;
+    expect(tabla.mapa).toMatchObject({ unidad: 1, precio: 2, stock: 3, minimo: 4 });
+    const { filas } = interpretarPlanilla(matriz, tabla);
+    expect(filas.map((f) => [f.unidad, f.stock, f.minimo])).toEqual([
+      ["kg", 12.5, 1.5],
+      ["metro", 80.25, null],
+      ["unidad", 6, 2],
+    ]);
+  });
+  it("no confunde los miles con decimales", () => {
+    expect(leerStock("1.500")).not.toMatchObject({ stock: 1.5 });
+    expect(leerStock("1,5")).toMatchObject({ stock: 1.5 });
+    expect(leerStock("0.235")).toMatchObject({ stock: 0.235 });
+    expect(leerUnidad("caja x12")).toBeNull();
+  });
+});
 
 describe("columna de proveedor", () => {
   it("reconoce el proveedor y no lo confunde con la marca", () => {

@@ -3,6 +3,8 @@
 // que vuelva aunque todavía no haya bajado del mínimo. Probado en
 // reposicion.test.ts.
 
+import { redondear3, textoCantidad, vaSuelto } from "./peso";
+
 // Días hasta la próxima visita del proveedor (0 = pasa hoy) y hasta la
 // siguiente a esa. Sin días cargados, se supone una vez por semana.
 export function visitas(dias: number[], hoy: number): { proxima: number; siguiente: number; conDias: boolean } {
@@ -23,29 +25,32 @@ export type Plan = {
 };
 
 // stock y mínimo del producto, lo vendido en 30 días y las visitas del proveedor.
-export function planReposicion(p: { stock: number; minimo: number | null; vendido30: number }, v: { siguiente: number }): Plan {
+export function planReposicion(p: { stock: number; minimo: number | null; vendido30: number; unidad?: string }, v: { siguiente: number }): Plan {
   const stock = Math.max(p.stock, 0);
   const porDia = p.vendido30 > 0 ? p.vendido30 / 30 : 0;
   const cubrir = Math.max(v.siguiente, 1);
+  // Por peso se pide redondeando para arriba al medio kilo; por unidad, enteros.
+  const pedir = (n: number) => (vaSuelto(p.unidad) ? Math.max(Math.ceil(redondear3(n) * 2) / 2, 0.5) : Math.max(Math.ceil(n), 1));
   if (!porDia) {
     // Sin ventas en el local: como siempre, hasta el doble del mínimo.
-    return { porDia: 0, duraDias: null, cubrir, sugerido: Math.max((p.minimo ?? 0) * 2 - stock, 1), seTermina: false };
+    return { porDia: 0, duraDias: null, cubrir, sugerido: pedir((p.minimo ?? 0) * 2 - stock), seTermina: false };
   }
   // Lo que se va a vender hasta que llegue la entrega siguiente, más un
   // resto de seguridad: el mínimo, o dos días de venta si no tiene.
-  const seguridad = p.minimo ?? Math.ceil(porDia * 2);
-  const necesita = Math.ceil(porDia * cubrir) + seguridad;
+  const seguridad = p.minimo ?? (vaSuelto(p.unidad) ? porDia * 2 : Math.ceil(porDia * 2));
+  const necesita = (vaSuelto(p.unidad) ? porDia * cubrir : Math.ceil(porDia * cubrir)) + seguridad;
   return {
     porDia,
     duraDias: Math.floor(stock / porDia),
     cubrir,
-    sugerido: Math.max(necesita - stock, 1),
+    sugerido: pedir(necesita - stock),
     seTermina: stock - porDia * cubrir < seguridad,
   };
 }
 
 // "vendés 2 por día", "vendés 1 cada 4 días"
-export function textoRitmo(porDia: number) {
+export function textoRitmo(porDia: number, unidad?: string) {
+  if (vaSuelto(unidad)) return porDia >= 0.1 ? `vendés ${textoCantidad(Math.round(porDia * 10) / 10, unidad)} por día` : `vendés ${textoCantidad(Math.max(0.01, Math.round(porDia * 700) / 100), unidad)} por semana`;
   if (porDia >= 1) {
     const n = Math.round(porDia * 10) / 10;
     return `vendés ${n.toLocaleString("es-AR")} por día`;

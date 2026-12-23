@@ -9,6 +9,7 @@ export type ProductoGanancia = {
   costo: number | null; // último costo de compra
   stock: number | null;
   exacto: boolean;
+  unidad?: string;
 };
 export type VentaProducto = { productoId: number | null; nombre: string; unidades: number; vendido: number };
 
@@ -18,6 +19,7 @@ export type FilaGanancia = {
   id: number | null;
   nombre: string;
   unidades: number;
+  unidad?: string; // si va por peso, "unidades" son kilos (metros, litros)
   vendido: number;
   ganancia: number | null; // lo vendido menos lo que costó (si hay costo)
   margen: number | null; // % de ganancia sobre lo vendido
@@ -54,6 +56,7 @@ export function gananciaPorProducto(productos: ProductoGanancia[], ventas: Venta
       id: p?.id ?? null,
       nombre: p?.nombre ?? v?.nombre ?? "",
       unidades,
+      unidad: p?.unidad,
       vendido,
       ganancia,
       margen: ganancia != null ? pct(ganancia, vendido) : null,

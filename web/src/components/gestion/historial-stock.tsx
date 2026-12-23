@@ -3,12 +3,14 @@
 import { useMemo, useState } from "react";
 import { VerMas } from "@/components/panel/ver-mas";
 import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
+import { textoCantidad } from "@/lib/panel/peso";
 
 export type Movimiento = {
   id: number;
   fecha: string; // ya formateada en hora argentina
   producto: string;
   cantidad: number;
+  unidad?: string;
   quedo: number | null;
   motivo: "venta" | "venta_anulada" | "reserva" | "devolucion" | "ajuste" | "inicial" | "compra" | "vencido" | "conteo" | "perdida" | "pase";
   quien: string;
@@ -57,8 +59,9 @@ export function HistorialStock({ movimientos }: { movimientos: Movimiento[] }) {
       <VerMas inicial={15} className="mt-3 divide-y divide-(--t-borde)">
         {lista.map((m) => (
           <li key={m.id} className="flex items-center gap-3 py-2 text-xs">
-            <span className={`w-12 shrink-0 text-right text-sm font-black ${m.cantidad > 0 ? "text-(--t-bien)" : "text-(--t-acento)"}`}>
-              {m.cantidad > 0 ? `+${m.cantidad}` : m.cantidad}
+            <span className={`min-w-12 shrink-0 text-right text-sm font-black ${m.cantidad > 0 ? "text-(--t-bien)" : "text-(--t-acento)"}`}>
+              {m.cantidad > 0 ? "+" : ""}
+              {textoCantidad(m.cantidad, m.unidad)}
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">{m.producto}</p>
@@ -68,7 +71,7 @@ export function HistorialStock({ movimientos }: { movimientos: Movimiento[] }) {
             </div>
             <div className="shrink-0 text-right text-(--t-suave)">
               <p>{m.fecha}</p>
-              {m.quedo != null ? <p>Quedó en {m.quedo}</p> : null}
+              {m.quedo != null ? <p>Quedó en {textoCantidad(m.quedo, m.unidad)}</p> : null}
             </div>
           </li>
         ))}

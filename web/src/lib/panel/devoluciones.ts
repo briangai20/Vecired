@@ -2,23 +2,24 @@
 // hace la base: devolver_venta en supabase/35_devoluciones.sql). Están acá para
 // probarlas (devoluciones.test.ts).
 
-import { plata } from "@/lib/formato";
+import { plataExacta } from "@/lib/formato";
+import { cantidadDe, redondear3, vaSuelto } from "./peso";
 
-type ItemVendido = { id: number; cantidad: number; precio_unitario: number | string };
+type ItemVendido = { id: number; cantidad: number; precio_unitario: number | string; unidad?: string };
 type ItemDevuelto = { venta_item_id: number; cantidad: number };
 
-// Cuántas unidades de cada renglón de la venta quedan por devolver.
+// Cuánto de cada renglón de la venta queda por devolver.
 export function quedanPorDevolver(items: ItemVendido[], devueltos: ItemDevuelto[]) {
   const ya = new Map<number, number>();
   for (const d of devueltos) ya.set(d.venta_item_id, (ya.get(d.venta_item_id) ?? 0) + d.cantidad);
-  return new Map(items.map((i) => [i.id, Math.max(0, i.cantidad - (ya.get(i.id) ?? 0))]));
+  return new Map(items.map((i) => [i.id, Math.max(0, redondear3(i.cantidad - (ya.get(i.id) ?? 0)))]));
 }
 
 // La plata a devolver por lo elegido (renglón → unidades), sin pasarse de lo que queda.
 export function totalADevolver(items: ItemVendido[], elegidos: Record<number, number>, quedan?: Map<number, number>) {
   let t = 0;
   for (const i of items) {
-    const n = Math.min(Math.max(0, Math.floor(elegidos[i.id] ?? 0)), quedan?.get(i.id) ?? i.cantidad);
+    const n = Math.min(Math.max(0, vaSuelto(i.unidad) ? redondear3(elegidos[i.id] ?? 0) : Math.floor(elegidos[i.id] ?? 0)), quedan?.get(i.id) ?? i.cantidad);
     t += n * Number(i.precio_unitario);
   }
   return Math.round(t * 100) / 100;
@@ -41,7 +42,7 @@ export function textoDevolucion(d: {
   fecha: string;
   medio: string;
   nombreMedio: string;
-  items: { nombre: string; cantidad: number; precio_unitario: number | string }[];
+  items: { nombre: string; cantidad: number; precio_unitario: number | string; unidad?: string }[];
   total: number | string;
   motivo?: string | null;
 }) {
@@ -49,9 +50,9 @@ export function textoDevolucion(d: {
     `*${d.comercio}*`,
     `Devolución de la compra N.º ${String(d.numero).padStart(5, "0")} · ${d.fecha}`,
     "",
-    ...d.items.map((i) => `• ${i.cantidad} × ${i.nombre}: ${plata(i.cantidad * Number(i.precio_unitario))}`),
+    ...d.items.map((i) => `• ${cantidadDe(i.cantidad, i.unidad, i.nombre)}: ${plataExacta(i.cantidad * Number(i.precio_unitario))}`),
     "",
-    `Total devuelto: *${plata(Number(d.total))}*`,
+    `Total devuelto: *${plataExacta(Number(d.total))}*`,
     d.medio === "cuenta" ? "Se descontó de tu cuenta." : `Te lo devolvimos en ${d.nombreMedio.toLowerCase()}.`,
     ...(d.motivo ? [`Motivo: ${d.motivo}`] : []),
     "",

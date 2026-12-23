@@ -5,11 +5,13 @@ import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import { ColumnaPegajosa } from "@/components/panel/columna-pegajosa";
 
 import { armarLista, precioLista } from "@/lib/panel/lista-precios";
+import { porUnidad } from "@/lib/panel/peso";
 
 type Producto = {
   id: number;
   nombre: string;
   precio: number;
+  unidad: string;
   marca: string;
   medida: string;
   grupo: string;
@@ -68,7 +70,7 @@ export function ListaPrecios({
 
   const texto = enLista.length
     ? armarLista(
-        enLista.map((p) => ({ nombre: p.nombre, medida: p.medida, grupo: p.grupo, precio: p.precio, oferta: conOfertas ? p.oferta : null, promo: conOfertas ? p.promo : null })),
+        enLista.map((p) => ({ nombre: p.nombre, medida: p.medida, grupo: p.grupo, precio: p.precio, unidad: p.unidad, oferta: conOfertas ? p.oferta : null, promo: conOfertas ? p.promo : null })),
         { comercio, fecha, saludo, agrupar, enlace: conEnlace ? enlace : null },
       )
     : "";
@@ -157,10 +159,10 @@ export function ListaPrecios({
                       {conOfertas && p.oferta != null && p.oferta < p.precio ? (
                         <>
                           <span className="block text-xs text-marino/50 line-through">{precioLista(p.precio)}</span>
-                          <span className="font-bold text-naranja-vivo">{precioLista(p.oferta)}</span>
+                          <span className="font-bold text-naranja-vivo">{precioLista(p.oferta) + porUnidad(p.unidad)}</span>
                         </>
                       ) : (
-                        <span className="font-semibold">{precioLista(p.precio)}</span>
+                        <span className="font-semibold">{precioLista(p.precio) + porUnidad(p.unidad)}</span>
                       )}
                       {conOfertas && p.promo ? <span className="block text-[11px] font-semibold text-naranja-vivo">{p.promo}</span> : null}
                     </span>

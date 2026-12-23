@@ -2,11 +2,14 @@
 // app/panel/productos/lista). Usa el formato de WhatsApp: *negrita* y
 // ~tachado~. Está acá para probarla (lista-precios.test.ts).
 
+import { porUnidad } from "./peso";
+
 export type ItemLista = {
   nombre: string;
   medida?: string;
   grupo?: string;
   precio: number;
+  unidad?: string; // "/kg" al lado del precio
   oferta?: number | null; // precio de oferta vigente
   promo?: string | null; // "4x3", "20% de descuento"…
 };
@@ -27,7 +30,7 @@ const limpio = (s: string) => s.replace(/[*_~`]/g, "").replace(/\s+/g, " ").trim
 
 function renglon(i: ItemLista) {
   const medida = i.medida && !i.nombre.toLowerCase().includes(i.medida.toLowerCase()) ? ` ${limpio(i.medida)}` : "";
-  const precio = i.oferta != null && i.oferta < i.precio ? `~${precioLista(i.precio)}~ *${precioLista(i.oferta)}* 🔥` : precioLista(i.precio);
+  const precio = i.oferta != null && i.oferta < i.precio ? `~${precioLista(i.precio)}~ *${precioLista(i.oferta)}${porUnidad(i.unidad)}* 🔥` : precioLista(i.precio) + porUnidad(i.unidad);
   return `• ${limpio(i.nombre)}${medida}: ${precio}${i.promo ? ` (${limpio(i.promo)})` : ""}`;
 }
 

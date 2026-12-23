@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SeccionProductos } from "@/app/(sitio)/comerciante/seccion-productos";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
-import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { SECCIONES } from "@/lib/panel/secciones";
 
 export const metadata: Metadata = { title: "Productos y stock" };
@@ -46,7 +46,7 @@ export default async function PaginaProductos({ searchParams }: { searchParams: 
         </p>
       ) : null}
       <div className="caja p-4 sm:p-6">
-        <SeccionProductos comercio={a.comercio} usuarioId={a.usuario.id} conTitulo={false} conHistorial={false} nuevo={nuevo === "1" || !!inicial} inicial={inicial} />
+        <SeccionProductos comercio={a.comercio} usuarioId={a.usuario.id} conTitulo={false} conHistorial={false} nuevo={nuevo === "1" || !!inicial} inicial={inicial} conPeso={usa(a, "peso")} />
       </div>
     </>
   );

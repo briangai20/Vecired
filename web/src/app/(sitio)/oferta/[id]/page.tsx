@@ -61,7 +61,7 @@ async function Oferta({ params }: Pick<Props, "params">) {
 
   const { data: filas } = await db
     .from("oferta_productos")
-    .select("producto:productos!inner(id, nombre, precio, foto_url, modo, stock, semaforo, actualizado_en, activo)")
+    .select("producto:productos!inner(id, nombre, precio, foto_url, modo, stock, unidad, semaforo, actualizado_en, activo)")
     .eq("oferta_id", o.id);
   const productos = (filas ?? []).map((f) => f.producto).filter((p) => p.activo);
   const ofertaDe = await preciosDeOferta(

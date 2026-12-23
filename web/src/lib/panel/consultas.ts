@@ -57,17 +57,17 @@ export async function pedidosDeCompras(supabase: Cliente, comercio: number, comp
     if (p.compra_id)
       deCompra.set(p.compra_id, {
         en: p.creado_en,
-        items: Object.entries(p.items).map(([id, n]) => ({ id: Number(id), nombre: nombres.get(Number(id)) ?? "Producto borrado", n: Number(n) })),
+        items: Object.entries(p.items).map(([id, n]) => ({ id: Number(id), nombre: "Producto borrado", ...nombres.get(Number(id)), n: Number(n) })),
       });
   return deCompra;
 }
 
-// Nombre de cada producto (de a 200 por consulta).
+// Nombre y unidad de cada producto (de a 200 por consulta).
 export async function nombresProductos(supabase: Cliente, comercio: number, ids: number[]) {
-  const nombres = new Map<number, string>();
+  const nombres = new Map<number, { nombre: string; unidad: string }>();
   for (let i = 0; i < ids.length; i += 200) {
-    const { data } = await supabase.from("productos").select("id, nombre").eq("comercio_id", comercio).in("id", ids.slice(i, i + 200));
-    for (const p of data ?? []) nombres.set(p.id, p.nombre);
+    const { data } = await supabase.from("productos").select("id, nombre, unidad").eq("comercio_id", comercio).in("id", ids.slice(i, i + 200));
+    for (const p of data ?? []) nombres.set(p.id, { nombre: p.nombre, unidad: p.unidad });
   }
   return nombres;
 }

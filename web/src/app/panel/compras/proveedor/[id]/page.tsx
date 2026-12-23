@@ -28,11 +28,11 @@ export default async function PaginaProveedor({ params }: { params: Promise<{ id
   if (!pv) notFound();
 
   const [{ data: productos }, { data: precios }, { data: compras }] = await Promise.all([
-    paginado((d, h) => supabase.from("productos").select("id, nombre, codigo").eq("comercio_id", a.comercio.id).eq("proveedor_id", id).order("nombre").range(d, h)),
+    paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, unidad").eq("comercio_id", a.comercio.id).eq("proveedor_id", id).order("nombre").range(d, h)),
     paginado((d, h) => supabase.from("precios_compra").select("producto_id, precio, actualizado_en").eq("comercio_id", a.comercio.id).order("producto_id").range(d, h)),
     supabase
       .from("compras")
-      .select("id, total, remito, creada_en, comprobante, numero, fecha, neto, iva, otros_impuestos, descuento, total_factura, pago, vence_pago, nota, compra_items(producto_id, nombre, cantidad, costo_unitario)")
+      .select("id, total, remito, creada_en, comprobante, numero, fecha, neto, iva, otros_impuestos, descuento, total_factura, pago, vence_pago, nota, compra_items(producto_id, nombre, cantidad, unidad, costo_unitario)")
       .eq("comercio_id", a.comercio.id)
       .eq("proveedor_id", id)
       .order("creada_en", { ascending: false })
@@ -53,6 +53,7 @@ export default async function PaginaProveedor({ params }: { params: Promise<{ id
           id: p.id,
           nombre: p.nombre,
           codigo: p.codigo,
+          unidad: p.unidad,
           precio: precioDe.has(p.id) ? Number(precioDe.get(p.id)!.precio) : null,
           actualizado: precioDe.get(p.id)?.actualizado_en ?? null,
         }))}

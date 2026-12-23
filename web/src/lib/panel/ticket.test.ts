@@ -24,6 +24,12 @@ describe("ticket de la venta", () => {
       for (const total of [2434.5, 123456789.99])
         for (const r of renglonesTicket({ ...venta, total }, ancho)) expect(r.texto.length, r.texto).toBeLessThanOrEqual(COLUMNAS[ancho] / (r.grande ? 2 : 1));
   });
+  it("lo que va por peso muestra los kilos y el precio por kilo", () => {
+    const t = texto({ ...venta, items: [{ nombre: "Queso cremoso", cantidad: 0.235, unidad: "kg", importe: 2901.08, precio: 12345 }] });
+    expect(t).toMatch(/0,235 kg de Queso +\$ 2\.901,08/);
+    expect(t).toContain("  $ 12.345/kg");
+    expect(t).not.toContain("c/u");
+  });
   it("muestra el precio de lista, la promo, el total y el vuelto", () => {
     const t = texto(venta);
     expect(t).toContain("3 x Agujas de coser x10  $ 1.800");

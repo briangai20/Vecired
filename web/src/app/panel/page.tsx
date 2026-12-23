@@ -14,6 +14,7 @@ import { SECCIONES } from "@/lib/panel/secciones";
 import { DIAS_AVISO, sumarDias } from "@/lib/panel/vencimientos";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
+import { textoCantidad } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Resumen" };
 
@@ -112,9 +113,9 @@ export default async function Resumen() {
           .limit(5000)
       : nada,
     supabase.from("reservas").select("estado").eq("comercio_id", c.id).in("estado", ["pendiente", "aceptada"]),
-    paginado((d, h) => supabase.from("productos").select("id, activo, modo, stock, stock_minimo, semaforo, actualizado_en, proveedor_id").eq("comercio_id", c.id).order("id").range(d, h)),
+    paginado((d, h) => supabase.from("productos").select("id, activo, modo, stock, stock_minimo, unidad, semaforo, actualizado_en, proveedor_id").eq("comercio_id", c.id).order("id").range(d, h)),
     puede(a, "productos")
-      ? supabase.from("stock_movimientos").select("id, producto_nombre, cantidad, motivo, creado_en").eq("comercio_id", c.id).order("creado_en", { ascending: false }).limit(6)
+      ? supabase.from("stock_movimientos").select("id, producto_nombre, cantidad, unidad, motivo, creado_en").eq("comercio_id", c.id).order("creado_en", { ascending: false }).limit(6)
       : Promise.resolve({ data: [] }),
     // Totales desde que empezó (no se borran) y lo de los últimos 7 días.
     verNumeros ? supabase.rpc("estadisticas_comercio", { p_comercio: c.id, p_desde: "2000-01-01T00:00:00Z" }) : nada,
@@ -413,8 +414,9 @@ export default async function Resumen() {
             <ul className="mt-3 divide-y divide-marino/10">
               {movimientos.map((m) => (
                 <li key={m.id} className="flex items-center gap-3 py-2 text-sm">
-                  <span className={`w-10 shrink-0 text-right font-black ${m.cantidad > 0 ? "text-[#15803d]" : "text-[#c2410c]"}`}>
-                    {m.cantidad > 0 ? `+${m.cantidad}` : m.cantidad}
+                  <span className={`min-w-10 shrink-0 text-right font-black ${m.cantidad > 0 ? "text-[#15803d]" : "text-[#c2410c]"}`}>
+                    {m.cantidad > 0 ? "+" : ""}
+                    {textoCantidad(m.cantidad, m.unidad)}
                   </span>
                   <span className="min-w-0 flex-1 break-words">{m.producto_nombre}</span>
                   <span className="shrink-0 text-xs text-marino/60">{MOTIVO[m.motivo] ?? m.motivo}</span>

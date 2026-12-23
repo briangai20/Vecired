@@ -7,6 +7,8 @@ import { useConCodigo } from "@/components/panel/codigo";
 import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
 import { buscarPorCodigo, type ProductoConteo } from "@/lib/panel/conteo";
 import { faltaStock, sumarAlPase, type ItemPase } from "@/lib/panel/sucursales";
+import { sumarCantidades, textoCantidad } from "@/lib/panel/peso";
+import { CampoCantidad } from "@/components/gestion/campo-cantidad";
 
 type Sucursal = { id: number; nombre: string; direccion: string };
 
@@ -28,7 +30,7 @@ export function NuevoPase({ local, otras, catalogos, propios }: { local: string;
   const palabras = palabrasBuscadas(busca);
   const encontrados = palabras.length ? productos.filter((p) => coincideExacto(p.texto, palabras)).slice(0, 6) : [];
   const sumar = (p: ProductoConteo) => {
-    setLista((l) => sumarAlPase(l, { producto: p.id, nombre: p.nombre, cantidad: 1, stock: p.exacto ? (p.stock ?? 0) : null }));
+    setLista((l) => sumarAlPase(l, { producto: p.id, nombre: p.nombre, cantidad: 1, unidad: p.unidad, stock: p.exacto ? (p.stock ?? 0) : null }));
     setBusca("");
     setAviso(null);
   };
@@ -41,7 +43,7 @@ export function NuevoPase({ local, otras, catalogos, propios }: { local: string;
     setOtra(id);
     if (modo === "pedir") setLista([]);
   };
-  const unidades = lista.reduce((t, x) => t + x.cantidad, 0);
+  const cuanto = sumarCantidades(lista);
   const faltan = lista.filter(faltaStock);
 
   function confirmar() {
@@ -58,8 +60,8 @@ export function NuevoPase({ local, otras, catalogos, propios }: { local: string;
         ok: true,
         texto:
           modo === "pedir"
-            ? `Le pediste ${unidades} ${unidades === 1 ? "unidad" : "unidades"} a ${nombreOtra}. Te avisamos acá cuando la manden.`
-            : `Enviaste ${unidades} ${unidades === 1 ? "unidad" : "unidades"} a ${nombreOtra}: ya bajó el stock de acá. Allá la tienen que marcar como recibida.`,
+            ? `Le pediste ${cuanto} a ${nombreOtra}. Te avisamos acá cuando la manden.`
+            : `Enviaste ${cuanto} a ${nombreOtra}: ya bajó el stock de acá. Allá la tienen que marcar como recibida.`,
       });
       setLista([]);
       setNota("");
@@ -130,7 +132,7 @@ export function NuevoPase({ local, otras, catalogos, propios }: { local: string;
               <li key={p.id}>
                 <button type="button" onClick={() => sumar(p)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-(--t-capa-2)">
                   <span className="min-w-0 break-words">{p.nombre}</span>
-                  <span className="shrink-0 text-xs text-(--t-tenue)">{p.exacto ? `${modo === "pedir" ? "tienen" : "hay"} ${p.stock ?? 0}` : "sin cantidad"}</span>
+                  <span className="shrink-0 text-xs text-(--t-tenue)">{p.exacto ? `${modo === "pedir" ? "tienen" : "hay"} ${textoCantidad(p.stock ?? 0, p.unidad)}` : "sin cantidad"}</span>
                 </button>
               </li>
             ))}
@@ -147,13 +149,15 @@ export function NuevoPase({ local, otras, catalogos, propios }: { local: string;
               <span className="min-w-0 flex-1">
                 <span className="block break-words">{x.nombre}</span>
                 <span className={`block text-xs ${faltaStock(x) ? "font-semibold text-[#b42318]" : "text-(--t-tenue)"}`}>
-                  {x.stock == null ? "sin cantidad exacta" : faltaStock(x) ? `Solo ${modo === "pedir" ? "tienen" : "hay"} ${x.stock}` : `${modo === "pedir" ? "tienen" : "hay"} ${x.stock}`}
+                  {x.stock == null ? "sin cantidad exacta" : `${faltaStock(x) ? "Solo " : ""}${modo === "pedir" ? "tienen" : "hay"} ${textoCantidad(x.stock, x.unidad)}`}
                 </span>
               </span>
-              <input
-                value={x.cantidad || ""}
-                onChange={(e) => setLista((l) => l.map((y) => (y.producto === x.producto ? { ...y, cantidad: Number(e.target.value.replace(/\D/g, "").slice(0, 5)) || 0 } : y)))}
-                inputMode="numeric"
+              <CampoCantidad
+                valor={x.cantidad}
+                alCambiar={(n) => setLista((l) => l.map((y) => (y.producto === x.producto ? { ...y, cantidad: n } : y)))}
+                unidad={x.unidad}
+                cero
+                vacio
                 aria-label={`Cuántos de ${x.nombre}`}
                 className="campo w-16 text-center"
               />
@@ -174,7 +178,7 @@ export function NuevoPase({ local, otras, catalogos, propios }: { local: string;
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="button" onClick={confirmar} disabled={guardando} className="boton rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-70">
-          {guardando ? (modo === "pedir" ? "Pidiendo…" : "Enviando…") : `${modo === "pedir" ? "Pedir" : "Enviar"}${unidades ? ` ${unidades} ${unidades === 1 ? "unidad" : "unidades"}` : ""}`}
+          {guardando ? (modo === "pedir" ? "Pidiendo…" : "Enviando…") : `${modo === "pedir" ? "Pedir" : "Enviar"}${lista.some((x) => x.cantidad) ? ` ${cuanto}` : ""}`}
         </button>
         <span role="status" aria-live="polite" className="min-w-0 text-sm">
           {aviso ? <span className={`font-semibold break-words ${aviso.ok ? "text-[#15803d]" : "text-[#b42318]"}`}>{aviso.ok ? "✔ " : "✖ "}{aviso.texto}</span> : null}

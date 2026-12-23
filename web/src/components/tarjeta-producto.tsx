@@ -46,11 +46,11 @@ export function TarjetaProducto({
         <p className="line-clamp-3 text-sm leading-snug font-medium break-words">{nombre}</p>
         {oferta != null ? (
           <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
-            <span className="text-base font-black text-white sm:text-lg">{plata(oferta)}</span>
+            <span className="text-base font-black text-white sm:text-lg">{plata(oferta) + (d?.por ?? "")}</span>
             <span className="text-xs text-white/60 line-through">{plata(precio)}</span>
           </p>
         ) : (
-          <p className="mt-1 text-base font-black text-white sm:text-lg">{plata(precio)}</p>
+          <p className="mt-1 text-base font-black text-white sm:text-lg">{plata(precio) + (precio == null ? "" : (d?.por ?? ""))}</p>
         )}
         <p className="mt-auto pt-2 text-xs break-words text-white/80">
           {comercio}

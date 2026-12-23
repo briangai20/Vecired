@@ -10,6 +10,7 @@ import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { BotonImprimir } from "../../comprobante/[numero]/imprimir";
+import { porUnidad, textoCantidad, vaSuelto } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Factura" };
 
@@ -30,7 +31,7 @@ export default async function PaginaFactura({ params, searchParams }: { params: 
   if (!Number.isInteger(id) || id < 1) notFound();
   const supabase = await supabaseServidor();
   const [{ data: f }, { data: datos }] = await Promise.all([
-    supabase.from("facturas").select("*, venta:ventas(numero, venta_items(id, nombre, cantidad, precio_unitario))").eq("id", id).eq("comercio_id", a.comercio.id).maybeSingle(),
+    supabase.from("facturas").select("*, venta:ventas(numero, venta_items(id, nombre, cantidad, unidad, precio_unitario))").eq("id", id).eq("comercio_id", a.comercio.id).maybeSingle(),
     supabase.from("arca_datos").select("cuit, razon_social, domicilio, condicion, inicio_actividades, ingresos_brutos").eq("comercio_id", a.comercio.id).maybeSingle(),
   ]);
   if (!f || f.estado !== "emitida" || !f.numero || !f.cae || !datos) notFound();
@@ -107,10 +108,17 @@ export default async function PaginaFactura({ params, searchParams }: { params: 
             {detallado ? (
               items.map((i) => (
                 <tr key={i.id} className="align-top">
-                  <td className="py-0.5 pr-2">{i.cantidad}</td>
+                  <td className="py-0.5 pr-2">{textoCantidad(i.cantidad, i.unidad)}</td>
                   <td className="py-0.5 pr-2">
                     {i.nombre}
-                    {i.cantidad > 1 ? <span className="block text-marino/55">{plata(Number(i.precio_unitario))} c/u</span> : null}
+                    {vaSuelto(i.unidad) ? (
+                      <span className="block text-marino/55">
+                        {plata(Number(i.precio_unitario))}
+                        {porUnidad(i.unidad)}
+                      </span>
+                    ) : i.cantidad > 1 ? (
+                      <span className="block text-marino/55">{plata(Number(i.precio_unitario))} c/u</span>
+                    ) : null}
                   </td>
                   <td className="py-0.5 text-right whitespace-nowrap">{plata(Number(i.precio_unitario) * i.cantidad)}</td>
                 </tr>

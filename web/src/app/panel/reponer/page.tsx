@@ -12,6 +12,7 @@ import { paginado } from "@/lib/supabase/todas";
 import { ListaMinimos } from "./lista-minimos";
 import { MinimoParaTodos } from "./minimo-todos";
 import { PedidoProveedor } from "./pedido";
+import { redondear3 } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Qué reponer" };
 
@@ -27,7 +28,7 @@ export default async function PaginaReponer() {
   const supabase = await supabaseServidor();
   const hace30 = new Date(new Date(`${hoyAR().fecha}T00:00:00-03:00`).getTime() - 30 * 86_400_000).toISOString();
   const [{ data: productos }, { data: proveedores }, { data: compras }, { data: pedidos }, { data: vendidos }, { data: retiradas }, costos] = await Promise.all([
-    paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, modo, proveedor_id, activo").eq("comercio_id", a.comercio.id).eq("modo", "exacto").order("nombre").range(d, h)),
+    paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, unidad, modo, proveedor_id, activo").eq("comercio_id", a.comercio.id).eq("modo", "exacto").order("nombre").range(d, h)),
     supabase.from("proveedores").select("id, nombre, contacto, whatsapp, dias").eq("comercio_id", a.comercio.id).order("nombre"),
     // La última compra de cada proveedor: al cargarla se borra el "Ya lo pedí".
     supabase.from("compras").select("proveedor_id, creada_en").eq("comercio_id", a.comercio.id).order("creada_en", { ascending: false }).limit(300),
@@ -61,7 +62,7 @@ export default async function PaginaReponer() {
     ultimosCostos(supabase, a.comercio.id),
   ]);
   const vendido30 = new Map<number, number>();
-  for (const v of [...(vendidos ?? []), ...(retiradas ?? [])]) if (v.producto_id) vendido30.set(v.producto_id, (vendido30.get(v.producto_id) ?? 0) + Number(v.cantidad));
+  for (const v of [...(vendidos ?? []), ...(retiradas ?? [])]) if (v.producto_id) vendido30.set(v.producto_id, redondear3((vendido30.get(v.producto_id) ?? 0) + Number(v.cantidad)));
   const pedidoDe = new Map((pedidos ?? []).map((p) => [p.proveedor_id, { en: p.creado_en, items: p.items }]));
   const ps = productos ?? [];
   const provs = proveedores ?? [];
@@ -72,7 +73,7 @@ export default async function PaginaReponer() {
   // sugiere cuánto pedir y se avisa lo que se termina antes de la entrega.
   const visitasDe = new Map(provs.map((pv) => [pv.id, visitas(pv.dias, hoy)]));
   const sinDias = visitas([], hoy);
-  const plan = new Map(ps.map((p) => [p.id, planReposicion({ stock: p.stock ?? 0, minimo: p.stock_minimo, vendido30: vendido30.get(p.id) ?? 0 }, (p.proveedor_id ? visitasDe.get(p.proveedor_id) : null) ?? sinDias)]));
+  const plan = new Map(ps.map((p) => [p.id, planReposicion({ stock: p.stock ?? 0, minimo: p.stock_minimo, vendido30: vendido30.get(p.id) ?? 0, unidad: p.unidad }, (p.proveedor_id ? visitasDe.get(p.proveedor_id) : null) ?? sinDias)]));
   const bajos = ps.filter((p) => hayQueReponer(p) || plan.get(p.id)!.seTermina);
   const grupos = [
     ...provs.map((pv) => ({ pv, items: bajos.filter((p) => p.proveedor_id === pv.id) })),
@@ -88,12 +89,13 @@ export default async function PaginaReponer() {
       id: p.id,
       nombre: p.nombre,
       codigo: p.codigo,
+      unidad: p.unidad,
       stock: p.stock ?? 0,
       minimo: p.stock_minimo,
       activo: p.activo,
       sugerido: x.sugerido,
       costo: costos.get(p.id) ?? null,
-      ritmo: x.porDia ? [textoRitmo(x.porDia), textoDura(x.duraDias)].filter(Boolean).join(" · ") : null,
+      ritmo: x.porDia ? [textoRitmo(x.porDia, p.unidad), textoDura(x.duraDias)].filter(Boolean).join(" · ") : null,
       seTermina: !hayQueReponer(p) && x.seTermina,
     };
   };
@@ -185,7 +187,7 @@ export default async function PaginaReponer() {
             El mínimo es la cantidad con la que querés que te avisemos. El proveedor sirve para armar el pedido. Lo que cambies queda marcado y se guarda recién cuando tocás “Guardar cambios”.
           </p>
           <ListaMinimos
-            productos={ps.map((p) => ({ id: p.id, nombre: p.nombre, stock: p.stock ?? 0, minimo: p.stock_minimo, proveedor: p.proveedor_id, vendido30: vendido30.get(p.id) ?? 0 }))}
+            productos={ps.map((p) => ({ id: p.id, nombre: p.nombre, unidad: p.unidad, stock: p.stock ?? 0, minimo: p.stock_minimo, proveedor: p.proveedor_id, vendido30: vendido30.get(p.id) ?? 0 }))}
             proveedores={listaProveedores}
           />
         </details>

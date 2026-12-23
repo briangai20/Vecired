@@ -23,8 +23,8 @@ describe("pérdidas", () => {
       ["rotura", 200],
       ["vencido", 180],
     ]);
-    expect(r.masPerdidos[0]).toEqual({ producto: "Plato", unidades: 1, valor: 500 });
-    expect(r.masPerdidos[1]).toEqual({ producto: "Taza", unidades: 3, valor: 380 });
+    expect(r.masPerdidos[0]).toEqual({ producto: "Plato", unidades: 1, cuanto: "1 unidad", valor: 500 });
+    expect(r.masPerdidos[1]).toEqual({ producto: "Taza", unidades: 3, cuanto: "3 unidades", valor: 380 });
   });
   it("vacío", () => {
     expect(resumenPerdidas([])).toMatchObject({ total: 0, unidades: 0, porTipo: [], masPerdidos: [] });

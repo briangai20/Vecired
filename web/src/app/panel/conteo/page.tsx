@@ -20,7 +20,7 @@ export default async function PaginaConteo() {
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
   const supabase = await supabaseServidor();
   const [{ data: productos }, propuestos] = await Promise.all([
-    paginado((d, h) => supabase.from("productos").select("id, nombre, marca, medida, color, codigo, stock, modo, ubicacion").eq("comercio_id", a.comercio.id).order("nombre").range(d, h)),
+    paginado((d, h) => supabase.from("productos").select("id, nombre, marca, medida, color, codigo, stock, unidad, modo, ubicacion").eq("comercio_id", a.comercio.id).order("nombre").range(d, h)),
     propuestosHoy(a.comercio.id),
   ]);
   return (
@@ -37,6 +37,7 @@ export default async function PaginaConteo() {
           nombre: [p.nombre, p.medida, p.color].filter(Boolean).join(" · "),
           codigo: p.codigo,
           stock: p.stock,
+          unidad: p.unidad,
           exacto: p.modo === "exacto",
           ubicacion: p.ubicacion,
           texto: [p.nombre, p.marca, p.codigo, p.medida, p.color, p.ubicacion].filter(Boolean).join(" "),

@@ -7,6 +7,8 @@ import { aplicarConteo } from "@/app/panel/gestion-acciones";
 import { buscarPorCodigo, DE_HOY, filasConteo, resumenConteo, SIN_UBICACION, sinContar, TODO, type ProductoConteo } from "@/lib/panel/conteo";
 import { textoMotivo, type Propuesto } from "@/lib/panel/conteo-diario";
 import { BotonLector } from "./lector-codigo";
+import { ajustar, redondear3, textoCantidad, unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
+import { CampoCantidad } from "@/components/gestion/campo-cantidad";
 
 type Guardado = { alcance: string; contados: Record<number, number>; orden: number[]; cero: boolean };
 const VACIO: Guardado = { alcance: TODO, contados: {}, orden: [], cero: false };
@@ -66,12 +68,12 @@ export function Conteo({ comercioId, productos, propuestos = [] }: { comercioId:
   function sumar(p: ProductoConteo, cuanto: number) {
     setG((x) => ({
       ...x,
-      contados: { ...x.contados, [p.id]: Math.max(0, (x.contados[p.id] ?? 0) + cuanto) },
+      contados: { ...x.contados, [p.id]: Math.max(0, redondear3((x.contados[p.id] ?? 0) + cuanto)) },
       orden: [p.id, ...x.orden.filter((i) => i !== p.id)],
     }));
   }
   function fijar(p: ProductoConteo, valor: number) {
-    setG((x) => ({ ...x, contados: { ...x.contados, [p.id]: Math.max(0, Math.min(999999, Math.round(valor) || 0)) } }));
+    setG((x) => ({ ...x, contados: { ...x.contados, [p.id]: Math.max(0, Math.min(999999, ajustar(valor, p.unidad) || 0)) } }));
   }
   function quitar(id: number) {
     setG((x) => {
@@ -81,12 +83,28 @@ export function Conteo({ comercioId, productos, propuestos = [] }: { comercioId:
     });
   }
 
+  // Lo que va por peso no se cuenta de a uno: se pone cuánto hay.
+  const [pesar, setPesar] = useState<{ p: ProductoConteo; cuanto: number } | null>(null);
+  function elegir(p: ProductoConteo) {
+    if (vaSuelto(p.unidad)) {
+      setAviso(null);
+      return setPesar({ p, cuanto: 0 });
+    }
+    sumar(p, n);
+    setAviso({ tono: "bien", texto: `+${n} ${p.nombre}` });
+  }
+
   // Lo que lee la cámara o el lector (que escribe el código y aprieta Enter).
   function leer(codigo: string): string | null {
     const p = buscarPorCodigo(productos, codigo);
     if (!p) {
       setAviso({ tono: "mal", texto: `El código ${codigo.trim()} no es de ningún producto. Buscalo por nombre y sumalo a mano.` });
       return null;
+    }
+    if (vaSuelto(p.unidad)) {
+      setPesar({ p, cuanto: 0 });
+      setAviso(null);
+      return `${p.nombre}: poné cuánto hay`;
     }
     sumar(p, n);
     setAviso({ tono: "bien", texto: `+${n} ${p.nombre} (llevás ${(g.contados[p.id] ?? 0) + n})` });
@@ -220,8 +238,7 @@ export function Conteo({ comercioId, productos, propuestos = [] }: { comercioId:
                 leer(t);
                 setBusca("");
               } else if (encontrados.length === 1) {
-                sumar(encontrados[0], n);
-                setAviso({ tono: "bien", texto: `+${n} ${encontrados[0].nombre}` });
+                elegir(encontrados[0]);
                 setBusca("");
               }
             }}
@@ -237,6 +254,31 @@ export function Conteo({ comercioId, productos, propuestos = [] }: { comercioId:
             />
             <BotonLector onCodigo={leer} etiqueta="Contar con la cámara" className="flex shrink-0 items-center gap-1.5 rounded-xl border border-(--t-borde) px-3 text-sm font-semibold hover:bg-(--t-capa-2)" />
           </form>
+          {pesar ? (
+            <form
+              key={pesar.p.id}
+              className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-naranja bg-naranja/10 p-3 text-sm"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!pesar.cuanto) return;
+                sumar(pesar.p, pesar.cuanto);
+                setAviso({ tono: "bien", texto: `+${textoCantidad(pesar.cuanto, pesar.p.unidad)} ${pesar.p.nombre}` });
+                setPesar(null);
+                campo.current?.focus();
+              }}
+            >
+              <span className="min-w-0 flex-1 basis-40 font-semibold break-words">
+                {UNIDADES[unidadDe(pesar.p.unidad)].pregunta} {pesar.p.nombre}
+              </span>
+              <CampoCantidad autoFocus valor={pesar.cuanto} alCambiar={(cuanto) => setPesar({ ...pesar, cuanto })} unidad={pesar.p.unidad} cero vacio placeholder="0,000" aria-label={`Cuánto hay de ${pesar.p.nombre}`} className="campo w-24 py-1.5 text-right font-bold" />
+              <button disabled={!pesar.cuanto} className="boton rounded-xl px-3 py-2 text-sm font-semibold disabled:opacity-50">
+                Sumar
+              </button>
+              <button type="button" onClick={() => setPesar(null)} className="text-xs underline">
+                Cancelar
+              </button>
+            </form>
+          ) : null}
           {encontrados.length ? (
             <ul className="mt-2 divide-y divide-(--t-borde) rounded-xl border border-(--t-borde)">
               {encontrados.map((p) => (
@@ -244,10 +286,9 @@ export function Conteo({ comercioId, productos, propuestos = [] }: { comercioId:
                   <button
                     type="button"
                     onClick={() => {
-                      sumar(p, n);
-                      setAviso({ tono: "bien", texto: `+${n} ${p.nombre}` });
+                      elegir(p);
                       setBusca("");
-                      campo.current?.focus();
+                      if (!vaSuelto(p.unidad)) campo.current?.focus();
                     }}
                     className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-naranja/8"
                   >
@@ -255,7 +296,7 @@ export function Conteo({ comercioId, productos, propuestos = [] }: { comercioId:
                       {p.nombre}
                       {p.ubicacion ? <span className="text-xs text-(--t-suave)"> · 📍 {p.ubicacion}</span> : null}
                     </span>
-                    <span className="shrink-0 font-bold">+{n}</span>
+                    <span className="shrink-0 font-bold">{vaSuelto(p.unidad) ? "pesar" : `+${n}`}</span>
                   </button>
                 </li>
               ))}
@@ -276,31 +317,37 @@ export function Conteo({ comercioId, productos, propuestos = [] }: { comercioId:
             <ul className="mt-2 divide-y divide-(--t-borde)">
               {contados.map((p) => {
                 const c = g.contados[p.id];
-                const dif = p.exacto ? c - (p.stock ?? 0) : null;
+                const dif = p.exacto ? redondear3(c - (p.stock ?? 0)) : null;
                 return (
                   <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5">
                     <div className="min-w-0 flex-1 basis-48">
                       <p className="text-sm font-semibold break-words">{p.nombre}</p>
                       <p className="text-xs text-(--t-suave)">
                         {p.ubicacion ? `📍 ${p.ubicacion} · ` : ""}
-                        {p.exacto ? `Sistema: ${p.stock ?? 0}` : "Sin cantidad exacta"}
-                        {dif == null ? " · pasa a tener cantidad" : dif === 0 ? " · ✔ igual" : ` · ${dif > 0 ? `sobran ${dif}` : `faltan ${-dif}`}`}
+                        {p.exacto ? `Sistema: ${textoCantidad(p.stock ?? 0, p.unidad)}` : "Sin cantidad exacta"}
+                        {dif == null ? " · pasa a tener cantidad" : dif === 0 ? " · ✔ igual" : ` · ${dif > 0 ? `sobran ${textoCantidad(dif, p.unidad)}` : `faltan ${textoCantidad(-dif, p.unidad)}`}`}
                       </p>
                     </div>
                     <div className="flex items-center gap-1">
-                      <button type="button" onClick={() => sumar(p, -1)} aria-label={`Restar uno a ${p.nombre}`} className="grid h-9 w-9 place-items-center rounded-lg border border-(--t-borde) text-lg font-bold">
-                        −
-                      </button>
-                      <input
-                        value={String(c)}
-                        onChange={(e) => fijar(p, Number(e.target.value.replace(/\D/g, "")))}
-                        inputMode="numeric"
+                      {vaSuelto(p.unidad) ? null : (
+                        <button type="button" onClick={() => sumar(p, -1)} aria-label={`Restar uno a ${p.nombre}`} className="grid h-9 w-9 place-items-center rounded-lg border border-(--t-borde) text-lg font-bold">
+                          −
+                        </button>
+                      )}
+                      <CampoCantidad
+                        valor={c}
+                        alCambiar={(x) => fijar(p, x)}
+                        unidad={p.unidad}
+                        max={999999}
+                        cero
                         aria-label={`Cantidad contada de ${p.nombre}`}
-                        className="campo h-9 w-16 px-1 text-center font-bold"
+                        className={`campo h-9 px-1 text-center font-bold ${vaSuelto(p.unidad) ? "w-20" : "w-16"}`}
                       />
-                      <button type="button" onClick={() => sumar(p, 1)} aria-label={`Sumar uno a ${p.nombre}`} className="grid h-9 w-9 place-items-center rounded-lg border border-(--t-borde) text-lg font-bold">
-                        +
-                      </button>
+                      {vaSuelto(p.unidad) ? null : (
+                        <button type="button" onClick={() => sumar(p, 1)} aria-label={`Sumar uno a ${p.nombre}`} className="grid h-9 w-9 place-items-center rounded-lg border border-(--t-borde) text-lg font-bold">
+                          +
+                        </button>
+                      )}
                       <button type="button" onClick={() => quitar(p.id)} className="ml-1 text-xs text-(--t-suave) underline">
                         Sacar
                       </button>
@@ -345,7 +392,7 @@ export function Conteo({ comercioId, productos, propuestos = [] }: { comercioId:
                 {faltan.map((p) => (
                   <li key={p.id} className="flex items-center justify-between gap-2">
                     <span className="min-w-0 break-words">
-                      {p.nombre} {p.exacto ? <span className="text-(--t-suave)">({p.stock ?? 0})</span> : null}
+                      {p.nombre} {p.exacto ? <span className="text-(--t-suave)">({textoCantidad(p.stock ?? 0, p.unidad)})</span> : null}
                     </span>
                     <button type="button" onClick={() => fijar(p, 0)} className="shrink-0 underline">
                       No hay
@@ -371,7 +418,7 @@ export function Conteo({ comercioId, productos, propuestos = [] }: { comercioId:
                   .filter((f) => f.diferencia !== 0)
                   .map((f) => (
                     <li key={f.producto.id} className="break-words">
-                      {f.producto.nombre}: {f.sistema ?? "sin cantidad"} → <b>{f.contado}</b>
+                      {f.producto.nombre}: {f.sistema == null ? "sin cantidad" : textoCantidad(f.sistema)} → <b>{textoCantidad(f.contado, f.producto.unidad)}</b>
                     </li>
                   ))}
               </ul>

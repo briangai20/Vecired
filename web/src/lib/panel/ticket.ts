@@ -1,4 +1,5 @@
 import { plataExacta } from "@/lib/formato";
+import { cantidadDe, porUnidad, vaSuelto } from "./peso";
 
 // El ticket angosto (rollo de 58 u 80 mm) de una venta. Primero se arma como
 // renglones de letras de ancho fijo; con eso se imprime por el navegador
@@ -14,7 +15,7 @@ export type DatosTicket = {
   whatsapp?: string | null;
   numero: number | null; // null: cobrada sin internet, todavía sin número
   fecha: string; // ya escrita: "23/12/2026 18:30"
-  items: { nombre: string; cantidad: number; importe: number; descuento?: number; promo?: string | null }[]; // importe: lo que se cobró, con la rebaja ya hecha
+  items: { nombre: string; cantidad: number; unidad?: string; importe: number; descuento?: number; promo?: string | null; precio?: number }[]; // precio: el de lista por kilo, para que no lo mueva el redondeo; importe: lo que se cobró, con la rebaja ya hecha
   total: number;
   descuento?: number;
   absorbido?: number;
@@ -75,8 +76,9 @@ export function renglonesTicket(d: DatosTicket, ancho: AnchoRollo, pie = ""): Re
   raya();
   for (const i of d.items) {
     const desc = i.descuento ?? 0;
-    poner(dosPuntas(`${i.cantidad} x ${i.nombre}`, plataExacta(centavos(i.importe + desc)), n));
-    if (i.cantidad > 1) poner([`  ${plataExacta(centavos((i.importe + desc) / i.cantidad))} c/u`]);
+    poner(dosPuntas(vaSuelto(i.unidad) ? cantidadDe(i.cantidad, i.unidad, i.nombre) : `${i.cantidad} x ${i.nombre}`, plataExacta(centavos(i.importe + desc)), n));
+    if (vaSuelto(i.unidad)) poner([`  ${plataExacta(i.precio ?? Math.round((i.importe + desc) / i.cantidad))}${porUnidad(i.unidad)}`]);
+    else if (i.cantidad > 1) poner([`  ${plataExacta(centavos((i.importe + desc) / i.cantidad))} c/u`]);
     if (desc) poner(dosPuntas(`  ${i.promo ?? "Promo"}`, `-${plataExacta(centavos(desc))}`, n));
   }
   raya();

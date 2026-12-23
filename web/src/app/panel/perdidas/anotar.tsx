@@ -7,6 +7,7 @@ import { useConCodigo } from "@/components/panel/codigo";
 import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
 import { buscarPorCodigo, type ProductoConteo } from "@/lib/panel/conteo";
 import { TIPOS_PERDIDA, type TipoPerdida } from "@/lib/panel/perdidas";
+import { filtrarCantidad, leerCantidad, textoCantidad, unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
 
 // Anotar una rotura, robo, pérdida, vencido o algo que se usó en el local:
 // se busca el producto (por nombre o con el código), cuántos y qué pasó.
@@ -26,19 +27,21 @@ export function AnotarPerdida({ productos }: { productos: ProductoConteo[] }) {
     setElegido(p);
     setBusca("");
     setAviso(null);
+    setCantidad(vaSuelto(p.unidad) ? "" : "1");
   };
 
   function anotar() {
     if (!elegido) return setAviso({ ok: false, texto: "Elegí el producto." });
     if (!tipo) return setAviso({ ok: false, texto: "Elegí qué pasó." });
-    const cant = Number(cantidad);
+    const cant = leerCantidad(cantidad, elegido.unidad);
+    if (!cant) return setAviso({ ok: false, texto: "Poné cuánto se perdió." });
     setAviso(null);
     empezar(async () => {
       const r = await conCodigo(() => registrarPerdida(elegido.id, cant, tipo, nota));
       if (r.error) return setAviso({ ok: false, texto: r.error });
       setAviso({
         ok: true,
-        texto: `Anotado: −${cant} ${elegido.nombre} (${TIPOS_PERDIDA[tipo].t.toLowerCase()}).${r.stock != null ? ` Quedan ${r.stock}.` : ""}`,
+        texto: `Anotado: −${textoCantidad(cant, elegido.unidad)} ${elegido.nombre} (${TIPOS_PERDIDA[tipo].t.toLowerCase()}).${r.stock != null ? ` Quedan ${textoCantidad(r.stock, elegido.unidad)}.` : ""}`,
       });
       setElegido(null);
       setCantidad("1");
@@ -56,7 +59,7 @@ export function AnotarPerdida({ productos }: { productos: ProductoConteo[] }) {
         <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-(--t-capa) px-3 py-2 text-sm">
           <span className="min-w-0">
             <b className="break-words">{elegido.nombre}</b>
-            <span className="block text-xs text-(--t-suave)">{elegido.exacto ? `Hay ${elegido.stock ?? 0}` : "Sin cantidad exacta: queda anotada, pero no baja el stock"}</span>
+            <span className="block text-xs text-(--t-suave)">{elegido.exacto ? `Hay ${textoCantidad(elegido.stock ?? 0, elegido.unidad)}` : "Sin cantidad exacta: queda anotada, pero no baja el stock"}</span>
           </span>
           <button type="button" onClick={() => setElegido(null)} className="shrink-0 text-xs underline">
             Cambiar
@@ -99,7 +102,7 @@ export function AnotarPerdida({ productos }: { productos: ProductoConteo[] }) {
                 <li key={p.id}>
                   <button type="button" onClick={() => elegir(p)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-(--t-capa-2)">
                     <span className="min-w-0 break-words">{p.nombre}</span>
-                    <span className="shrink-0 text-xs text-(--t-tenue)">{p.exacto ? `hay ${p.stock ?? 0}` : ""}</span>
+                    <span className="shrink-0 text-xs text-(--t-tenue)">{p.exacto ? `hay ${textoCantidad(p.stock ?? 0, p.unidad)}` : ""}</span>
                   </button>
                 </li>
               ))}
@@ -129,8 +132,8 @@ export function AnotarPerdida({ productos }: { productos: ProductoConteo[] }) {
 
       <div className="mt-4 grid gap-3 sm:grid-cols-[8rem_1fr]">
         <label className="block text-xs">
-          Cuántos
-          <input value={cantidad} onChange={(e) => setCantidad(e.target.value.replace(/\D/g, "").slice(0, 5))} inputMode="numeric" className="campo mt-1" />
+          {vaSuelto(elegido?.unidad) ? `Cuánto (${UNIDADES[unidadDe(elegido?.unidad)].sufijo})` : "Cuántos"}
+          <input value={cantidad} onChange={(e) => setCantidad(filtrarCantidad(e.target.value, elegido?.unidad))} inputMode={vaSuelto(elegido?.unidad) ? "decimal" : "numeric"} className="campo mt-1" />
         </label>
         <label className="block text-xs">
           Nota <span className="text-(--t-tenue)">(opcional)</span>

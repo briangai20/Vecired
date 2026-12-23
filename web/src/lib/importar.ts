@@ -8,6 +8,7 @@
 // se leen las filas con ese mapa (interpretarPlanilla). El comerciante puede
 // corregir el mapa en pantalla antes de cargar.
 
+import { redondear3, type Unidad } from "./panel/peso";
 import type { Enum } from "./supabase/tipos";
 
 export type Celda = string | number | boolean | Date | null | undefined;
@@ -30,6 +31,7 @@ export type FilaProducto = {
   semaforo?: Enum<"semaforo"> | null;
   costo?: number | null; // precio de compra (undefined = la planilla no lo trae)
   minimo?: number | null; // stock mínimo para avisar
+  unidad?: Unidad; // por kilo, metro o litro (si la planilla lo dice)
 };
 
 export type ResultadoLectura = { filas: FilaProducto[]; errores: string[] };
@@ -38,7 +40,7 @@ export const MAX_FILAS = 2000;
 
 // Datos que se pueden sacar de una columna. "costo" y "margen" sirven para
 // calcular el precio de venta cuando la planilla no lo trae.
-export type Dato = "codigo" | "nombre" | "marca" | "medida" | "material" | "color" | "grupo" | "descripcion" | "precio" | "costo" | "margen" | "stock" | "minimo" | "proveedor";
+export type Dato = "codigo" | "nombre" | "marca" | "medida" | "material" | "color" | "grupo" | "descripcion" | "precio" | "costo" | "margen" | "stock" | "minimo" | "proveedor" | "unidad";
 export type Mapa = Partial<Record<Dato, number>>; // índice de columna
 
 export type Tabla = {
@@ -69,6 +71,7 @@ const SINONIMOS: Record<Dato, string[]> = {
   material: ["material", "materiales", "composicion"],
   color: ["color", "colores", "tono", "colour"],
   minimo: ["minimo", "stock minimo", "stock min", "min", "minimo stock", "punto de pedido", "punto de reposicion", "alerta"],
+  unidad: ["unidad", "unidad de medida", "unidad de venta", "se vende por", "se vende", "venta por", "um", "u medida", "tipo de venta"],
   grupo: ["grupo", "variantes", "grupo de variantes", "familia"],
   descripcion: ["descripcion", "descripcion del producto", "descripcion del articulo", "observaciones", "comentario", "caracteristicas"],
   precio: ["precio", "precio venta", "precio de venta", "precio final", "precio al publico", "precio publico", "pvp", "venta", "precio unitario", "importe", "valor", "precio lista"],
@@ -229,12 +232,25 @@ export function leerMargen(v: Celda): number | null {
   return 1 + n / 100; // 40 = 40 %
 }
 
+// "kg", "Por kilo", "mts" → cómo se vende. null si no dice nada conocido.
+export function leerUnidad(v: Celda): Unidad | null {
+  const s = normal(texto(v)).replace(/^por /, "");
+  if (/^(k|kg|kgs|kilo|kilos|kilogramo|kilogramos|peso|granel)$/.test(s)) return "kg";
+  if (/^(m|mt|mts|mtr|metro|metros)$/.test(s)) return "metro";
+  if (/^(l|lt|lts|litro|litros)$/.test(s)) return "litro";
+  if (/^(u|un|uni|und|unid|unidad|unidades|c u)$/.test(s)) return "unidad";
+  return null;
+}
+
 // Número -> stock exacto · "hay"/"poco"/"no hay" -> semáforo · "consultar" · "a pedido"
 export function leerStock(v: Celda): Pick<FilaProducto, "modo" | "stock" | "semaforo"> | "error" | null {
-  if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? { modo: "exacto", stock: Math.floor(v), semaforo: null } : "error";
+  if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? { modo: "exacto", stock: redondear3(v), semaforo: null } : "error";
   const s = normal(texto(v));
   if (!s) return null;
   if (/^\d+$/.test(s)) return { modo: "exacto", stock: Number(s), semaforo: null };
+  // "12,5" kilos (el punto con tres cifras sigue siendo de miles).
+  const decimal = /^(\d+)[.,](\d{1,3})$/.exec(texto(v));
+  if (decimal && !(decimal[1] !== "0" && texto(v).includes(".") && decimal[2].length === 3)) return { modo: "exacto", stock: Number(`${decimal[1]}.${decimal[2]}`), semaforo: null };
   if (["no", "no hay", "sin stock", "agotado", "0 no"].includes(s)) return { modo: "semaforo", stock: null, semaforo: "no" };
   if (["poco", "pocas", "pocos", "ultimas", "ultimos", "bajo"].includes(s)) return { modo: "semaforo", stock: null, semaforo: "poco" };
   if (["hay", "si", "disponible", "con stock", "ok"].includes(s)) return { modo: "semaforo", stock: null, semaforo: "hay" };
@@ -319,8 +335,10 @@ export function interpretarPlanilla(matriz: Celda[][], tabla: Tabla, mapa: Mapa 
       const t = texto(dato("minimo"));
       const m = typeof dato("minimo") === "number" ? Number(dato("minimo")) : Number(t.replace(",", "."));
       if (t && (!Number.isFinite(m) || m < 0)) errores.push(`Fila ${n} (${nombre}): el mínimo "${t}" no es un número (no lo cargamos).`);
-      else fila.minimo = t ? Math.round(m) : null;
+      else fila.minimo = t ? redondear3(m) : null;
     }
+
+    if (mapa.unidad !== undefined) fila.unidad = leerUnidad(dato("unidad")) ?? undefined;
 
     if (mapa.stock !== undefined) {
       const s = leerStock(dato("stock"));

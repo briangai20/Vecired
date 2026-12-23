@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { useListo } from "@/components/use-listo";
 import { plata } from "@/lib/formato";
 import { detectarTabla, emparejar, interpretarPlanilla, letra, type Celda, type Dato, type FilaProducto, type Mapa, type Tabla } from "@/lib/importar";
+import { porUnidad, textoCantidad } from "@/lib/panel/peso";
 import { importarProductos, type ResultadoImportacion } from "./acciones";
 
 type Existente = { id: number; codigo: string | null; nombre: string };
@@ -15,7 +16,7 @@ const textoStock = (f: FilaProducto) =>
   f.modo === undefined
     ? "—"
     : f.modo === "exacto"
-      ? String(f.stock ?? 0)
+      ? textoCantidad(f.stock ?? 0, f.unidad)
       : f.modo === "semaforo"
         ? SEMAFORO[f.semaforo ?? "hay"]
         : f.modo === "pedido"
@@ -28,6 +29,7 @@ const CAMPOS: { dato: Dato; titulo: string; ayuda?: string }[] = [
   { dato: "codigo", titulo: "Código", ayuda: "Sirve para actualizar la lista más adelante" },
   { dato: "stock", titulo: "Stock" },
   { dato: "minimo", titulo: "Stock mínimo", ayuda: "Te avisamos cuando baja de ahí" },
+  { dato: "unidad", titulo: "Se vende por", ayuda: "Unidad, kilo, metro o litro" },
   { dato: "proveedor", titulo: "Proveedor", ayuda: "A quién se lo comprás: arma solo los pedidos en Qué reponer" },
   { dato: "marca", titulo: "Marca" },
   { dato: "medida", titulo: "Talle o medida" },
@@ -53,7 +55,8 @@ async function leerArchivo(archivo: File): Promise<Celda[][]> {
   throw new Error(nombre.endsWith(".xls") ? "xls" : "formato");
 }
 
-export function ImportarProductos({ comercioId, existentes }: { comercioId: number; existentes: Existente[] }) {
+// conPeso: el comercio usa la venta por peso (Mi gestión).
+export function ImportarProductos({ conPeso = false, comercioId, existentes }: { conPeso?: boolean; comercioId: number; existentes: Existente[] }) {
   const listo = useListo();
   const [matriz, setMatriz] = useState<Celda[][] | null>(null);
   const [tabla, setTabla] = useState<Tabla | null>(null);
@@ -107,7 +110,7 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
     });
   }
 
-  const lectura = matriz && tabla ? interpretarPlanilla(matriz, tabla, mapa) : null;
+  const lectura = matriz && tabla ? interpretarPlanilla(matriz, tabla, conPeso ? mapa : { ...mapa, unidad: undefined }) : null;
   const pares = lectura ? emparejar(lectura.filas, existentes) : [];
   const nuevos = pares.filter((p) => !p.existente).length;
   const actualizar = pares.length - nuevos;
@@ -238,7 +241,7 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
                   {elegirColumna("costo")}
                 </label>
               ) : null}
-              {CAMPOS.slice(2).map((c) => (
+              {CAMPOS.slice(2).filter((c) => conPeso || c.dato !== "unidad").map((c) => (
                 <label key={c.dato} className="block text-xs">
                   {c.titulo}
                   {c.ayuda ? <span className="text-(--t-tenue)"> · {c.ayuda}</span> : null}
@@ -290,7 +293,7 @@ export function ImportarProductos({ comercioId, existentes }: { comercioId: numb
                           {f.nombre}
                           {f.codigo ? <span className="text-(--t-tenue)"> · {f.codigo}</span> : null}
                         </td>
-                        <td className="p-2 whitespace-nowrap">{f.precio === undefined ? "—" : plata(f.precio)}</td>
+                        <td className="p-2 whitespace-nowrap">{f.precio === undefined ? "—" : plata(f.precio) + (f.precio == null ? "" : porUnidad(f.unidad))}</td>
                         {mapa.costo !== undefined ? <td className="p-2 whitespace-nowrap">{f.costo == null ? "—" : plata(f.costo)}</td> : null}
                         <td className="p-2">{textoStock(f)}</td>
                         {mapa.proveedor !== undefined ? <td className="p-2">{f.proveedor ?? "—"}</td> : null}

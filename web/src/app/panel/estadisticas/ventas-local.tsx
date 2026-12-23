@@ -3,6 +3,7 @@ import { plata } from "@/lib/formato";
 import { masVendidos, resumenVentas, ultimosCostos } from "@/lib/panel/consultas";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
+import { sumarCantidades, textoCantidad } from "@/lib/panel/peso";
 
 const DIA = 86_400_000;
 export const LAPSOS = [7, 30, 90] as const;
@@ -16,7 +17,7 @@ export async function VentasLocal({ comercio, conCompras, lapso, enlace }: { com
     // Lo vendido por producto y el último costo de cada uno: lo suma la base.
     resumenVentas(supabase, comercio, desde),
     ultimosCostos(supabase, comercio),
-    paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, modo, activo").eq("comercio_id", comercio).eq("activo", true).order("id").range(d, h)),
+    paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, unidad, modo, activo").eq("comercio_id", comercio).eq("activo", true).order("id").range(d, h)),
     // Lo que salió (ventas del local o reservas): para ver qué no se mueve.
     paginado((d, h) => supabase.from("stock_movimientos").select("producto_id").eq("comercio_id", comercio).in("motivo", ["venta", "reserva"]).gte("creado_en", desde).order("id").range(d, h)),
   ]);
@@ -25,8 +26,9 @@ export async function VentasLocal({ comercio, conCompras, lapso, enlace }: { com
   let vendido = 0;
   let conCosto = 0;
   let costoVendido = 0;
-  let unidadesTot = 0;
-  let unidadesConCosto = 0;
+  // Lo que va por peso se suma aparte: "12 unidades y 3,4 kg".
+  const todo: { cantidad: number; unidad?: string }[] = [];
+  const sinSuCosto: typeof todo = [];
   // Si hay varios productos con el mismo nombre, se muestra el código para distinguirlos.
   const repetidos = new Set<string>();
   const vistos = new Set<string>();
@@ -40,18 +42,19 @@ export async function VentasLocal({ comercio, conCompras, lapso, enlace }: { com
     const codigo = id != null ? porId.get(id)?.codigo : null;
     return codigo && repetidos.has(nombre.trim().toLowerCase()) ? `${nombre} (${codigo})` : nombre;
   };
-  const filas: { nombre: string; unidades: number; vendido: number; ganancia: number | null }[] = [];
+  const filas: { nombre: string; unidades: number; unidad?: string; vendido: number; ganancia: number | null }[] = [];
   for (const p of ventas.productos) {
     const cu = p.productoId ? costo.get(p.productoId) : undefined;
     const tieneCosto = cu != null && cu > 0;
     vendido += p.vendido;
-    unidadesTot += p.unidades;
+    const unidad = p.productoId ? porId.get(p.productoId)?.unidad : undefined;
+    todo.push({ cantidad: p.unidades, unidad });
+    if (!tieneCosto) sinSuCosto.push({ cantidad: p.unidades, unidad });
     if (tieneCosto) {
       conCosto += p.vendido;
       costoVendido += cu * p.unidades;
-      unidadesConCosto += p.unidades;
     }
-    filas.push({ nombre: conCodigo(p.nombre, p.productoId), unidades: p.unidades, vendido: p.vendido, ganancia: tieneCosto ? p.vendido - cu * p.unidades : null });
+    filas.push({ nombre: conCodigo(p.nombre, p.productoId), unidades: p.unidades, unidad, vendido: p.vendido, ganancia: tieneCosto ? p.vendido - cu * p.unidades : null });
   }
   const ganancia = conCosto - costoVendido;
   const margen = conCosto ? Math.round((ganancia / conCosto) * 100) : null;
@@ -90,7 +93,7 @@ export async function VentasLocal({ comercio, conCompras, lapso, enlace }: { com
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Cifra titulo="Vendido" valor={plata(vendido)} detalle={`${unidadesTot} ${unidadesTot === 1 ? "unidad vendida" : "unidades vendidas"}`} />
+        <Cifra titulo="Vendido" valor={plata(vendido)} detalle={sumarCantidades(todo)} />
         <Cifra
           titulo={parcial ? "Costo (solo lo que tiene costo)" : "Costo de lo vendido"}
           valor={conCosto ? plata(costoVendido) : "—"}
@@ -98,7 +101,7 @@ export async function VentasLocal({ comercio, conCompras, lapso, enlace }: { com
             !conCosto
               ? "Cargá costos en Compras"
               : parcial
-                ? `de ${unidadesConCosto} de ${unidadesTot} unidades, que vendiste a ${plata(conCosto)}`
+                ? `de lo que vendiste a ${plata(conCosto)}`
                 : "de todo lo vendido"
           }
         />
@@ -117,7 +120,7 @@ export async function VentasLocal({ comercio, conCompras, lapso, enlace }: { com
       {sinCosto > 0 && vendido > 0 ? (
         <p className="mt-2 text-xs text-marino/65">
           {conCosto
-            ? `La ganancia no es de todo lo vendido: ${unidadesTot - unidadesConCosto} de ${unidadesTot} unidades (${plata(sinCosto)}, el ${Math.round((sinCosto / vendido) * 100)}%) son de productos sin costo cargado, y no sabemos cuánto te dejaron.`
+            ? `La ganancia no es de todo lo vendido: ${sumarCantidades(sinSuCosto)} (${plata(sinCosto)}, el ${Math.round((sinCosto / vendido) * 100)}%) son de productos sin costo cargado, y no sabemos cuánto te dejaron.`
             : `Ningún producto vendido tiene costo cargado, así que no podemos calcular la ganancia.`}{" "}
           {conCompras ? (
             <Link href="/panel/compras" className="font-semibold text-[#c2410c] underline">
@@ -144,7 +147,7 @@ export async function VentasLocal({ comercio, conCompras, lapso, enlace }: { com
                 {top.map((f, i) => (
                   <tr key={f.nombre + i}>
                     <td className="py-1.5 pr-2 break-words">{f.nombre}</td>
-                    <td className="py-1.5 text-right font-semibold">{f.unidades}</td>
+                    <td className="py-1.5 text-right font-semibold whitespace-nowrap">{textoCantidad(f.unidades, f.unidad)}</td>
                     <td className="py-1.5 text-right">{plata(f.vendido)}</td>
                     <td className={`py-1.5 text-right ${f.ganancia == null ? "text-marino/40" : f.ganancia < 0 ? "text-[#c92a2a]" : "text-[#15803d]"}`}>{f.ganancia == null ? "sin costo" : plata(f.ganancia)}</td>
                   </tr>
@@ -164,7 +167,7 @@ export async function VentasLocal({ comercio, conCompras, lapso, enlace }: { com
                 <li key={p.id} className="flex items-center justify-between gap-2 py-1.5">
                   <span className="min-w-0 break-words">{conCodigo(p.nombre, p.id)}</span>
                   <span className="shrink-0 text-xs text-marino/60">
-                    {p.modo === "exacto" ? `${p.stock} en stock` : "sin cantidad"}
+                    {p.modo === "exacto" ? `${textoCantidad(p.stock ?? 0, p.unidad)} en stock` : "sin cantidad"}
                     {p.parado ? ` · ${plata(p.parado)}` : ""}
                   </span>
                 </li>

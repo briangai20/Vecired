@@ -9,6 +9,7 @@ import { gananciaPorProducto, MARGEN_BAJO, ORDENES, ordenar, resumenGanancia, ty
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
+import { sumarCantidades, textoCantidad } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Ganancia por producto" };
 
@@ -41,7 +42,7 @@ export default async function PaginaGanancia({ searchParams }: { searchParams: P
   const [ventas, costos, { data: productos }] = await Promise.all([
     resumenVentas(supabase, comercio, new Date(new Date().getTime() - lapso * DIA).toISOString()),
     ultimosCostos(supabase, comercio),
-    paginado((d, h) => supabase.from("productos").select("id, nombre, medida, color, precio, stock, modo").eq("comercio_id", comercio).eq("activo", true).order("id").range(d, h)),
+    paginado((d, h) => supabase.from("productos").select("id, nombre, medida, color, precio, stock, unidad, modo").eq("comercio_id", comercio).eq("activo", true).order("id").range(d, h)),
   ]);
   const filas = gananciaPorProducto(
     (productos ?? []).map((p) => ({
@@ -50,6 +51,7 @@ export default async function PaginaGanancia({ searchParams }: { searchParams: P
       precio: p.precio,
       costo: costos.get(p.id) ?? null,
       stock: p.stock,
+      unidad: p.unidad,
       exacto: p.modo === "exacto",
     })),
     ventas.productos,
@@ -192,7 +194,7 @@ export default async function PaginaGanancia({ searchParams }: { searchParams: P
                     <td className="py-1.5 text-center">
                       <Clase c={f.clase} />
                     </td>
-                    <td className="py-1.5 text-right">{f.unidades}</td>
+                    <td className="py-1.5 text-right whitespace-nowrap">{textoCantidad(f.unidades, f.unidad)}</td>
                     <td className="py-1.5 text-right">{plata(f.vendido)}</td>
                     <td className={`py-1.5 text-right font-semibold ${color(f.margen)}`}>{f.ganancia == null ? (f.unidades ? "sin costo" : "—") : plata(f.ganancia)}</td>
                     <td className={`py-1.5 text-right ${color(f.margenHoy ?? f.margen)}`}>{porcentaje(f.margenHoy ?? f.margen)}</td>
@@ -213,7 +215,7 @@ export default async function PaginaGanancia({ searchParams }: { searchParams: P
                     <b className={`shrink-0 ${color(f.margen)}`}>{f.ganancia == null ? (f.unidades ? "sin costo" : "—") : plata(f.ganancia)}</b>
                   </div>
                   <p className="mt-0.5 text-xs text-(--t-suave)">
-                    {f.unidades} u. · {plata(f.vendido)}
+                    {sumarCantidades([{ cantidad: f.unidades, unidad: f.unidad }])} · {plata(f.vendido)}
                     {(f.margenHoy ?? f.margen) != null ? (
                       <>
                         {" "}· margen <span className={color(f.margenHoy ?? f.margen)}>{porcentaje(f.margenHoy ?? f.margen)}</span>

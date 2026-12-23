@@ -1,12 +1,15 @@
 // Conteo de stock: se pasan los códigos (cámara o lector) y se comparan con
 // lo que dice el sistema. Acá está la parte que no depende de la pantalla.
 
+import { redondear3 } from "./peso";
+
 export type ProductoConteo = {
   id: number;
   nombre: string;
   codigo: string | null;
   stock: number | null;
   exacto: boolean;
+  unidad?: string; // "kg", "metro", "litro" o por unidad
   ubicacion: string | null;
   texto: string; // nombre, marca, código… para buscar por nombre
 };
@@ -43,7 +46,7 @@ export function filasConteo(productos: ProductoConteo[], contados: Record<number
     const c = contados[p.id];
     if (c != null) {
       const sistema = p.exacto ? (p.stock ?? 0) : null;
-      filas.push({ producto: p, sistema, contado: c, diferencia: sistema == null ? null : c - sistema });
+      filas.push({ producto: p, sistema, contado: c, diferencia: sistema == null ? null : redondear3(c - sistema) });
     } else if (sinContarEnCero && p.exacto && (p.stock ?? 0) > 0 && enAlcance(p, alcance, deHoy)) {
       filas.push({ producto: p, sistema: p.stock ?? 0, contado: 0, diferencia: -(p.stock ?? 0) });
     }

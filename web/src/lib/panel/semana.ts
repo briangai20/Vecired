@@ -4,6 +4,7 @@ import { masVendidos, resumenVentas, ultimosCostos } from "@/lib/panel/consultas
 import { DIAS_FIADO_VIEJO, deudores } from "@/lib/panel/fiado";
 import { hayQueReponer, nombreMedio } from "@/lib/panel/gestion";
 import { usaFuncion } from "@/lib/panel/modulos";
+import { textoCantidad } from "@/lib/panel/peso";
 import type { Database } from "@/lib/supabase/tipos";
 import { todas } from "@/lib/supabase/todas";
 
@@ -49,7 +50,7 @@ export async function resumenSemana(supabase: Base, comercio: number, lunes: str
       supabase.from("reservas").select("cantidad, precio_unitario, descuento").eq("comercio_id", comercio).eq("estado", "retirada").gte("actualizada_en", desde).lt("actualizada_en", hasta).order("id").range(d, h),
     ),
     ultimosCostos(supabase, comercio),
-    todas((d, h) => supabase.from("productos").select("id, nombre, activo, modo, stock, stock_minimo").eq("comercio_id", comercio).order("id").range(d, h)),
+    todas((d, h) => supabase.from("productos").select("id, nombre, activo, modo, stock, stock_minimo, unidad").eq("comercio_id", comercio).order("id").range(d, h)),
     todas((d, h) => supabase.from("stock_movimientos").select("producto_id").eq("comercio_id", comercio).in("motivo", ["venta", "reserva"]).gte("creado_en", hace30).lt("creado_en", hasta).order("id").range(d, h)),
     todas((d, h) => supabase.from("cuenta_movimientos").select("tipo, monto").eq("comercio_id", comercio).in("tipo", ["fiado", "pago"]).gte("creado_en", desde).lt("creado_en", hasta).order("id").range(d, h)),
     supabase.from("caja_cierres").select("efectivo_esperado, efectivo_contado").eq("comercio_id", comercio).gte("hasta", desde).lt("hasta", hasta),
@@ -73,6 +74,7 @@ export async function resumenSemana(supabase: Base, comercio: number, lunes: str
     }
   }
 
+  const unidad = new Map(productos.map((p) => [p.id, p.unidad]));
   const salieron = new Set(movidos.map((m) => m.producto_id));
   const quietos = productos.filter((p) => p.activo && (p.modo !== "exacto" || (p.stock ?? 0) > 0) && !salieron.has(p.id));
   const deudas = usa("clientes") ? [...deuda.values()] : [];
@@ -84,7 +86,7 @@ export async function resumenSemana(supabase: Base, comercio: number, lunes: str
     ventas: { total: vendido, cantidad: ventas.cantidad, devuelto: ventas.devuelto, anterior, cambio: anterior ? Math.round(((vendido - anterior) / anterior) * 100) : null },
     porMedio: ventas.porMedio.filter((m) => m.total > 0).map((m) => ({ medio: nombreMedio(m.medio), total: m.total })),
     ganancia: conCosto ? { total: ganancia, margen: Math.round((ganancia / conCosto) * 100), sobre: conCosto } : null,
-    masVendidos: masVendidos(ventas.productos.filter((p) => p.unidades > 0), 5).map((p) => ({ nombre: p.nombre, unidades: p.unidades, total: p.vendido })),
+    masVendidos: masVendidos(ventas.productos.filter((p) => p.unidades > 0), 5).map((p) => ({ nombre: p.nombre, unidades: p.unidades, unidad: p.productoId ? unidad.get(p.productoId) : undefined, total: p.vendido })),
     reservas: { cantidad: reservas.length, total: suma(reservas.map((r) => (r.precio_unitario == null ? 0 : Math.max(0, Number(r.precio_unitario) * r.cantidad - Number(r.descuento ?? 0))))) },
     fiado: {
       fiadoSemana: suma(cuenta.filter((m) => m.tipo === "fiado").map((m) => Number(m.monto))),
@@ -109,7 +111,7 @@ export function textoSemana(s: Semana, comercio: string) {
   if (s.porMedio.length) l.push(s.porMedio.map((m) => `${m.medio}: ${plata(m.total)}`).join(" · "));
   if (s.ganancia) l.push(`Ganancia estimada: ${plata(s.ganancia.total)} (${s.ganancia.margen}%).`);
   if (s.reservas.cantidad) l.push(`Reservas de VeciRed retiradas: ${s.reservas.cantidad} (${plata(s.reservas.total)}).`);
-  if (s.masVendidos.length) l.push("", "Lo más vendido:", ...s.masVendidos.map((p) => `• ${p.nombre}: ${p.unidades}`));
+  if (s.masVendidos.length) l.push("", "Lo más vendido:", ...s.masVendidos.map((p) => `• ${p.nombre}: ${textoCantidad(p.unidades, p.unidad)}`));
   l.push("");
   if (s.fiado.teDeben) l.push(`Te deben ${plata(s.fiado.teDeben)} (${s.fiado.clientes} ${s.fiado.clientes === 1 ? "cliente" : "clientes"})${s.fiado.viejos ? `; ${plata(s.fiado.viejoTotal)} hace más de ${DIAS_FIADO_VIEJO} días` : ""}.`);
   if (s.caja.faltante) l.push(`En los cierres de caja faltaron ${plata(s.caja.faltante)}.`);

@@ -3,7 +3,7 @@ import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Bloqueado } from "@/components/panel/partes";
-import { plata, plataExacta } from "@/lib/formato";
+import { plataExacta } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { quedanPorDevolver, textoDevolucion } from "@/lib/panel/devoluciones";
 import { nombreMedio } from "@/lib/panel/gestion";
@@ -14,6 +14,7 @@ import { numeroFactura } from "@/lib/arca/piezas";
 import { Devolver } from "./devolver";
 import { FacturaDeVenta } from "./facturar";
 import { BotonImprimir, BotonTicket } from "./imprimir";
+import { porUnidad, sumarCantidades, textoCantidad, vaSuelto } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Comprobante" };
 
@@ -32,7 +33,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
   const supabase = await supabaseServidor();
   const { data: v } = await supabase
     .from("ventas")
-    .select("id, numero, total, descuento, absorbido, medio_pago, creada_en, anulada_en, cliente:clientes(nombre, telefono), venta_items(id, producto_id, nombre, cantidad, precio_unitario, descuento, promo), devoluciones(id, total, medio_pago, motivo, creada_en, devolucion_items(id, venta_item_id, nombre, cantidad, precio_unitario, al_stock))")
+    .select("id, numero, total, descuento, absorbido, medio_pago, creada_en, anulada_en, cliente:clientes(nombre, telefono), venta_items(id, producto_id, nombre, cantidad, unidad, precio_unitario, descuento, promo), devoluciones(id, total, medio_pago, motivo, creada_en, devolucion_items(id, venta_item_id, nombre, cantidad, unidad, precio_unitario, al_stock))")
     .eq("comercio_id", a.comercio.id)
     .eq("numero", numero)
     .maybeSingle();
@@ -54,7 +55,6 @@ export default async function PaginaComprobante({ params, searchParams }: { para
     hourCycle: "h23",
   });
   const items = [...(v.venta_items ?? [])].sort((x, y) => x.id - y.id);
-  const unidades = items.reduce((t, i) => t + i.cantidad, 0);
   const devoluciones = [...(v.devoluciones ?? [])].sort((x, y) => x.id - y.id);
   const devuelto = devoluciones.reduce((t, d) => t + Number(d.total), 0);
   const quedan = quedanPorDevolver(items, devoluciones.flatMap((d) => d.devolucion_items));
@@ -72,7 +72,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
               whatsapp: c.whatsapp,
               numero: v.numero,
               fecha: fecha.replace(",", ""),
-              items: items.map((i) => ({ nombre: i.nombre, cantidad: i.cantidad, importe: Number(i.precio_unitario) * i.cantidad, descuento: Number(i.descuento ?? 0), promo: i.promo })),
+              items: items.map((i) => ({ nombre: i.nombre, cantidad: i.cantidad, unidad: i.unidad, precio: Number(i.descuento) ? undefined : Number(i.precio_unitario), importe: Number(i.precio_unitario) * i.cantidad, descuento: Number(i.descuento ?? 0), promo: i.promo })),
               total: Number(v.total),
               descuento: Number(v.descuento ?? 0),
               absorbido: Number(v.absorbido ?? 0),
@@ -120,7 +120,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
           <tbody>
             {items.map((i) => (
               <tr key={i.id} className="align-top">
-                <td className="py-0.5 pr-2">{i.cantidad}</td>
+                <td className="py-0.5 pr-2 whitespace-nowrap">{textoCantidad(i.cantidad, i.unidad)}</td>
                 <td className="py-0.5 pr-2">
                   {i.nombre}
                   {(() => {
@@ -130,7 +130,12 @@ export default async function PaginaComprobante({ params, searchParams }: { para
                     const lista = (neto + desc) / i.cantidad;
                     return (
                       <>
-                        {i.cantidad > 1 ? <span className="block text-marino/55">{plataExacta(desc ? lista : Number(i.precio_unitario))} c/u</span> : null}
+                        {vaSuelto(i.unidad) ? (
+                          <span className="block text-marino/55">
+                            {plataExacta(desc ? Math.round(lista) : Number(i.precio_unitario))}
+                            {porUnidad(i.unidad)}
+                          </span>
+                        ) : i.cantidad > 1 ? <span className="block text-marino/55">{plataExacta(desc ? lista : Number(i.precio_unitario))} c/u</span> : null}
                         {desc ? (
                           <span className="block text-marino/70">
                             {i.promo ?? "Promo"}: −{plataExacta(desc)}
@@ -149,7 +154,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
         <div className="mt-2 border-t border-dashed border-marino/30 pt-2">
           <div className="flex items-baseline justify-between">
             <span className="text-xs">
-              {unidades} {unidades === 1 ? "unidad" : "unidades"}
+              {sumarCantidades(items)}
             </span>
             <span className="text-lg font-black">Total {plataExacta(Number(v.total))}</span>
           </div>
@@ -171,10 +176,10 @@ export default async function PaginaComprobante({ params, searchParams }: { para
                 {d.devolucion_items.map((i) => (
                   <div key={i.id} className="flex justify-between gap-2">
                     <span>
-                      −{i.cantidad} {i.nombre}
+                      −{textoCantidad(i.cantidad, i.unidad)} {i.nombre}
                       {i.al_stock ? null : <span className="text-marino/55"> (no vuelve al stock)</span>}
                     </span>
-                    <span className="whitespace-nowrap">−{plata(Number(i.precio_unitario) * i.cantidad)}</span>
+                    <span className="whitespace-nowrap">−{plataExacta(Number(i.precio_unitario) * i.cantidad)}</span>
                   </div>
                 ))}
                 {d.motivo ? <p className="text-marino/60">Motivo: {d.motivo}</p> : null}
@@ -193,8 +198,8 @@ export default async function PaginaComprobante({ params, searchParams }: { para
               </div>
             ))}
             <div className="mt-2 flex items-baseline justify-between border-t border-dashed border-marino/30 pt-2">
-              <span className="text-xs">Devuelto {plata(devuelto)}</span>
-              <span className="text-base font-black">Queda {plata(Number(v.total) - devuelto)}</span>
+              <span className="text-xs">Devuelto {plataExacta(devuelto)}</span>
+              <span className="text-base font-black">Queda {plataExacta(Number(v.total) - devuelto)}</span>
             </div>
           </div>
         ) : null}
@@ -224,7 +229,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
         <div className="mt-4 print:hidden">
           <Devolver
             venta={{ id: v.id, medio_pago: v.medio_pago, cliente: v.cliente?.nombre ?? null }}
-            items={items.map((i) => ({ id: i.id, nombre: i.nombre, cantidad: i.cantidad, quedan: quedan.get(i.id) ?? 0, precio_unitario: Number(i.precio_unitario), producto: i.producto_id != null }))}
+            items={items.map((i) => ({ id: i.id, nombre: i.nombre, cantidad: i.cantidad, unidad: i.unidad, quedan: quedan.get(i.id) ?? 0, precio_unitario: Number(i.precio_unitario), producto: i.producto_id != null }))}
             abierto={devolver === "1"}
           />
         </div>

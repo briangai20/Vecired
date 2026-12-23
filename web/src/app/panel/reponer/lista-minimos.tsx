@@ -6,8 +6,9 @@ import { useConCodigo } from "@/components/panel/codigo";
 import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
 import { guardarCambiosReponer } from "../gestion-acciones";
 import { ElegirProveedor, type Proveedor } from "./elegir-proveedor";
+import { ajustar, textoCantidad, vaSuelto } from "@/lib/panel/peso";
 
-type Fila = { id: number; nombre: string; stock: number; minimo: number | null; proveedor: number | null; vendido30?: number };
+type Fila = { id: number; nombre: string; unidad: string; stock: number; minimo: number | null; proveedor: number | null; vendido30?: number };
 type Cambio = { minimo?: number | null; proveedor?: number | null };
 
 const POR_TANDA = 30;
@@ -81,7 +82,7 @@ export function ListaMinimos({ productos, proveedores }: { productos: Fila[]; pr
     setAviso(base.length ? null : { error: "Esos productos no tuvieron ventas en los últimos 30 días." });
     setCambios((m) => {
       const n = new Map(m);
-      for (const p of base) n.set(p.id, { ...n.get(p.id), minimo: minimoSegunVentas(p.vendido30 ?? 0) });
+      for (const p of base) n.set(p.id, { ...n.get(p.id), minimo: vaSuelto(p.unidad) ? Math.max(0.5, Math.ceil(((p.vendido30 ?? 0) / 30) * 14) / 2) : minimoSegunVentas(p.vendido30 ?? 0) });
       return n;
     });
   }
@@ -193,8 +194,8 @@ export function ListaMinimos({ productos, proveedores }: { productos: Fila[]; pr
               <span className="min-w-0 flex-1 basis-40">
                 <span className="block truncate font-semibold">{p.nombre}</span>
                 <span className="text-xs text-marino/60">
-                  Hay {p.stock}
-                  {p.vendido30 ? ` · vendiste ${p.vendido30} en 30 días` : ""}
+                  Hay {textoCantidad(p.stock, p.unidad)}
+                  {p.vendido30 ? ` · vendiste ${textoCantidad(p.vendido30, p.unidad)} en 30 días` : ""}
                   {p.proveedor != null && nombreDe.has(p.proveedor) ? ` · ${nombreDe.get(p.proveedor)}` : ""}
                 </span>
               </span>
@@ -202,11 +203,12 @@ export function ListaMinimos({ productos, proveedores }: { productos: Fila[]; pr
                 Mínimo
                 <input
                   type="number"
-                  inputMode="numeric"
+                  inputMode={vaSuelto(p.unidad) ? "decimal" : "numeric"}
+                  step={vaSuelto(p.unidad) ? 0.5 : 1}
                   min={0}
                   max={99999}
                   value={v.minimo ?? ""}
-                  onChange={(e) => cambiar([p.id], { minimo: e.target.value === "" ? null : Math.max(0, Math.round(Number(e.target.value))) })}
+                  onChange={(e) => cambiar([p.id], { minimo: e.target.value === "" ? null : Math.max(0, ajustar(Number(e.target.value), p.unidad)) })}
                   placeholder="—"
                   aria-label={`Mínimo de ${p.nombre}`}
                   className={`campo w-20 py-1.5 ${v.minimo !== p.minimo ? "ring-2 ring-naranja-vivo" : ""}`}

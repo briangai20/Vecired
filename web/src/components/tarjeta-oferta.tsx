@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { descuento, hastaCorto, type Oferta } from "@/lib/ofertas";
 import { plata } from "@/lib/formato";
+import { porUnidad } from "@/lib/panel/peso";
 import { nombrePromo } from "@/lib/promos";
 
 // Tarjeta de una oferta: producto rebajado (precio normal tachado y el de
@@ -32,7 +33,7 @@ export function TarjetaOferta({ o, className = "" }: { o: Oferta; className?: st
         <p className="mt-1 line-clamp-2 leading-snug font-bold">{p ? p.nombre : o.titulo}</p>
         {p ? (
           <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
-            <span className="text-xl font-black">{plata(o.precio_oferta)}</span>
+            <span className="text-xl font-black">{plata(o.precio_oferta) + porUnidad(p.unidad)}</span>
             {p.precio != null ? <span className="text-xs text-white/60 line-through">{plata(p.precio)}</span> : null}
           </p>
         ) : null}

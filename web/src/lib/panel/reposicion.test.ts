@@ -17,6 +17,13 @@ describe("visitas del proveedor", () => {
 });
 
 describe("cuánto pedir", () => {
+  it("por peso: de a medio kilo y con decimales", () => {
+    // 0,2 kg por día durante 7 días + 0,5 de mínimo − 0,4 que hay = 1,5
+    expect(planReposicion({ stock: 0.4, minimo: 0.5, vendido30: 6, unidad: "kg" }, { siguiente: 7 }).sugerido).toBe(1.5);
+    expect(planReposicion({ stock: 0.4, minimo: 0.5, vendido30: 0, unidad: "kg" }, { siguiente: 7 }).sugerido).toBe(1);
+    expect(textoRitmo(1.24, "kg")).toBe("vendés 1,2 kg por día");
+    expect(textoRitmo(0.02, "metro")).toBe("vendés 0,14 m por semana");
+  });
   it("sin ventas: hasta el doble del mínimo, como antes", () => {
     expect(planReposicion({ stock: 2, minimo: 5, vendido30: 0 }, { siguiente: 7 })).toMatchObject({ sugerido: 8, seTermina: false, duraDias: null });
   });

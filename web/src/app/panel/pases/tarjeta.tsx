@@ -3,11 +3,13 @@
 import { useState, useTransition } from "react";
 import { cancelarPase, despacharPedido, rechazarPedido, recibirPase } from "@/app/panel/gestion-acciones";
 import { useConCodigo } from "@/components/panel/codigo";
+import { sumarCantidades, textoCantidad } from "@/lib/panel/peso";
+import { CampoCantidad } from "@/components/gestion/campo-cantidad";
 
 export type PaseVista = {
   id: number;
   otra: string; // la otra sucursal
-  items: { producto: number; nombre: string; cantidad: number }[];
+  items: { producto: number; nombre: string; cantidad: number; unidad?: string }[];
   unidades: number;
   nota: string | null;
   respuesta: string | null;
@@ -32,8 +34,8 @@ export function TarjetaPase({ pase, accion, stock }: { pase: PaseVista; accion: 
       if (r.error) setError(r.error);
     });
   };
-  const aMandar = pase.items.map((i) => ({ producto: i.producto, cantidad: cantidades[i.producto] ?? 0 })).filter((i) => i.cantidad > 0);
-  const total = aMandar.reduce((t, i) => t + i.cantidad, 0);
+  const aMandar = pase.items.map((i) => ({ producto: i.producto, cantidad: cantidades[i.producto] ?? 0, unidad: i.unidad })).filter((i) => i.cantidad > 0);
+  const total = aMandar.length;
   const falta = pase.items.find((i) => stock?.[i.producto] != null && (cantidades[i.producto] ?? 0) > (stock[i.producto] ?? 0));
 
   return (
@@ -54,20 +56,22 @@ export function TarjetaPase({ pase, accion, stock }: { pase: PaseVista; accion: 
               {i.nombre}
               {accion === "despachar" && stock ? (
                 <span className={`block text-xs ${stock[i.producto] != null && (stock[i.producto] ?? 0) < i.cantidad ? "font-semibold text-[#b42318]" : "text-(--t-tenue)"}`}>
-                  pidió {i.cantidad} · {stock[i.producto] == null ? "sin cantidad exacta" : `hay ${stock[i.producto]}`}
+                  pidió {textoCantidad(i.cantidad, i.unidad)} · {stock[i.producto] == null ? "sin cantidad exacta" : `hay ${textoCantidad(stock[i.producto] ?? 0, i.unidad)}`}
                 </span>
               ) : null}
             </span>
             {accion === "despachar" ? (
-              <input
-                value={cantidades[i.producto] || ""}
-                onChange={(e) => setCantidades((c) => ({ ...c, [i.producto]: Number(e.target.value.replace(/\D/g, "").slice(0, 5)) || 0 }))}
-                inputMode="numeric"
+              <CampoCantidad
+                valor={cantidades[i.producto] ?? 0}
+                alCambiar={(n) => setCantidades((c) => ({ ...c, [i.producto]: n }))}
+                unidad={i.unidad}
+                cero
+                vacio
                 aria-label={`Cuántos de ${i.nombre} mandás`}
                 className="campo w-16 text-center"
               />
             ) : (
-              <b className="shrink-0">{i.cantidad}</b>
+              <b className="shrink-0">{textoCantidad(i.cantidad, i.unidad)}</b>
             )}
           </li>
         ))}
@@ -83,7 +87,7 @@ export function TarjetaPase({ pase, accion, stock }: { pase: PaseVista; accion: 
               onClick={() => (falta ? setError(`No hay tanto de ${falta.nombre}. Mandá menos o rechazá.`) : hacer(() => despacharPedido(pase.id, aMandar, respuesta)))}
               className="boton rounded-xl px-3 py-1.5 text-sm font-semibold disabled:opacity-70"
             >
-              {haciendo ? "Un momento…" : total ? `Enviar ${total} ${total === 1 ? "unidad" : "unidades"}` : "Enviar"}
+              {haciendo ? "Un momento…" : total ? `Enviar ${sumarCantidades(aMandar)}` : "Enviar"}
             </button>
             <button type="button" disabled={haciendo} onClick={() => hacer(() => rechazarPedido(pase.id, respuesta))} className="rounded-xl border border-(--t-borde) px-3 py-1.5 text-sm font-semibold hover:bg-(--t-capa-2)">
               Rechazar
@@ -98,7 +102,7 @@ export function TarjetaPase({ pase, accion, stock }: { pase: PaseVista; accion: 
             onClick={() => hacer(() => (accion === "recibir" ? recibirPase(pase.id) : cancelarPase(pase.id)))}
             className={accion === "recibir" ? "boton rounded-xl px-3 py-1.5 text-sm font-semibold disabled:opacity-70" : "rounded-xl border border-(--t-borde) px-3 py-1.5 text-sm font-semibold hover:bg-(--t-capa-2)"}
           >
-            {haciendo ? "Un momento…" : accion === "recibir" ? `Ya llegó: sumar ${pase.unidades} al stock` : accion === "cancelar-pedido" ? "Cancelar el pedido" : "Cancelar el envío (vuelve al stock)"}
+            {haciendo ? "Un momento…" : accion === "recibir" ? `Ya llegó: sumar ${sumarCantidades(pase.items)} al stock` : accion === "cancelar-pedido" ? "Cancelar el pedido" : "Cancelar el envío (vuelve al stock)"}
           </button>
         </div>
       )}

@@ -15,6 +15,7 @@ import { FormProveedor } from "./form-proveedor";
 import { NuevaCompra } from "./nueva-compra";
 import { PreciosCompra } from "./precios-compra";
 import { TraerProveedores } from "./traer-proveedores";
+import { redondear3 } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Compras y proveedores" };
 
@@ -32,15 +33,15 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
     .map((x) => x.split("x").map(Number))
     .filter(([id, n]) => id > 0 && n > 0 && n < 100000)
     .slice(0, 200)
-    .map(([id, n]) => ({ id, cantidad: Math.round(n) }));
+    .map(([id, n]) => ({ id, cantidad: redondear3(n) }));
   const supabase = await supabaseServidor();
   const [{ data: productos }, { data: proveedores }, { data: compras }, ultimoCosto, { data: precios }, { data: otras }] = await Promise.all([
-    paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, modo, proveedor_id").eq("comercio_id", a.comercio.id).order("nombre").range(d, h)),
+    paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, unidad, modo, proveedor_id").eq("comercio_id", a.comercio.id).order("nombre").range(d, h)),
     supabase.from("proveedores").select("id, nombre, contacto, whatsapp, dias, nota").eq("comercio_id", a.comercio.id).order("nombre"),
     supabase
       .from("compras")
       .select(
-        "id, total, remito, creada_en, comprobante, numero, fecha, neto, iva, otros_impuestos, descuento, total_factura, pago, vence_pago, nota, proveedor:proveedores(nombre), compra_items(producto_id, nombre, cantidad, costo_unitario)",
+        "id, total, remito, creada_en, comprobante, numero, fecha, neto, iva, otros_impuestos, descuento, total_factura, pago, vence_pago, nota, proveedor:proveedores(nombre), compra_items(producto_id, nombre, cantidad, unidad, costo_unitario)",
       )
       .eq("comercio_id", a.comercio.id)
       .order("creada_en", { ascending: false })
@@ -78,6 +79,7 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
                   nombre: p.nombre,
                   codigo: p.codigo,
                   stock: p.stock,
+                  unidad: p.unidad,
                   exacto: p.modo === "exacto",
                   proveedor: p.proveedor_id,
                   ultimoCosto: ultimoCosto.get(p.id) ?? null,
@@ -165,6 +167,7 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
             id: p.id,
             nombre: p.nombre,
             codigo: p.codigo,
+            unidad: p.unidad,
             proveedor: p.proveedor_id,
             precio: precioDe.has(p.id) ? Number(precioDe.get(p.id)!.precio) : null,
             actualizado: precioDe.get(p.id)?.actualizado_en ?? null,

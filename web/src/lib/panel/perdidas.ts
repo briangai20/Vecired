@@ -1,3 +1,5 @@
+import { sumarCantidades } from "./peso";
+
 // Roturas y pérdidas: qué tipos hay y las cuentas del mes. Probado en
 // perdidas.test.ts.
 
@@ -16,6 +18,7 @@ export type Perdida = {
   producto: string;
   productoId: number | null;
   cantidad: number;
+  unidad?: string;
   tipo: TipoPerdida;
   costo: number | null; // costo unitario de compra
   precio: number | null; // precio de venta
@@ -26,8 +29,9 @@ export type Perdida = {
 export const valorPerdida = (p: Perdida) => p.cantidad * (p.costo ?? p.precio ?? 0);
 
 export function resumenPerdidas(lista: Perdida[]) {
-  const porTipo = new Map<TipoPerdida, { unidades: number; valor: number }>();
-  const porProducto = new Map<string, { producto: string; unidades: number; valor: number }>();
+  type Suma = { items: Perdida[]; unidades: number; valor: number };
+  const porTipo = new Map<TipoPerdida, Suma>();
+  const porProducto = new Map<string, Suma & { producto: string }>();
   let total = 0;
   let unidades = 0;
   let sinCosto = 0; // pérdidas valuadas a precio de venta
@@ -36,18 +40,19 @@ export function resumenPerdidas(lista: Perdida[]) {
     total += v;
     unidades += p.cantidad;
     if (p.costo == null) sinCosto++;
-    const t = porTipo.get(p.tipo) ?? { unidades: 0, valor: 0 };
-    porTipo.set(p.tipo, { unidades: t.unidades + p.cantidad, valor: t.valor + v });
+    const t = porTipo.get(p.tipo) ?? { items: [], unidades: 0, valor: 0 };
+    porTipo.set(p.tipo, { items: [...t.items, p], unidades: t.unidades + p.cantidad, valor: t.valor + v });
     const k = p.productoId != null ? `#${p.productoId}` : p.producto;
-    const x = porProducto.get(k) ?? { producto: p.producto, unidades: 0, valor: 0 };
-    porProducto.set(k, { producto: x.producto, unidades: x.unidades + p.cantidad, valor: x.valor + v });
+    const x = porProducto.get(k) ?? { producto: p.producto, items: [], unidades: 0, valor: 0 };
+    porProducto.set(k, { producto: x.producto, items: [...x.items, p], unidades: x.unidades + p.cantidad, valor: x.valor + v });
   }
   return {
     total: Math.round(total * 100) / 100,
     unidades,
+    cuanto: sumarCantidades(lista), // "3 unidades y 0,4 kg"
     sinCosto,
-    porTipo: [...porTipo.entries()].map(([tipo, x]) => ({ tipo, ...x })).sort((a, b) => b.valor - a.valor || b.unidades - a.unidades),
-    masPerdidos: [...porProducto.values()].sort((a, b) => b.valor - a.valor || b.unidades - a.unidades).slice(0, 5),
+    porTipo: [...porTipo.entries()].map(([tipo, { items, ...x }]) => ({ tipo, ...x, cuanto: sumarCantidades(items) })).sort((a, b) => b.valor - a.valor || b.unidades - a.unidades),
+    masPerdidos: [...porProducto.values()].sort((a, b) => b.valor - a.valor || b.unidades - a.unidades).slice(0, 5).map(({ items, ...x }) => ({ ...x, cuanto: sumarCantidades(items) })),
   };
 }
 

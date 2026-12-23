@@ -12,6 +12,8 @@ import { emparejar, MAX_FILAS, nombreNormal, type FilaProducto } from "@/lib/imp
 import { cuitValido, soloDigitos } from "@/lib/cuit";
 import { errorWhatsapp, numeroWhatsapp } from "@/lib/whatsapp";
 import { mensajeCodigo } from "@/lib/panel/codigos";
+import { usaFuncion } from "@/lib/panel/modulos";
+import { ajustar, limpiarCantidad, redondear3, unidadDe, vaSuelto } from "@/lib/panel/peso";
 import { guardarLocal } from "@/app/panel/sucursales/acciones";
 import { COOKIE_LOCAL } from "@/lib/panel/acceso";
 import type { Enum, TablesInsert, TablesUpdate } from "@/lib/supabase/tipos";
@@ -207,7 +209,10 @@ function leerProducto(d: FormData) {
   const semaforo = (["hay", "poco", "no"].includes(texto(d, "semaforo")) ? texto(d, "semaforo") : null) as Enum<"semaforo"> | null;
   const precio = numero(d, "precio");
   const stock = numero(d, "stock");
+  // Por unidad, kilo, metro o litro: el stock lleva decimales solo si va suelto.
+  const unidad = d.has("unidad") ? unidadDe(texto(d, "unidad")) : null;
   const datos = {
+    ...(unidad ? { unidad } : {}),
     nombre: texto(d, "nombre"),
     marca: opcional(d, "marca"),
     medida: opcional(d, "medida")?.slice(0, 60) ?? null,
@@ -220,7 +225,7 @@ function leerProducto(d: FormData) {
     codigo: opcional(d, "codigo"),
     precio: precio == null || Number.isNaN(precio) || precio < 0 ? null : precio,
     modo,
-    stock: modo === "exacto" ? Math.max(0, Math.round(stock && !Number.isNaN(stock) ? stock : 0)) : null,
+    stock: modo === "exacto" ? Math.max(0, ajustar(stock && !Number.isNaN(stock) ? stock : 0, unidad)) : null,
     semaforo: modo === "semaforo" ? (semaforo ?? "hay") : null,
     activo: d.get("activo") === "on",
   };
@@ -229,6 +234,9 @@ function leerProducto(d: FormData) {
 
 const errorProducto = (e: { message: string; code?: string }) =>
   mensajeCodigo(e.message) ??
+  (e.message.includes("productos_stock_entero")
+    ? "Para venderlo por unidad, el stock y el mínimo tienen que ser números enteros. Corregí el mínimo en Qué reponer y probá de nuevo."
+    : null) ??
   (e.code === "P0001" ? e.message : "No pudimos guardar el producto. Probá de nuevo.");
 
 export async function guardarProducto(d: FormData) {
@@ -284,7 +292,7 @@ export async function cambiarEnBloque(ids: number[], accion: AccionLote, valor: 
   if (accion === "margen" && (valor < 0 || valor > 1000)) return { cambiados: 0, salteados: 0, error: "El margen va de 0% a 1000%." };
   if ((accion === "minimo" || accion === "margen") && !Number.isFinite(valor)) return { cambiados: 0, salteados: 0, error: "Poné un número." };
   // Solo trae productos propios (reglas de la base).
-  const { data: productos, error } = await supabase.from("productos").select("id, modo, stock, precio, comercio_id").in("id", lista);
+  const { data: productos, error } = await supabase.from("productos").select("id, modo, stock, precio, comercio_id, unidad").in("id", lista);
   if (error) return { cambiados: 0, salteados: 0, error: "No pudimos leer los productos. Probá de nuevo." };
   // Precio según el costo: el precio de compra (o el último costo de una compra) + el margen.
   const costo = new Map<number, number>();
@@ -299,11 +307,11 @@ export async function cambiarEnBloque(ids: number[], accion: AccionLote, valor: 
     let cambios: TablesUpdate<"productos"> | null = null;
     if (accion === "pausar") cambios = { activo: false };
     else if (accion === "activar") cambios = { activo: true };
-    else if (accion === "fijar") cambios = { modo: "exacto", stock: Math.max(0, Math.round(valor)), semaforo: null };
-    else if (accion === "sumar") cambios = { modo: "exacto", stock: Math.max(0, (p.modo === "exacto" ? (p.stock ?? 0) : 0) + Math.round(valor)), semaforo: null };
+    else if (accion === "fijar") cambios = { modo: "exacto", stock: Math.max(0, ajustar(valor, p.unidad)), semaforo: null };
+    else if (accion === "sumar") cambios = { modo: "exacto", stock: Math.max(0, ajustar((p.modo === "exacto" ? (p.stock ?? 0) : 0) + ajustar(valor, p.unidad), p.unidad)), semaforo: null };
     else if (accion === "precio") cambios = p.precio == null ? null : { precio: Math.max(0, Math.round(p.precio * (1 + valor / 100))) };
     else if (accion === "margen") cambios = costo.has(p.id) ? { precio: Math.round(costo.get(p.id)! * (1 + valor / 100)) } : null;
-    else if (accion === "minimo") cambios = { stock_minimo: Math.max(0, Math.min(99999, Math.round(valor))) };
+    else if (accion === "minimo") cambios = { stock_minimo: Math.max(0, Math.min(99999, ajustar(valor, p.unidad))) };
     if (!cambios) {
       salteados++;
       continue;
@@ -497,6 +505,9 @@ export async function importarProductos(comercioId: number, filas: FilaProducto[
   // No confiamos en lo que manda el navegador: se limpia de nuevo cada dato.
   const MODOS = ["exacto", "semaforo", "consultar", "pedido"];
   const SEMAFOROS = ["hay", "poco", "no"];
+  // "Se vende por" solo se toma si el comercio usa la venta por peso (Mi gestión).
+  const { data: gestion } = await supabase.from("gestion_comercio").select("funciones").eq("comercio_id", comercioId).maybeSingle();
+  const conPeso = usaFuncion(gestion?.funciones ?? null, "peso");
   const corto = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : null);
   const limpias = filas
     .map((f) => ({
@@ -510,23 +521,26 @@ export async function importarProductos(comercioId: number, filas: FilaProducto[
       grupo: corto(f.grupo, 120),
       descripcion: corto(f.descripcion, 1000),
       proveedor: corto(f.proveedor, 80),
+      unidad: conPeso && f.unidad ? unidadDe(f.unidad) : undefined,
       precio: f.precio === undefined ? undefined : typeof f.precio === "number" && f.precio >= 0 && f.precio < 1e9 ? f.precio : null,
       modo: MODOS.includes(f.modo as string) ? (f.modo as Enum<"modo_stock">) : undefined,
-      stock: typeof f.stock === "number" && f.stock >= 0 && f.stock < 1e6 ? Math.floor(f.stock) : null,
+      stock: typeof f.stock === "number" && f.stock >= 0 && f.stock < 1e6 ? redondear3(f.stock) : null,
       semaforo: SEMAFOROS.includes(f.semaforo as string) ? (f.semaforo as Enum<"semaforo">) : null,
       costo: typeof f.costo === "number" && f.costo >= 0 && f.costo < 1e9 ? Math.round(f.costo * 100) / 100 : null,
-      minimo: typeof f.minimo === "number" && f.minimo >= 0 && f.minimo <= 99999 ? Math.round(f.minimo) : f.minimo === null ? null : undefined,
+      minimo: typeof f.minimo === "number" && f.minimo >= 0 && f.minimo <= 99999 ? redondear3(f.minimo) : f.minimo === null ? null : undefined,
     }))
     .filter((f) => f.nombre);
 
   // Solo trae productos si el comercio es suyo (RLS); si no, el alta falla abajo.
-  const { data: existentes, error: errorLeer } = await supabase.from("productos").select("id, codigo, nombre").eq("comercio_id", comercioId);
+  const { data: existentes, error: errorLeer } = await supabase.from("productos").select("id, codigo, nombre, unidad").eq("comercio_id", comercioId);
   if (errorLeer) return { error: "No pudimos leer tus productos. Probá de nuevo." };
 
-  const stockDe = (f: (typeof limpias)[number]) =>
+  // Los decimales valen solo en lo que va por peso; lo de unidad queda entero.
+  const entero = (n: number, unidad: string) => (vaSuelto(unidad) ? n : Math.floor(n));
+  const stockDe = (f: (typeof limpias)[number], unidad: string) =>
     f.modo === undefined
       ? {}
-      : { modo: f.modo, stock: f.modo === "exacto" ? (f.stock ?? 0) : null, semaforo: f.modo === "semaforo" ? (f.semaforo ?? "hay") : null };
+      : { modo: f.modo, stock: f.modo === "exacto" ? entero(f.stock ?? 0, unidad) : null, semaforo: f.modo === "semaforo" ? (f.semaforo ?? "hay") : null };
 
   // Proveedores: se usan los que ya están (mismo nombre, sin importar
   // mayúsculas ni acentos) y se suman los que faltan, con solo el nombre.
@@ -569,13 +583,14 @@ export async function importarProductos(comercioId: number, filas: FilaProducto[
           ...(f.medida ? { medida: f.medida } : {}),
           ...(f.material ? { material: f.material } : {}),
           ...(f.color ? { color: f.color } : {}),
-          ...(f.minimo !== undefined && f.minimo !== null ? { stock_minimo: f.minimo } : {}),
+          ...(f.minimo !== undefined && f.minimo !== null ? { stock_minimo: ajustar(f.minimo, f.unidad ?? existente.unidad) } : {}),
           ...(f.grupo ? { grupo: f.grupo } : {}),
           ...(f.descripcion ? { descripcion: f.descripcion } : {}),
           // Si la planilla no trae proveedor, queda el que tenía.
           ...(provDe(f) ? { proveedor_id: provDe(f) } : {}),
           ...(f.precio !== undefined ? { precio: f.precio } : {}),
-          ...stockDe(f),
+          ...(f.unidad ? { unidad: f.unidad } : {}),
+          ...stockDe(f, f.unidad ?? existente.unidad),
         },
       });
     } else {
@@ -587,7 +602,8 @@ export async function importarProductos(comercioId: number, filas: FilaProducto[
         medida: f.medida,
         material: f.material,
         color: f.color,
-        stock_minimo: f.minimo ?? null,
+        stock_minimo: f.minimo == null ? null : ajustar(f.minimo, f.unidad),
+        unidad: f.unidad ?? "unidad",
         grupo: f.grupo,
         descripcion: f.descripcion,
         proveedor_id: provDe(f) ?? null,
@@ -595,7 +611,7 @@ export async function importarProductos(comercioId: number, filas: FilaProducto[
         modo: "consultar",
         stock: null,
         semaforo: null,
-        ...stockDe(f),
+        ...stockDe(f, f.unidad ?? "unidad"),
       });
     }
   }
@@ -843,7 +859,7 @@ export async function registrarVenta(
   }
   const limpios = items.map((i) => ({
     ...(i.producto ? { producto: i.producto } : { nombre: (i.nombre ?? "").slice(0, 200) || "Varios" }),
-    cantidad: Math.max(1, Math.min(9999, Math.round(i.cantidad))),
+    cantidad: limpiarCantidad(i.cantidad, 9999),
     precio: i.precio == null || !Number.isFinite(i.precio) ? null : Math.max(0, i.precio),
   }));
   const { data, error } = await supabase.rpc("registrar_venta", { p_comercio: comercioId, p_items: limpios, p_medio: medio, p_cliente: cliente ?? null,
@@ -870,7 +886,7 @@ export async function ventaYaRegistrada(comercioId: number, p: { total: number; 
   if (error) return null;
   const firma = (xs: { producto?: number | null; nombre?: string | null; cantidad: number }[]) =>
     xs
-      .map((x) => `${x.producto ?? x.nombre ?? ""}x${Math.round(x.cantidad)}`)
+      .map((x) => `${x.producto ?? x.nombre ?? ""}x${redondear3(x.cantidad)}`)
       .sort()
       .join("|");
   const buscada = firma(p.items.map((i) => ({ producto: i.producto ?? null, nombre: i.producto ? null : (i.nombre ?? "").slice(0, 200) || "Varios", cantidad: i.cantidad })));

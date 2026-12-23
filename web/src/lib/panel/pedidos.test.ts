@@ -51,6 +51,16 @@ describe("lo que llegó contra lo pedido", () => {
     ]);
     expect(r.completo).toBe(true);
   });
+  it("por peso compara con decimales", () => {
+    const r = compararPedido([{ id: 1, nombre: "Queso", n: 1.5, unidad: "kg" }, { id: 2, nombre: "Salame", n: 1, unidad: "kg" }], [
+      { producto_id: 1, nombre: "Queso", cantidad: 1.1, unidad: "kg" },
+      { producto_id: 1, nombre: "Queso", cantidad: 0.2, unidad: "kg" },
+      { producto_id: 2, nombre: "Salame", cantidad: 1, unidad: "kg" },
+    ]);
+    expect(r.completo).toBe(false);
+    expect(textoDiferencia(r.menos[0])).toContain("pediste 1,5 kg, llegaron 1,3 kg");
+    expect(r.menos).toHaveLength(1);
+  });
   it("estima el costo con el último precio", () => {
     expect(costoPedido([{ n: 3, costo: 400 }, { n: 2, costo: 0.5 }, { n: 1, costo: null }])).toEqual({ total: 1201, sinPrecio: 1 });
   });

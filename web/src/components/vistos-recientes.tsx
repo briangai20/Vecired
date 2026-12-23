@@ -9,7 +9,7 @@ import type { Tabla } from "@/lib/supabase/tipos";
 import { disponibilidad } from "@/lib/formato";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 
-type Visto = Pick<Tabla<"productos">, "id" | "nombre" | "precio" | "foto_url" | "modo" | "stock" | "semaforo" | "actualizado_en"> & {
+type Visto = Pick<Tabla<"productos">, "id" | "nombre" | "precio" | "foto_url" | "modo" | "stock" | "unidad" | "semaforo" | "actualizado_en"> & {
   comercio: { nombre: string };
 };
 
@@ -27,7 +27,7 @@ export function VistosRecientes() {
     const lista = clave.split(",").map(Number);
     supabaseNavegador()
       .from("productos")
-      .select("id, nombre, precio, foto_url, modo, stock, semaforo, actualizado_en, comercio:comercios!inner(nombre, aprobado)")
+      .select("id, nombre, precio, foto_url, modo, stock, unidad, semaforo, actualizado_en, comercio:comercios!inner(nombre, aprobado)")
       .in("id", lista)
       .eq("activo", true)
       .eq("comercio.aprobado", true)

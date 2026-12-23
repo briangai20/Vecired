@@ -9,6 +9,7 @@ import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
 import { AnotarPerdida } from "./anotar";
+import { textoCantidad } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Roturas y pérdidas" };
 
@@ -30,11 +31,11 @@ export default async function PaginaPerdidas() {
 
   const supabase = await supabaseServidor();
   const [{ data: productos }, { data: filas }] = await Promise.all([
-    paginado((d, h) => supabase.from("productos").select("id, nombre, marca, medida, color, codigo, stock, modo, ubicacion").eq("comercio_id", a.comercio.id).order("nombre").range(d, h)),
+    paginado((d, h) => supabase.from("productos").select("id, nombre, marca, medida, color, codigo, stock, unidad, modo, ubicacion").eq("comercio_id", a.comercio.id).order("nombre").range(d, h)),
     paginado((d, h) =>
       supabase
         .from("perdidas")
-        .select("id, producto_id, producto_nombre, cantidad, tipo, costo_unitario, precio_unitario, nota, creada_en")
+        .select("id, producto_id, producto_nombre, cantidad, unidad, tipo, costo_unitario, precio_unitario, nota, creada_en")
         .eq("comercio_id", a.comercio.id)
         .gte("creada_en", mesAnterior)
         .order("creada_en", { ascending: false })
@@ -45,6 +46,7 @@ export default async function PaginaPerdidas() {
     producto: f.producto_nombre,
     productoId: f.producto_id,
     cantidad: f.cantidad,
+    unidad: f.unidad,
     tipo: f.tipo,
     costo: f.costo_unitario == null ? null : Number(f.costo_unitario),
     precio: f.precio_unitario == null ? null : Number(f.precio_unitario),
@@ -65,6 +67,7 @@ export default async function PaginaPerdidas() {
             nombre: [p.nombre, p.medida, p.color].filter(Boolean).join(" · "),
             codigo: p.codigo,
             stock: p.stock,
+            unidad: p.unidad,
             exacto: p.modo === "exacto",
             ubicacion: p.ubicacion,
             texto: [p.nombre, p.marca, p.codigo, p.medida, p.color].filter(Boolean).join(" "),
@@ -77,7 +80,7 @@ export default async function PaginaPerdidas() {
             <>
               <p className="mt-2 text-3xl font-black">{plata(r1.total)}</p>
               <p className="text-sm text-(--t-suave)">
-                {r1.unidades} {r1.unidades === 1 ? "unidad perdida" : "unidades perdidas"}
+                Se perdieron {r1.cuanto}
                 {cambio ? ` · ${cambio === "igual" ? "igual que" : `${cambio} frente a`} ${MESES[(mes + 10) % 12]} (${plata(r0.total)})` : ""}
               </p>
               {r1.sinCosto ? (
@@ -91,7 +94,7 @@ export default async function PaginaPerdidas() {
                   <li key={t.tipo}>
                     <div className="flex justify-between gap-2">
                       <span>
-                        <span aria-hidden>{TIPOS_PERDIDA[t.tipo].icono}</span> {TIPOS_PERDIDA[t.tipo].t} <span className="text-(--t-tenue)">· {t.unidades} u.</span>
+                        <span aria-hidden>{TIPOS_PERDIDA[t.tipo].icono}</span> {TIPOS_PERDIDA[t.tipo].t} <span className="text-(--t-tenue)">· {t.cuanto}</span>
                       </span>
                       <b>{plata(t.valor)}</b>
                     </div>
@@ -106,7 +109,7 @@ export default async function PaginaPerdidas() {
                 {r1.masPerdidos.map((p) => (
                   <li key={p.producto} className="flex justify-between gap-2">
                     <span className="min-w-0 break-words">
-                      {p.producto} <span className="text-(--t-tenue)">· {p.unidades} u.</span>
+                      {p.producto} <span className="text-(--t-tenue)">· {p.cuanto}</span>
                     </span>
                     <span className="shrink-0">{plata(p.valor)}</span>
                   </li>
@@ -129,7 +132,7 @@ export default async function PaginaPerdidas() {
               <li key={f.id} className="flex items-start justify-between gap-3 py-2">
                 <span className="min-w-0">
                   <b className="break-words">
-                    −{f.cantidad} {f.producto_nombre}
+                    −{textoCantidad(f.cantidad, f.unidad)} {f.producto_nombre}
                   </b>
                   <span className="block text-xs text-(--t-tenue)">
                     {TIPOS_PERDIDA[f.tipo].icono} {TIPOS_PERDIDA[f.tipo].t} · {fecha(f.creada_en)}

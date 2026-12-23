@@ -1,3 +1,5 @@
+import { redondear3, textoCantidad, vaSuelto } from "./peso";
+
 // "Ya lo pedí": el pedido mandado a un proveedor queda anotado en la base
 // (tabla pedidos_proveedor, supabase/40_pedidos_proveedor.sql) hasta que se
 // carga una compra de ese proveedor, para no pedir dos veces lo mismo. Lo ve
@@ -30,17 +32,17 @@ export function cuandoPedido(en: string, ahora = new Date()) {
 }
 
 // Un producto del pedido, con el nombre ya puesto.
-export type ItemPedido = { id: number; nombre: string; n: number };
-export type Diferencia = { id: number; nombre: string; pedido: number; llego: number };
+export type ItemPedido = { id: number; nombre: string; n: number; unidad?: string };
+export type Diferencia = { id: number; nombre: string; pedido: number; llego: number; unidad?: string };
 
 // Lo que llegó en la compra comparado con lo pedido: lo que no vino, lo que
 // vino de menos, de más y lo que no estaba en el pedido.
-export function compararPedido(pedido: ItemPedido[], llegaron: { producto_id?: number | null; nombre: string; cantidad: number }[]) {
-  const llego = new Map<number, { nombre: string; n: number }>();
+export function compararPedido(pedido: ItemPedido[], llegaron: { producto_id?: number | null; nombre: string; cantidad: number; unidad?: string }[]) {
+  const llego = new Map<number, { nombre: string; n: number; unidad?: string }>();
   for (const i of llegaron) {
     if (!i.producto_id) continue;
     const ya = llego.get(i.producto_id);
-    llego.set(i.producto_id, { nombre: i.nombre, n: (ya?.n ?? 0) + i.cantidad });
+    llego.set(i.producto_id, { nombre: i.nombre, n: redondear3((ya?.n ?? 0) + i.cantidad), unidad: i.unidad });
   }
   const pedidos = new Set(pedido.map((p) => p.id));
   const faltan: Diferencia[] = [];
@@ -48,12 +50,12 @@ export function compararPedido(pedido: ItemPedido[], llegaron: { producto_id?: n
   const mas: Diferencia[] = [];
   for (const p of pedido) {
     const l = llego.get(p.id)?.n ?? 0;
-    const d = { id: p.id, nombre: p.nombre, pedido: p.n, llego: l };
+    const d = { id: p.id, nombre: p.nombre, pedido: p.n, llego: l, unidad: llego.get(p.id)?.unidad ?? p.unidad };
     if (l <= 0) faltan.push(d);
     else if (l < p.n) menos.push(d);
     else if (l > p.n) mas.push(d);
   }
-  const fuera = [...llego].filter(([id]) => !pedidos.has(id)).map(([id, l]) => ({ id, nombre: l.nombre, pedido: 0, llego: l.n }));
+  const fuera = [...llego].filter(([id]) => !pedidos.has(id)).map(([id, l]) => ({ id, nombre: l.nombre, pedido: 0, llego: l.n, unidad: l.unidad }));
   return { faltan, menos, mas, fuera, completo: !faltan.length && !menos.length };
 }
 
@@ -70,7 +72,9 @@ export function costoPedido(items: { n: number; costo?: number | null }[]) {
 
 // El texto de una diferencia: "Hilo: pediste 6, llegaron 4".
 export function textoDiferencia(d: Diferencia) {
-  if (!d.pedido) return `${d.nombre}: llegaron ${d.llego} sin estar en el pedido`;
-  if (!d.llego) return `${d.nombre}: pediste ${d.pedido}, no llegó`;
-  return `${d.nombre}: pediste ${d.pedido}, ${d.llego === 1 ? "llegó 1" : `llegaron ${d.llego}`}`;
+  const pedido = textoCantidad(d.pedido, d.unidad);
+  const llego = textoCantidad(d.llego, d.unidad);
+  if (!d.pedido) return `${d.nombre}: llegaron ${llego} sin estar en el pedido`;
+  if (!d.llego) return `${d.nombre}: pediste ${pedido}, no llegó`;
+  return `${d.nombre}: pediste ${pedido}, ${d.llego === 1 && !vaSuelto(d.unidad) ? "llegó 1" : `llegaron ${llego}`}`;
 }

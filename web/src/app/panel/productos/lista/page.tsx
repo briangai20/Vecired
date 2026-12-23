@@ -29,7 +29,7 @@ export default async function PaginaListaPrecios() {
     paginado((d, h) =>
       supabase
         .from("productos")
-        .select("id, nombre, precio, marca, medida, grupo, codigo, proveedor_id, modo, stock, semaforo")
+        .select("id, nombre, precio, unidad, marca, medida, grupo, codigo, proveedor_id, modo, stock, semaforo")
         .eq("comercio_id", c)
         .eq("activo", true)
         .not("precio", "is", null)
@@ -78,6 +78,7 @@ export default async function PaginaListaPrecios() {
           id: p.id,
           nombre: p.nombre,
           precio: Number(p.precio),
+          unidad: p.unidad,
           marca: p.marca ?? "",
           medida: p.medida ?? "",
           grupo: p.grupo ?? "",

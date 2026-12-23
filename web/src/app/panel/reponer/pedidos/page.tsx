@@ -9,6 +9,7 @@ import { nombresProductos } from "@/lib/panel/consultas";
 import { compararPedido, cuandoPedido, pedidoVigente } from "@/lib/panel/pedidos";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { redondear3, sumarCantidades, textoCantidad } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Historial de pedidos" };
 
@@ -33,7 +34,7 @@ export default async function PaginaPedidos() {
   const ps = pedidos ?? [];
   const compraIds = ps.map((p) => p.compra_id).filter((x): x is number => x != null);
   const { data: compras } = compraIds.length
-    ? await supabase.from("compras").select("id, total, total_factura, compra_items(producto_id, nombre, cantidad)").eq("comercio_id", a.comercio.id).in("id", compraIds)
+    ? await supabase.from("compras").select("id, total, total_factura, compra_items(producto_id, nombre, cantidad, unidad)").eq("comercio_id", a.comercio.id).in("id", compraIds)
     : { data: [] };
   const nombres = await nombresProductos(
     supabase,
@@ -55,13 +56,12 @@ export default async function PaginaPedidos() {
       {ps.length ? (
         <VerMas como="div" inicial={20} className="grid items-start gap-3 lg:grid-cols-2">
           {ps.map((p) => {
-            const items = Object.entries(p.items).map(([id, n]) => ({ id: Number(id), nombre: nombres.get(Number(id)) ?? "Producto borrado", n: Number(n) }));
+            const items = Object.entries(p.items).map(([id, n]) => ({ id: Number(id), nombre: "Producto borrado", unidad: "unidad", ...nombres.get(Number(id)), n: Number(n) }));
             const compra = p.compra_id ? compraDe.get(p.compra_id) : undefined;
             const comp = compra ? compararPedido(items, compra.compra_items) : null;
             const llego = new Map<number, number>();
-            for (const i of compra?.compra_items ?? []) if (i.producto_id) llego.set(i.producto_id, (llego.get(i.producto_id) ?? 0) + i.cantidad);
+            for (const i of compra?.compra_items ?? []) if (i.producto_id) llego.set(i.producto_id, redondear3((llego.get(i.producto_id) ?? 0) + i.cantidad));
             const sinLlegar = p.estado === "vencido" || (p.estado === "pedido" && !pedidoVigente({ en: p.creado_en, items: p.items }, null));
-            const unidades = items.reduce((t, i) => t + i.n, 0);
             return (
               <details key={p.id} className="caja group p-4">
                 <summary className="cursor-pointer list-none">
@@ -69,7 +69,7 @@ export default async function PaginaPedidos() {
                     <div className="min-w-0">
                       <p className="truncate font-bold">{p.proveedor_id ? (proveedorDe.get(p.proveedor_id) ?? "Proveedor borrado") : "Sin proveedor"}</p>
                       <p className="text-xs text-marino/60">
-                        Pedido {cuandoPedido(p.creado_en)} · {items.length} {items.length === 1 ? "producto" : "productos"} ({unidades} u.)
+                        Pedido {cuandoPedido(p.creado_en)} · {items.length} {items.length === 1 ? "producto" : "productos"} ({sumarCantidades(items.map((i) => ({ cantidad: i.n, unidad: i.unidad })))})
                         <span className="ml-1 text-[#c2410c] group-open:hidden">· Ver</span>
                       </p>
                     </div>
@@ -108,8 +108,8 @@ export default async function PaginaPedidos() {
                       return (
                         <tr key={i.id} className={compra && l < i.n ? "text-[#9a3412]" : ""}>
                           <td className="py-1 pr-2">{i.nombre}</td>
-                          <td className="py-1 text-right">{i.n}</td>
-                          {compra ? <td className="py-1 text-right font-semibold">{l < i.n ? `${l} (faltan ${i.n - l})` : l}</td> : null}
+                          <td className="py-1 text-right">{textoCantidad(i.n, i.unidad)}</td>
+                          {compra ? <td className="py-1 text-right font-semibold">{l < i.n ? `${textoCantidad(l, i.unidad)} (faltan ${textoCantidad(i.n - l, i.unidad)})` : textoCantidad(l, i.unidad)}</td> : null}
                         </tr>
                       );
                     })}
@@ -117,7 +117,7 @@ export default async function PaginaPedidos() {
                       <tr key={`f${d.id}`} className="text-marino/60">
                         <td className="py-1 pr-2">{d.nombre} (no estaba en el pedido)</td>
                         <td className="py-1 text-right">—</td>
-                        <td className="py-1 text-right font-semibold">{d.llego}</td>
+                        <td className="py-1 text-right font-semibold">{textoCantidad(d.llego, d.unidad)}</td>
                       </tr>
                     ))}
                   </tbody>

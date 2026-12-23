@@ -3,6 +3,7 @@
 import { useConCodigo } from "@/components/panel/codigo";
 import { useState, useTransition } from "react";
 import { plataExacta } from "@/lib/formato";
+import { porUnidad, sumarCantidades, textoCantidad } from "@/lib/panel/peso";
 import { compararPedido, cuandoPedido, textoDiferencia, type ItemPedido } from "@/lib/panel/pedidos";
 import { FACTURA_VACIA, nombreComprobante, nombrePago, tieneFactura, type DatosFactura } from "@/lib/panel/factura";
 import { guardarFactura } from "../gestion-acciones";
@@ -25,7 +26,7 @@ export type Compra = {
   pago: string | null;
   vence_pago: string | null;
   nota: string | null;
-  items: { producto_id?: number | null; nombre: string; cantidad: number; costo_unitario: number }[];
+  items: { producto_id?: number | null; nombre: string; cantidad: number; unidad?: string; costo_unitario: number }[];
 };
 
 const fechaCorta = (f: string) => new Date(f).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "short" });
@@ -46,7 +47,6 @@ export function DetalleCompra({
 }) {
   const [editando, setEditando] = useState(false);
   const comparado = pedido ? compararPedido(pedido.items, c.items) : null;
-  const unidades = c.items.reduce((t, i) => t + i.cantidad, 0);
   const titulo = [nombreComprobante(c.comprobante), c.numero].filter(Boolean).join(" ");
   return (
     <details className="group py-2 text-sm">
@@ -56,7 +56,7 @@ export function DetalleCompra({
           <span className="shrink-0 font-bold">{plataExacta(Number(c.total_factura ?? c.total))}</span>
         </div>
         <p className="text-xs text-marino/60">
-          {fechaCorta(c.creada_en)} · {unidades} {unidades === 1 ? "unidad" : "unidades"}
+          {fechaCorta(c.creada_en)} · {sumarCantidades(c.items)}
           {mostrarProveedor && titulo ? ` · ${titulo}` : ""}
           {c.remito ? ` · remito ${c.remito}` : ""}
           {comparado ? (
@@ -112,9 +112,9 @@ export function DetalleCompra({
                 {c.items.map((i, k) => (
                   <tr key={k}>
                     <td className="py-1 pr-2">{i.nombre}</td>
-                    <td className="py-1 text-right">{i.cantidad}</td>
-                    <td className="py-1 text-right">{plataExacta(Number(i.costo_unitario))}</td>
-                    <td className="py-1 text-right font-semibold">{plataExacta(i.cantidad * Number(i.costo_unitario))}</td>
+                    <td className="py-1 text-right whitespace-nowrap">{textoCantidad(i.cantidad, i.unidad)}</td>
+                    <td className="py-1 text-right">{plataExacta(Number(i.costo_unitario)) + porUnidad(i.unidad)}</td>
+                    <td className="py-1 text-right font-semibold">{plataExacta(Math.round(i.cantidad * Number(i.costo_unitario) * 100) / 100)}</td>
                   </tr>
                 ))}
               </tbody>

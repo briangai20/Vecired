@@ -13,6 +13,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
 import { borrarVencimiento, retirarVencimiento } from "../gestion-acciones";
 import { NuevoVencimiento } from "./nuevo";
+import { sumarCantidades, textoCantidad, unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Vencimientos" };
 
@@ -37,14 +38,14 @@ export default async function PaginaVencimientos() {
     paginado((d, h) =>
       supabase
         .from("vencimientos")
-        .select("id, vence, cantidad, nota, compra_id, producto:productos(id, nombre, stock, modo)")
+        .select("id, vence, cantidad, nota, compra_id, producto:productos(id, nombre, stock, unidad, modo)")
         .eq("comercio_id", a.comercio.id)
         .is("retirado_en", null)
         .order("vence")
         .order("id")
         .range(d, h),
     ),
-    paginado((d, h) => supabase.from("productos").select("id, nombre, codigo").eq("comercio_id", a.comercio.id).eq("activo", true).order("nombre").range(d, h)),
+    paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, unidad").eq("comercio_id", a.comercio.id).eq("activo", true).order("nombre").range(d, h)),
   ]);
   const filas = (pendientes ?? []).filter((v) => v.producto).map((v) => ({ ...v, estado: estadoVencimiento(v.vence, hoy) }));
   const verCompras = estadoSeccion(a, SECCIONES.find((s) => s.id === "compras")!) === "ok";
@@ -79,7 +80,8 @@ export default async function PaginaVencimientos() {
                       {items.map((v) => {
                         const p = v.producto!;
                         const stock = p.modo === "exacto" ? (p.stock ?? 0) : null;
-                        const tirar = Math.max(1, Math.min(v.cantidad ?? stock ?? 1, stock ?? 99999));
+                        const minimo = vaSuelto(p.unidad) ? 0.001 : 1;
+                        const tirar = Math.max(minimo, Math.min(v.cantidad ?? stock ?? 1, stock ?? 99999));
                         return (
                           <li key={v.id} className="py-3 text-sm">
                             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
@@ -88,8 +90,8 @@ export default async function PaginaVencimientos() {
                             </div>
                             <p className="text-xs text-marino/60">
                               {v.vence.slice(8, 10)}/{v.vence.slice(5, 7)}/{v.vence.slice(0, 4)}
-                              {v.cantidad ? ` · ${v.cantidad} ${v.cantidad === 1 ? "unidad" : "unidades"} de esta tanda` : ""}
-                              {stock != null ? ` · hay ${stock} en stock` : ""}
+                              {v.cantidad ? ` · ${sumarCantidades([{ cantidad: v.cantidad, unidad: p.unidad }])} de esta tanda` : ""}
+                              {stock != null ? ` · hay ${textoCantidad(stock, p.unidad)} en stock` : ""}
                               {v.compra_id ? " · de una compra" : ""}
                               {v.nota ? ` · ${v.nota}` : ""}
                             </p>
@@ -108,7 +110,8 @@ export default async function PaginaVencimientos() {
                                     <input type="hidden" name="tirar" value="1" />
                                     <label className="flex items-center gap-1.5">
                                       Bajar del stock
-                                      <input name="cantidad" type="number" min={1} max={stock} defaultValue={tirar} required className="campo w-20 py-1" />
+                                      <input name="cantidad" type="number" min={minimo} step={minimo} max={stock} defaultValue={tirar} required className="campo w-20 py-1" />
+                                      {vaSuelto(p.unidad) ? UNIDADES[unidadDe(p.unidad)].sufijo : null}
                                     </label>
                                     <BotonEnviar enviando="…" className="rounded-lg bg-[#c92a2a] px-2.5 py-1.5 font-semibold text-white hover:bg-[#a61e1e]">
                                       Confirmar

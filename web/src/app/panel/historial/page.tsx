@@ -17,7 +17,7 @@ export default async function PaginaHistorial() {
   const supabase = await supabaseServidor();
   const { data } = await supabase
     .from("stock_movimientos")
-    .select("id, producto_nombre, cantidad, stock_resultante, motivo, autor_id, creado_en")
+    .select("id, producto_nombre, cantidad, unidad, stock_resultante, motivo, autor_id, creado_en")
     .eq("comercio_id", a.comercio.id)
     .order("creado_en", { ascending: false })
     .limit(300);
@@ -34,6 +34,7 @@ export default async function PaginaHistorial() {
               fecha: fecha(m.creado_en),
               producto: m.producto_nombre,
               cantidad: m.cantidad,
+              unidad: m.unidad,
               quedo: m.stock_resultante,
               motivo: m.motivo,
               quien: !m.autor_id ? "Automático" : m.autor_id === a.usuario.id ? "Vos" : "Un vecino",

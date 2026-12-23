@@ -1,5 +1,6 @@
 import writeXlsxFile, { type Cell, type Row, type Sheet } from "write-excel-file/node";
 import { nombreMedio } from "@/lib/panel/gestion";
+import { unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
 import type { supabaseServidor } from "@/lib/supabase/servidor";
 import { todas } from "@/lib/supabase/todas";
 
@@ -19,6 +20,10 @@ const fecha = (iso: string | null): Cell => (iso ? { value: enAR(iso), type: Dat
 const plata = (n: number | null | undefined): Cell => (n == null ? null : { value: Number(n), type: Number, format: PLATA });
 const num = (n: number | null | undefined): Cell => (n == null ? null : { value: Number(n), type: Number });
 const txt = (s: string | null | undefined): Cell => (s ? { value: s, type: String } : null);
+
+// "Queso (por kilo)": la cantidad de ese renglón son kilos.
+const nombreDe = (i: { nombre: string; unidad: string }) => txt(vaSuelto(i.unidad) ? `${i.nombre} (${UNIDADES[unidadDe(i.unidad)].t.toLowerCase()})` : i.nombre);
+const centavos = (n: number) => Math.round(n * 100) / 100;
 
 // "2026-11" → el mes entero en hora de Argentina.
 export function rangoMes(mes: string) {
@@ -48,7 +53,7 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
     todas((d, h) =>
       supabase
         .from("ventas")
-        .select("id, numero, total, medio_pago, creada_en, anulada_en, cliente:clientes(nombre), venta_items(nombre, cantidad, precio_unitario)")
+        .select("id, numero, total, medio_pago, creada_en, anulada_en, cliente:clientes(nombre), venta_items(nombre, cantidad, unidad, precio_unitario)")
         .eq("comercio_id", c)
         .gte("creada_en", desde)
         .lt("creada_en", hasta)
@@ -70,7 +75,7 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
     todas((d, h) =>
       supabase
         .from("compras")
-        .select("id, remito, total, creada_en, proveedor:proveedores(nombre), compra_items(nombre, cantidad, costo_unitario)")
+        .select("id, remito, total, creada_en, proveedor:proveedores(nombre), compra_items(nombre, cantidad, unidad, costo_unitario)")
         .eq("comercio_id", c)
         .gte("creada_en", desde)
         .lt("creada_en", hasta)
@@ -101,7 +106,7 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
     todas((d, h) =>
       supabase
         .from("devoluciones")
-        .select("id, total, medio_pago, motivo, creada_en, venta:ventas(numero), devolucion_items(nombre, cantidad, precio_unitario, al_stock)")
+        .select("id, total, medio_pago, motivo, creada_en, venta:ventas(numero), devolucion_items(nombre, cantidad, unidad, precio_unitario, al_stock)")
         .eq("comercio_id", c)
         .gte("creada_en", desde)
         .lt("creada_en", hasta)
@@ -169,10 +174,10 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
         v.venta_items.map((i): Row => [
           num(v.numero),
           fecha(v.creada_en),
-          txt(i.nombre),
+          nombreDe(i),
           num(i.cantidad),
           plata(i.precio_unitario),
-          plata(Number(i.cantidad) * Number(i.precio_unitario)),
+          plata(centavos(Number(i.cantidad) * Number(i.precio_unitario))),
           txt(v.anulada_en ? "Anulada" : "Válida"),
         ]),
       ),
@@ -185,10 +190,10 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
         x.devolucion_items.map((i): Row => [
           fecha(x.creada_en),
           num(x.venta?.numero ?? null),
-          txt(i.nombre),
+          nombreDe(i),
           num(i.cantidad),
           plata(i.precio_unitario),
-          plata(Number(i.cantidad) * Number(i.precio_unitario)),
+          plata(centavos(Number(i.cantidad) * Number(i.precio_unitario))),
           txt(i.al_stock ? "Sí" : "No"),
           txt(x.medio_pago === "cuenta" ? "Cuenta del cliente" : nombreMedio(x.medio_pago)),
           txt(x.motivo),
@@ -221,10 +226,10 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
           fecha(x.creada_en),
           txt(x.proveedor?.nombre ?? "Sin proveedor"),
           txt(x.remito),
-          txt(i.nombre),
+          nombreDe(i),
           num(i.cantidad),
           plata(i.costo_unitario),
-          plata(Number(i.cantidad) * Number(i.costo_unitario)),
+          plata(centavos(Number(i.cantidad) * Number(i.costo_unitario))),
         ]),
       ),
       [9, 18, 22, 18, 36, 10, 15, 14],

@@ -9,6 +9,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
 import { NuevoPase } from "./pasar";
 import { TarjetaPase, type PaseVista } from "./tarjeta";
+import { sumarCantidades, textoCantidad } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Pases entre sucursales" };
 
@@ -28,7 +29,7 @@ export default async function PaginaPases() {
   const c = a.comercio.id;
   const [{ data: otras }, { data: productos }, { data: pases }] = await Promise.all([
     supabase.rpc("otras_sucursales", { p_local: c }),
-    paginado((d, h) => supabase.from("productos").select("id, nombre, marca, medida, color, codigo, stock, modo, ubicacion").eq("comercio_id", c).eq("activo", true).order("nombre").range(d, h)),
+    paginado((d, h) => supabase.from("productos").select("id, nombre, marca, medida, color, codigo, stock, unidad, modo, ubicacion").eq("comercio_id", c).eq("activo", true).order("nombre").range(d, h)),
     supabase.from("pases").select("*").or(`origen_id.eq.${c},destino_id.eq.${c}`).order("creado_en", { ascending: false }).limit(80),
   ]);
   // Lo que tiene cada otra sucursal (solo para ver y pedir).
@@ -44,6 +45,7 @@ export default async function PaginaPases() {
               nombre: [p.nombre, p.medida, p.color].filter(Boolean).join(" · "),
               codigo: p.codigo,
               stock: p.stock,
+              unidad: p.unidad,
               exacto: p.exacto,
               ubicacion: null,
               texto: [p.nombre, p.marca, p.codigo, p.medida, p.color].filter(Boolean).join(" "),
@@ -58,6 +60,7 @@ export default async function PaginaPases() {
     nombre: [p.nombre, p.medida, p.color].filter(Boolean).join(" · "),
     codigo: p.codigo,
     stock: p.stock,
+    unidad: p.unidad,
     exacto: p.modo === "exacto",
     ubicacion: p.ubicacion,
     texto: [p.nombre, p.marca, p.codigo, p.medida, p.color].filter(Boolean).join(" "),
@@ -157,13 +160,13 @@ function Historial({ pases }: { pases: (PaseVista & { salio: boolean; estado: ke
             <div className="flex items-start justify-between gap-2">
               <b className="min-w-0 break-words">{p.salio ? `→ A ${p.otra}` : `← De ${p.otra}`}</b>
               <span className={`shrink-0 text-xs font-semibold ${p.estado === "recibido" ? (p.salio ? "text-[#b42318]" : "text-[#15803d]") : "text-(--t-tenue)"}`}>
-                {p.estado === "recibido" ? `${p.salio ? "−" : "+"}${p.unidades} u.` : ESTADOS[p.estado]}
+                {p.estado === "recibido" ? `${p.salio ? "−" : "+"}${sumarCantidades(p.items)}` : ESTADOS[p.estado]}
               </span>
             </div>
             <p className="text-xs text-(--t-suave)">
               {p.items
                 .slice(0, 4)
-                .map((i) => `${i.cantidad} ${i.nombre}`)
+                .map((i) => `${textoCantidad(i.cantidad, i.unidad)} ${i.nombre}`)
                 .join(", ")}
               {p.items.length > 4 ? ` y ${p.items.length - 4} más` : ""}
             </p>

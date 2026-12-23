@@ -14,7 +14,7 @@ export type Oferta = {
   precio_oferta: number | null;
   promo: PromoOferta | null;
   comercio: { id: number; nombre: string };
-  producto: { id: number; nombre: string; precio: number | null; foto_url: string | null } | null;
+  producto: { id: number; nombre: string; unidad: string; precio: number | null; foto_url: string | null } | null;
 };
 
 // Ofertas vigentes de comercios publicados (las reglas de la base ya filtran
@@ -24,7 +24,7 @@ export async function ofertasVigentes(db: Db, { limite = 30, comercio, comercios
   await connection();
   let q = db
     .from("ofertas")
-    .select("id, hasta, titulo, imagen_url, precio_oferta, promo, lleva, paga, porcentaje, comercio:comercios!inner(id, nombre, aprobado), producto:productos!ofertas_producto_id_fkey(id, nombre, precio, foto_url, activo)")
+    .select("id, hasta, titulo, imagen_url, precio_oferta, promo, lleva, paga, porcentaje, comercio:comercios!inner(id, nombre, aprobado), producto:productos!ofertas_producto_id_fkey(id, nombre, precio, unidad, foto_url, activo)")
     .eq("comercio.aprobado", true)
     .gte("hasta", fechaAR(new Date()))
     .order("creada_en", { ascending: false })
@@ -46,7 +46,7 @@ export async function ofertasVigentes(db: Db, { limite = 30, comercio, comercios
       precio_oferta: o.precio_oferta,
       promo: o.promo ? { promo: o.promo, lleva: o.lleva, paga: o.paga, porcentaje: o.porcentaje } : null,
       comercio: { id: o.comercio.id, nombre: o.comercio.nombre },
-      producto: o.producto ? { id: o.producto.id, nombre: o.producto.nombre, precio: o.producto.precio, foto_url: o.producto.foto_url } : null,
+      producto: o.producto ? { id: o.producto.id, nombre: o.producto.nombre, unidad: o.producto.unidad, precio: o.producto.precio, foto_url: o.producto.foto_url } : null,
     }));
 }
 

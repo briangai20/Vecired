@@ -24,6 +24,12 @@ describe("devoluciones", () => {
     expect(totalADevolver(items, { 1: 5 }, new Map([[1, 1]]))).toBe(100);
     expect(totalADevolver(items, { 1: -2, 2: 0.7 })).toBe(0);
   });
+  it("por peso devuelve una parte", () => {
+    const queso = [{ id: 9, cantidad: 0.5, precio_unitario: 12345, unidad: "kg" }];
+    const quedan = quedanPorDevolver(queso, [{ venta_item_id: 9, cantidad: 0.265 }]);
+    expect(quedan.get(9)).toBe(0.235);
+    expect(totalADevolver(queso, { 9: 0.5 }, quedan)).toBe(2901.08);
+  });
 
   it("lo fiado vuelve a la cuenta; sin cliente no hay cuenta; primero el medio con que pagó", () => {
     expect(mediosDevolucion({ medio_pago: "fiado", cliente: true })).toEqual(["cuenta"]);

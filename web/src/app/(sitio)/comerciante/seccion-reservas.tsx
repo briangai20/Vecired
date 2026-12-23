@@ -12,6 +12,7 @@ import { cambiarReserva, marcarNoVino, ofrecerAlternativas } from "./acciones";
 import { CancelarReprogramada } from "./cancelar-reprogramada";
 import { BotonesReserva, ConfirmarRetiro, EstadoReserva, ReservaEnVivo, SiEstado } from "./reserva-en-vivo";
 import { SelectorProductos } from "./selector-productos";
+import { vaSuelto } from "@/lib/panel/peso";
 
 export const ESTADOS: Record<Enum<"estado_reserva">, string> = {
   pendiente: "Para responder",
@@ -66,7 +67,7 @@ export async function SeccionReservas({ comercio, usuarioId, conTitulo = true }:
   const opciones = (productoId: number | null, cantidad: number) => {
     const original = (productos ?? []).find((p) => p.id === productoId);
     return (productos ?? [])
-      .filter((p) => p.activo && p.id !== productoId)
+      .filter((p) => p.activo && !vaSuelto(p.unidad) && p.id !== productoId)
       .filter((p) => {
         const d = disponibilidad(p, ahora);
         return d.sePuede && (p.modo !== "exacto" || (p.stock ?? 0) >= cantidad);

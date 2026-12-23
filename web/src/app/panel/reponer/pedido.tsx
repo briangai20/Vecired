@@ -10,11 +10,13 @@ import { plataExacta } from "@/lib/formato";
 import { costoPedido, cuandoPedido, pedidoVigente, type PedidoAnotado } from "@/lib/panel/pedidos";
 import { anotarPedido, desmarcarPedido } from "../gestion-acciones";
 import { ElegirProveedor, type Proveedor } from "./elegir-proveedor";
+import { ajustar, cantidadDe, textoCantidad, unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
 
 export type ItemPedido = {
   id: number;
   nombre: string;
   codigo: string | null;
+  unidad: string;
   stock: number;
   minimo: number | null;
   activo: boolean;
@@ -72,11 +74,11 @@ export function PedidoProveedor({
   const [verTexto, setVerTexto] = useState(false);
   const [copiado, setCopiado] = useState(false);
 
-  const elegidos = items.filter((p) => !fuera.has(p.id) && Number(cant[p.id]) > 0).map((p) => ({ ...p, n: Math.round(Number(cant[p.id])) }));
+  const elegidos = items.filter((p) => !fuera.has(p.id) && Number(cant[p.id]) > 0).map((p) => ({ ...p, n: ajustar(Number(cant[p.id]), p.unidad) }));
   const estimado = costoPedido(elegidos);
   const texto =
     `Hola${proveedor?.contacto ? ` ${proveedor.contacto}` : ""}, te paso el pedido de ${comercio}:\n` +
-    elegidos.map((p) => `• ${p.n} × ${p.nombre}${p.codigo ? ` (${p.codigo})` : ""}`).join("\n") +
+    elegidos.map((p) => `• ${cantidadDe(p.n, p.unidad, p.nombre)}${p.codigo ? ` (${p.codigo})` : ""}`).join("\n") +
     (nota.trim() ? `\n${nota.trim()}` : "") +
     "\n¡Gracias!";
   const llego = `/panel/compras?${new URLSearchParams({
@@ -183,9 +185,9 @@ export function PedidoProveedor({
               <div className="min-w-0 flex-1">
                 <p className={`truncate font-semibold ${sale ? "" : "line-through"}`}>{p.nombre}</p>
                 <p className="text-xs text-marino/60">
-                  {p.stock <= 0 ? <b className="text-[#c92a2a]">Sin stock</b> : `Quedan ${p.stock}`} · {p.minimo != null ? `mínimo ${p.minimo}` : "sin mínimo"}
+                  {p.stock <= 0 ? <b className="text-[#c92a2a]">Sin stock</b> : `Quedan ${textoCantidad(p.stock, p.unidad)}`} · {p.minimo != null ? `mínimo ${textoCantidad(p.minimo, p.unidad)}` : "sin mínimo"}
                   {p.activo ? "" : " · oculto en la web"}
-                  {pedido?.items[p.id] ? <b className="text-[#15803d]"> · pedido: {pedido.items[p.id]}</b> : null}
+                  {pedido?.items[p.id] ? <b className="text-[#15803d]"> · pedido: {textoCantidad(pedido.items[p.id], p.unidad)}</b> : null}
                 </p>
                 {p.ritmo || p.seTermina ? (
                   <p className="text-xs text-marino/60">
@@ -202,8 +204,9 @@ export function PedidoProveedor({
                 Pedir
                 <input
                   type="number"
-                  inputMode="numeric"
-                  min={1}
+                  inputMode={vaSuelto(p.unidad) ? "decimal" : "numeric"}
+                  step={vaSuelto(p.unidad) ? 0.5 : 1}
+                  min={vaSuelto(p.unidad) ? 0.5 : 1}
                   max={99999}
                   value={cant[p.id] ?? ""}
                   disabled={!sale}
@@ -211,6 +214,7 @@ export function PedidoProveedor({
                   aria-label={`Cuánto pedir de ${p.nombre}`}
                   className="campo w-16 px-2 py-1 text-center text-base font-bold"
                 />
+                {vaSuelto(p.unidad) ? UNIDADES[unidadDe(p.unidad)].sufijo : null}
               </label>
             </li>
           );
@@ -234,7 +238,7 @@ export function PedidoProveedor({
                 <li key={p.id}>
                   <button type="button" onClick={() => sumar(p)} className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-marino/5">
                     <span className="min-w-0 flex-1 truncate font-semibold">{p.nombre}</span>
-                    <span className="shrink-0 text-xs text-marino/60">quedan {p.stock}</span>
+                    <span className="shrink-0 text-xs text-marino/60">quedan {textoCantidad(p.stock, p.unidad)}</span>
                   </button>
                 </li>
               ))

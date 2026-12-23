@@ -38,7 +38,7 @@ export async function crearCobroQR(comercioId: number, monto: number, detalle: D
     .single();
   if (error || !cobro) return { error: "No pudimos preparar el cobro. Probá de nuevo." };
   try {
-    const cant = detalle.items.reduce((t, i) => t + i.cantidad, 0);
+    const cant = detalle.items.reduce((t, i) => t + (Number.isInteger(i.cantidad) ? i.cantidad : 1), 0);
     const o = await crearOrdenQR(await comercioParaMP(a.comercio), total, referencia, `${a.comercio.nombre}: ${cant} ${cant === 1 ? "producto" : "productos"}`);
     await db.from("mp_cobros").update({ orden_id: o.orden }).eq("id", cobro.id);
     return { id: cobro.id, qr: o.qr };

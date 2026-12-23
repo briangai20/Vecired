@@ -4,7 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BotonEnviar } from "@/components/boton-enviar";
 import { Bloqueado, Dato, Encabezado } from "@/components/panel/partes";
-import { fechaAR, plata } from "@/lib/formato";
+import { fechaAR, plata, plataExacta } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { cuentaHasta, cuentaPorDia, cuentaTurno, finDelDia, type DatosTurno } from "@/lib/panel/caja";
 import { MEDIOS, nombreMedio } from "@/lib/panel/gestion";
@@ -17,6 +17,7 @@ import { VerMas } from "@/components/panel/ver-mas";
 import { PanelTurno } from "@/components/gestion/turno";
 import { porCajero, type EstadoTurno } from "@/lib/panel/turnos";
 import { FormCierre, FormMovimiento } from "./formularios";
+import { cantidadDe } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Ventas y caja" };
 
@@ -57,7 +58,7 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
   const [{ data: ventasDia }, { data: ventasTurno }, { data: cobros }, { data: movsCaja }, { data: semana }, { data: cierres }, { data: devueltas }, { data: anuladas }] = await Promise.all([
     supabase
       .from("ventas")
-      .select("id, numero, total, medio_pago, creada_en, anulada_en, absorbido, autor_id, cliente:clientes(nombre), venta_items(nombre, cantidad), devoluciones(total)")
+      .select("id, numero, total, medio_pago, creada_en, anulada_en, absorbido, autor_id, cliente:clientes(nombre), venta_items(nombre, cantidad, unidad), devoluciones(total)")
       .eq("comercio_id", c)
       .gte("creada_en", inicioDia)
       .lt("creada_en", finDia)
@@ -187,15 +188,15 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
                         <span className="font-semibold">
                           N.º {String(v.numero).padStart(5, "0")} · {hora(v.creada_en)}
                         </span>
-                        <span className={`font-bold ${v.anulada_en ? "line-through" : ""}`}>{plata(Number(v.total))}</span>
+                        <span className={`font-bold ${v.anulada_en ? "line-through" : ""}`}>{plataExacta(Number(v.total))}</span>
                       </div>
-                      <p className="line-clamp-2 text-xs text-marino/60">{v.venta_items.map((i) => `${i.cantidad} × ${i.nombre}`).join(", ")}</p>
+                      <p className="line-clamp-2 text-xs text-marino/60">{v.venta_items.map((i) => cantidadDe(i.cantidad, i.unidad, i.nombre)).join(", ")}</p>
                       <p className="text-xs text-marino/50">
                         {v.anulada_en ? "Anulada" : nombreMedio(v.medio_pago)}
                         {v.cliente ? ` · ${v.cliente.nombre}` : ""}
                         {Number(v.absorbido) ? <span className="text-[#b45309]"> · absorbido {plata(Number(v.absorbido))}</span> : null}
                         {esDueno && v.autor_id ? ` · vendió ${nombreDe.get(v.autor_id) ?? "otra cuenta"}` : ""}
-                        {v.devoluciones.length ? <span className="text-[#c92a2a]"> · Devolvieron {plata(v.devoluciones.reduce((t, d) => t + Number(d.total), 0))}</span> : null}
+                        {v.devoluciones.length ? <span className="text-[#c92a2a]"> · Devolvieron {plataExacta(v.devoluciones.reduce((t, d) => t + Number(d.total), 0))}</span> : null}
                       </p>
                     </li>
                   ))}

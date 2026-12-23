@@ -11,7 +11,7 @@ import { ProductoFila, type InicialProducto } from "./producto-fila";
 // Todo lo que se puede editar de un producto: si algo cambia, su formulario se
 // vuelve a armar con los valores nuevos.
 const claveProducto = (p: Tabla<"productos">) =>
-  [p.id, p.actualizado_en, p.nombre, p.precio, p.stock, p.modo, p.semaforo, p.activo, p.marca, p.medida, p.material, p.color, p.grupo, p.codigo, p.descripcion, p.foto_url, (p.fotos ?? []).length].join("|");
+  [p.id, p.actualizado_en, p.nombre, p.precio, p.stock, p.unidad, p.modo, p.semaforo, p.activo, p.marca, p.medida, p.material, p.color, p.grupo, p.codigo, p.descripcion, p.foto_url, (p.fotos ?? []).length].join("|");
 
 // Productos y stock del comercio: cargar (a mano, Excel o fotos), control de
 // stock e historial. La usan el panel de siempre y el panel nuevo.
@@ -24,6 +24,7 @@ export async function SeccionProductos({
   conHistorial = true,
   nuevo = false,
   inicial,
+  conPeso = false,
 }: {
   comercio: { id: number };
   usuarioId: string;
@@ -31,6 +32,7 @@ export async function SeccionProductos({
   conHistorial?: boolean;
   nuevo?: boolean;
   inicial?: InicialProducto;
+  conPeso?: boolean; // usa la venta por peso (Mi gestión)
 }) {
   await connection(); // usa la hora actual: siempre en el momento del pedido
   const supabase = await supabaseServidor();
@@ -40,7 +42,7 @@ export async function SeccionProductos({
     conHistorial
       ? supabase
           .from("stock_movimientos")
-          .select("id, producto_nombre, cantidad, stock_resultante, motivo, autor_id, creado_en")
+          .select("id, producto_nombre, cantidad, unidad, stock_resultante, motivo, autor_id, creado_en")
           .eq("comercio_id", comercio.id)
           .order("creado_en", { ascending: false })
           .limit(300)
@@ -68,7 +70,7 @@ export async function SeccionProductos({
         <details className="mt-4 border-t border-(--t-borde) pt-4" open={!(productos ?? []).length}>
           <summary className="cursor-pointer font-semibold">Cargar o actualizar desde Excel</summary>
           <div className="mt-3">
-            <ImportarProductos comercioId={comercio.id} existentes={(productos ?? []).map((p) => ({ id: p.id, codigo: p.codigo, nombre: p.nombre }))} />
+            <ImportarProductos conPeso={conPeso} comercioId={comercio.id} existentes={(productos ?? []).map((p) => ({ id: p.id, codigo: p.codigo, nombre: p.nombre }))} />
           </div>
         </details>
         {(productos ?? []).length ? (
@@ -91,7 +93,7 @@ export async function SeccionProductos({
         {/* Cada parte se abre al tocar el título, para que la sección no sea larguísima. */}
         <details className="mt-4 scroll-mt-4 border-t border-(--t-borde) pt-4" id="nuevo" open={nuevo || !(productos ?? []).length}>
           <summary className="cursor-pointer font-semibold">➕ Agregar un producto a mano</summary>
-          <ProductoFila comercioId={comercio.id} ahora={ahora} inicial={inicial} />
+          <ProductoFila comercioId={comercio.id} ahora={ahora} inicial={inicial} conPeso={conPeso} />
         </details>
         {(productos ?? []).length ? (
           <details className="mt-4 border-t border-(--t-borde) pt-4" id="stock">
@@ -118,7 +120,7 @@ export async function SeccionProductos({
                 {(productos ?? []).map((p) => (
                   // La clave cambia con los datos guardados: así, al guardar (uno, varios o
                   // en bloque) los campos muestran enseguida lo nuevo, sin recargar.
-                  <ProductoFila key={claveProducto(p)} p={p} comercioId={comercio.id} ahora={ahora} />
+                  <ProductoFila key={claveProducto(p)} p={p} comercioId={comercio.id} ahora={ahora} conPeso={conPeso} />
                 ))}
               </HerramientasProductos>
             </div>
@@ -135,6 +137,7 @@ export async function SeccionProductos({
                   fecha: horaAR(m.creado_en, true),
                   producto: m.producto_nombre,
                   cantidad: m.cantidad,
+                  unidad: m.unidad,
                   quedo: m.stock_resultante,
                   motivo: m.motivo,
                   quien: !m.autor_id ? "Automático" : m.autor_id === usuario.id ? "Vos" : "Un vecino",

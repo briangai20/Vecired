@@ -39,7 +39,7 @@ async function Lista() {
   const { data } = await supabase
     .from("favoritos")
     .select(
-      "id, producto:productos(id, nombre, precio, foto_url, modo, stock, semaforo, actualizado_en, activo, comercio:comercios(nombre, aprobado)), comercio:comercios(id, nombre, rubro, direccion, logo_url, aprobado)",
+      "id, producto:productos(id, nombre, precio, foto_url, modo, stock, unidad, semaforo, actualizado_en, activo, comercio:comercios(nombre, aprobado)), comercio:comercios(id, nombre, rubro, direccion, logo_url, aprobado)",
     )
     .order("creado_en", { ascending: false });
 

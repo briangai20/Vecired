@@ -2,12 +2,13 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { plata } from "@/lib/formato";
+import { plataExacta } from "@/lib/formato";
 import { accesoPanel, puede, usa } from "@/lib/panel/acceso";
 import { mensajeCodigo } from "@/lib/panel/codigos";
 import { limpiarFactura, type DatosFactura } from "@/lib/panel/factura";
 import type { Medio, Momento, RolTarea } from "@/lib/panel/gestion";
 import { DIAS_PEDIDO } from "@/lib/panel/pedidos";
+import { limpiarCantidad, redondear3, sumarCantidades } from "@/lib/panel/peso";
 import type { Permiso } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import type { TablesInsert } from "@/lib/supabase/tipos";
@@ -127,13 +128,13 @@ export async function borrarProveedor(d: FormData) {
 // ---------------------------------------------------------------------
 // Compras: lo que trajo el proveedor suma al stock
 // ---------------------------------------------------------------------
-export type ItemCompra = { producto: number; cantidad: number; costo: number; vence?: string | null };
+export type ItemCompra = { producto: number; cantidad: number; unidad?: string; costo: number; vence?: string | null };
 export async function registrarCompra(proveedor: number | null, remito: string, items: ItemCompra[], factura: Partial<DatosFactura> = {}): Promise<Resultado> {
   const { a, supabase } = await con("productos");
   if (!items.length) return { error: "Sumá al menos un producto." };
   const limpios = items.map((i) => ({
     producto: Math.round(i.producto),
-    cantidad: Math.max(1, Math.min(99999, Math.round(i.cantidad))),
+    cantidad: limpiarCantidad(i.cantidad, 99999),
     costo: Number.isFinite(i.costo) ? Math.max(0, i.costo) : 0,
     // Fecha de vencimiento de esa tanda (opcional): queda en Vencimientos.
     vence: i.vence && /^\d{4}-\d{2}-\d{2}$/.test(i.vence) ? i.vence : null,
@@ -141,10 +142,9 @@ export async function registrarCompra(proveedor: number | null, remito: string, 
   const { error } = await supabase.rpc("registrar_compra", { p_comercio: a.comercio.id, p_proveedor: proveedor, p_remito: remito.slice(0, 40), p_items: limpios, p_factura: limpiarFactura(factura) });
   if (error) return { error: motivo(error, "registrar la compra") };
   refresh();
-  const unidades = limpios.reduce((t, i) => t + i.cantidad, 0);
   const conFecha = limpios.filter((i) => i.vence).length;
   return {
-    ok: `Compra registrada: sumaste ${unidades} ${unidades === 1 ? "unidad" : "unidades"} al stock. La web ya muestra el stock nuevo.${conFecha ? ` Anotamos ${conFecha === 1 ? "1 vencimiento" : `${conFecha} vencimientos`}.` : ""}`,
+    ok: `Compra registrada: sumaste ${sumarCantidades(items)} al stock. La web ya muestra el stock nuevo.${conFecha ? ` Anotamos ${conFecha === 1 ? "1 vencimiento" : `${conFecha} vencimientos`}.` : ""}`,
   };
 }
 
@@ -205,7 +205,7 @@ export async function guardarCambiosReponer(cambios: { id: number; minimo?: numb
   const grupos = new Map<string, { datos: { stock_minimo?: number | null; proveedor_id?: number | null }; ids: number[] }>();
   for (const c of lista) {
     const datos: { stock_minimo?: number | null; proveedor_id?: number | null } = {};
-    if ("minimo" in c) datos.stock_minimo = c.minimo == null || !Number.isFinite(c.minimo) ? null : Math.max(0, Math.min(99999, Math.round(c.minimo)));
+    if ("minimo" in c) datos.stock_minimo = c.minimo == null || !Number.isFinite(c.minimo) ? null : limpiarCantidad(c.minimo, 99999, 0);
     if ("proveedor" in c) datos.proveedor_id = c.proveedor ?? null;
     if (!Object.keys(datos).length) continue;
     const clave = JSON.stringify(datos);
@@ -454,15 +454,15 @@ export type ItemDevolucion = { item: number; cantidad: number; stock: boolean };
 export async function devolverVenta(d: { venta: number; items: ItemDevolucion[]; medio: string; motivo: string }): Promise<Resultado> {
   const { supabase } = await con("vender");
   const items = d.items
-    .filter((i) => Number.isInteger(i.item) && Number.isInteger(i.cantidad) && i.cantidad > 0 && i.cantidad <= 9999)
+    .filter((i) => Number.isInteger(i.item) && Number.isFinite(i.cantidad) && i.cantidad > 0 && i.cantidad <= 9999)
     .slice(0, 200)
-    .map((i) => ({ item: i.item, cantidad: i.cantidad, stock: !!i.stock }));
+    .map((i) => ({ item: i.item, cantidad: limpiarCantidad(i.cantidad, 9999), stock: !!i.stock }));
   if (!Number.isInteger(d.venta) || !items.length) return { error: "Elegí qué productos te devuelven." };
   const { data, error } = await supabase.rpc("devolver_venta", { p_venta: d.venta, p_items: items, p_medio: d.medio, p_motivo: d.motivo.trim().slice(0, 200) || null });
   if (error) return { error: motivo(error, "registrar la devolución") };
   refresh();
   const total = Number(data?.[0]?.total ?? 0);
-  return { ok: total ? `Listo: anotamos la devolución de ${plata(total)}.` : "Listo: anotamos la devolución." };
+  return { ok: total ? `Listo: anotamos la devolución de ${plataExacta(total)}.` : "Listo: anotamos la devolución." };
 }
 
 // ---------------------------------------------------------------------
@@ -475,14 +475,14 @@ export async function agregarVencimiento(_: Resultado, d: FormData): Promise<Res
   const cantidad = num(d, "cantidad");
   if (!Number.isInteger(producto) || producto < 1) return { error: "Elegí el producto." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(vence)) return { error: "Poné la fecha de vencimiento." };
-  if (cantidad != null && (Number.isNaN(cantidad) || cantidad < 1 || cantidad > 99999)) return { error: "La cantidad tiene que ser un número entero, o dejala vacía." };
+  if (cantidad != null && (Number.isNaN(cantidad) || cantidad <= 0 || cantidad > 99999)) return { error: "La cantidad tiene que ser un número mayor a cero, o dejala vacía." };
   const { data, error } = await supabase
     .from("vencimientos")
     .insert({
     comercio_id: a.comercio.id,
     producto_id: producto,
     vence,
-    cantidad: cantidad == null ? null : Math.round(cantidad),
+    cantidad: cantidad == null ? null : limpiarCantidad(cantidad, 99999),
     nota: opc(d, "nota", 120),
     })
     .select("id")
@@ -500,7 +500,7 @@ export async function retirarVencimiento(d: FormData) {
   const { error } = await supabase.rpc("retirar_vencimiento", {
     p_id: Number(d.get("id")),
     p_tirar: tirar,
-    p_cantidad: tirar && cantidad != null && !Number.isNaN(cantidad) ? Math.round(cantidad) : null,
+    p_cantidad: tirar && cantidad != null && !Number.isNaN(cantidad) ? limpiarCantidad(cantidad, 99999) : null,
   });
   if (error) throw new Error(motivo(error, "marcar el vencimiento"));
   refresh();
@@ -523,7 +523,7 @@ export async function anotarPedido(proveedor: number | null, items: Record<numbe
   const { a, supabase } = await con("productos");
   const limpio = Object.fromEntries(
     Object.entries(items)
-      .map(([id, n]) => [Number(id), Math.round(Number(n))] as const)
+      .map(([id, n]) => [Number(id), redondear3(Number(n))] as const)
       .filter(([id, n]) => Number.isInteger(id) && id > 0 && Number.isFinite(n) && n > 0 && n <= 99_999)
       .slice(0, 500)
       .map(([id, n]) => [String(id), n]),
@@ -640,7 +640,7 @@ export async function aplicarConteo(items: { producto: number; cantidad: number 
   }
   const limpios = items
     .filter((i) => Number.isInteger(i.producto) && i.producto > 0 && Number.isFinite(i.cantidad))
-    .map((i) => ({ producto: i.producto, cantidad: Math.max(0, Math.min(999999, Math.round(i.cantidad))) }))
+    .map((i) => ({ producto: i.producto, cantidad: limpiarCantidad(i.cantidad, 999999, 0) }))
     .slice(0, 5000);
   if (!limpios.length) return { error: "Todavía no contaste nada." };
   const { data, error } = await supabase.rpc("aplicar_conteo", { p_comercio: a.comercio.id, p_items: limpios });
@@ -658,9 +658,9 @@ export async function registrarPerdida(producto: number, cantidad: number, tipo:
   } catch (e) {
     return { error: (e as Error).message };
   }
-  const cant = Math.round(Number(cantidad));
+  const cant = redondear3(Number(cantidad));
   if (!Number.isInteger(producto) || producto < 1) return { error: "Elegí el producto." };
-  if (!Number.isFinite(cant) || cant < 1 || cant > 99999) return { error: "Decí cuántas unidades se perdieron." };
+  if (!Number.isFinite(cant) || cant <= 0 || cant > 99999) return { error: "Decí cuánto se perdió." };
   const { data, error } = await supabase.rpc("registrar_perdida", { p_producto: producto, p_cantidad: cant, p_tipo: tipo, p_nota: nota.trim().slice(0, 200) || null });
   if (error) return { error: motivo(error, "anotar la pérdida") };
   refresh();
@@ -672,8 +672,8 @@ export async function registrarPerdida(producto: number, cantidad: number, tipo:
 type Lista = { producto: number; cantidad: number }[];
 const limpiarLista = (items: Lista) =>
   items
-    .filter((i) => Number.isInteger(i.producto) && i.producto > 0 && Number.isFinite(i.cantidad) && i.cantidad >= 1)
-    .map((i) => ({ producto: i.producto, cantidad: Math.min(99999, Math.round(i.cantidad)) }))
+    .filter((i) => Number.isInteger(i.producto) && i.producto > 0 && Number.isFinite(i.cantidad) && i.cantidad > 0)
+    .map((i) => ({ producto: i.producto, cantidad: limpiarCantidad(i.cantidad, 99999) }))
     .slice(0, 500);
 
 async function paso<T>(que: string, hacer: (local: number, supabase: Awaited<ReturnType<typeof supabaseServidor>>) => PromiseLike<{ data: T | null; error: { message: string; code?: string } | null }>): Promise<{ ok?: true; dato?: T; error?: string }> {

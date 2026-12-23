@@ -7,6 +7,7 @@ import { preciosDeOferta } from "@/lib/ofertas";
 import { usuarioActual } from "@/lib/sesion";
 import { supabasePublico } from "@/lib/supabase/publico";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { vaSuelto } from "@/lib/panel/peso";
 
 export type DatosComercio = {
   /** Horarios de retiro para elegir (los mismos que en la página del producto). */
@@ -26,7 +27,7 @@ export async function datosCarrito(comercios: number[], productos: number[]): Pr
   const listaComercios = ids(comercios);
   const listaProductos = ids(productos);
   const [{ data: filas }, { data: horarios }, ofertas] = await Promise.all([
-    db.from("productos").select("id, comercio_id, nombre, precio, modo, stock, semaforo, actualizado_en").in("id", listaProductos).eq("activo", true),
+    db.from("productos").select("id, comercio_id, nombre, precio, modo, stock, unidad, semaforo, actualizado_en").in("id", listaProductos).eq("activo", true),
     db.from("horarios").select("*").in("comercio_id", listaComercios),
     preciosDeOferta(db, listaProductos),
   ]);
@@ -47,10 +48,10 @@ export async function datosCarrito(comercios: number[], productos: number[]): Pr
     datos.productos[p.id] = {
       nombre: p.nombre,
       precio: ofertas.get(p.id) ?? p.precio,
-      sePuede: d.sePuede,
+      sePuede: d.sePuede && !vaSuelto(p.unidad),
       ya: exacto && d.sePuede,
       maximo: exacto ? Math.min(Math.max(p.stock ?? 1, 1), 20) : 10,
-      texto: d.texto,
+      texto: vaSuelto(p.unidad) ? "Se vende suelto: se compra en el local" : d.texto,
     };
   }
   return salida;

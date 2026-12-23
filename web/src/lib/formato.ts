@@ -1,3 +1,4 @@
+import { porUnidad, textoCantidad, vaSuelto } from "./panel/peso";
 import type { Tabla } from "./supabase/tipos";
 
 const ZONA_HORARIA = "America/Argentina/Buenos_Aires";
@@ -145,11 +146,15 @@ export type Disponibilidad = {
   tono: "ok" | "poco" | "no" | "consultar";
   sePuede: boolean;
   requiereConfirmacion: boolean;
+  por?: string; // "/kg" si se vende por peso: va al lado del precio
 };
 
 // Misma lógica que el prototipo: si el comercio no actualiza el stock hace
 // días, se muestra "Stock sin confirmar" y la reserva pasa a pedir confirmación.
-export function disponibilidad(p: Pick<Tabla<"productos">, "modo" | "stock" | "semaforo" | "actualizado_en">, ahora: Date): Disponibilidad {
+type ConStock = Pick<Tabla<"productos">, "modo" | "stock" | "semaforo" | "actualizado_en" | "unidad">;
+export const disponibilidad = (p: ConStock, ahora: Date): Disponibilidad => ({ ...calcular(p, ahora), ...(vaSuelto(p.unidad) ? { por: porUnidad(p.unidad) } : {}) });
+
+function calcular(p: ConStock, ahora: Date): Disponibilidad {
   const dias = (ahora.getTime() - new Date(p.actualizado_en).getTime()) / DIA;
   const sinVerificar: Disponibilidad = { texto: "Stock sin confirmar", tono: "consultar", sePuede: true, requiereConfirmacion: true };
 
@@ -167,6 +172,7 @@ export function disponibilidad(p: Pick<Tabla<"productos">, "modo" | "stock" | "s
       if (dias > 7) return sinVerificar;
       const stock = p.stock ?? 0;
       if (stock <= 0) return { texto: "Agotado", tono: "no", sePuede: false, requiereConfirmacion: false };
+      if (vaSuelto(p.unidad)) return { texto: `${stock <= 1 ? "Quedan" : "Hay"} ${textoCantidad(stock, p.unidad)}`, tono: stock <= 1 ? "poco" : "ok", sePuede: true, requiereConfirmacion: false };
       // La cantidad exacta: "15 disponibles", o "Últimas 2" cuando quedan pocas.
       if (stock === 1) return { texto: "Última unidad", tono: "poco", sePuede: true, requiereConfirmacion: false };
       if (stock <= 3) return { texto: `Últimas ${stock}`, tono: "poco", sePuede: true, requiereConfirmacion: false };

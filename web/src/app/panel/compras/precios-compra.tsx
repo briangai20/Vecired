@@ -5,8 +5,9 @@ import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
 import { plataExacta } from "@/lib/formato";
 import { BotonVerMas } from "@/components/panel/ver-mas";
 import { BarraGuardar, CampoPrecio, usePreciosPendientes } from "./campo-precio";
+import { porUnidad, unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
 
-export type PrecioCompra = { id: number; nombre: string; codigo: string | null; proveedor: number | null; precio: number | null; actualizado: string | null };
+export type PrecioCompra = { id: number; nombre: string; unidad?: string; codigo: string | null; proveedor: number | null; precio: number | null; actualizado: string | null };
 
 const cuando = (f: string) => new Date(f).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "short", year: "2-digit" });
 
@@ -70,7 +71,7 @@ export function PreciosCompra({ productos, proveedores }: { productos: PrecioCom
             <span className="min-w-0 flex-1 basis-48">
               <span className="block truncate font-semibold">{p.nombre}</span>
               <span className="text-xs text-marino/60">
-                {[p.codigo, p.proveedor != null ? (nombreDe.get(p.proveedor) ?? null) : "Sin proveedor", p.actualizado ? `actualizado ${cuando(p.actualizado)}` : null]
+                {[vaSuelto(p.unidad) ? UNIDADES[unidadDe(p.unidad)].t.toLowerCase() : null, p.codigo, p.proveedor != null ? (nombreDe.get(p.proveedor) ?? null) : "Sin proveedor", p.actualizado ? `actualizado ${cuando(p.actualizado)}` : null]
                   .filter(Boolean)
                   .join(" · ")}
               </span>
@@ -78,7 +79,7 @@ export function PreciosCompra({ productos, proveedores }: { productos: PrecioCom
             {editando ? (
               <CampoPrecio producto={p.id} nombre={p.nombre} precio={p.precio} pendientes={pendientes} />
             ) : (
-              <span className={`shrink-0 font-bold ${p.precio == null ? "font-normal text-marino/40" : ""}`}>{p.precio == null ? "sin precio" : plataExacta(p.precio)}</span>
+              <span className={`shrink-0 font-bold ${p.precio == null ? "font-normal text-marino/40" : ""}`}>{p.precio == null ? "sin precio" : plataExacta(p.precio) + porUnidad(p.unidad)}</span>
             )}
           </li>
         ))}
