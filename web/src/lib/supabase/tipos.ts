@@ -254,9 +254,9 @@ export type Database = {
         Relationships: []
       }
       gestion_comercio: {
-        Row: { comercio_id: number; funciones: string[]; redondeo: number; actualizado_en: string }
-        Insert: { comercio_id: number; funciones: string[]; redondeo?: number; actualizado_en?: string }
-        Update: { funciones?: string[]; redondeo?: number; actualizado_en?: string }
+        Row: { comercio_id: number; funciones: string[]; redondeo: number; balanza: Json; actualizado_en: string }
+        Insert: { comercio_id: number; funciones: string[]; redondeo?: number; balanza?: Json; actualizado_en?: string }
+        Update: { funciones?: string[]; redondeo?: number; balanza?: Json; actualizado_en?: string }
         Relationships: []
       }
       proveedores: {

@@ -7,6 +7,7 @@ export type ProductoConteo = {
   id: number;
   nombre: string;
   codigo: string | null;
+  precio?: number | null; // para las etiquetas de balanza que traen el importe
   stock: number | null;
   exacto: boolean;
   unidad?: string; // "kg", "metro", "litro" o por unidad

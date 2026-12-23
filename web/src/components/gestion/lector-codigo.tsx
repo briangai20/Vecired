@@ -36,7 +36,9 @@ async function claseDetector(): Promise<ClaseDetector> {
 }
 
 type Estado = { tipo: "iniciando" } | { tipo: "leyendo" } | { tipo: "error"; texto: string };
-type Lectura = { codigo: string; nombre: string | null; n: number };
+type Lectura = { codigo: string; nombre: string | null; error?: string; n: number };
+// El nombre de lo que se sumó, null si nadie tiene ese código, o por qué no se pudo sumar.
+export type RespuestaLector = string | null | { error: string };
 
 // textoSiempre: muestra "Cámara" también en el celular (si el botón tiene lugar).
 // unaVez: se cierra solo después de leer el primer código (para llenar un campo).
@@ -47,7 +49,7 @@ export function BotonLector({
   unaVez = false,
   etiqueta = "Leer código de barras con la cámara",
 }: {
-  onCodigo: (codigo: string) => string | null;
+  onCodigo: (codigo: string) => RespuestaLector;
   className?: string;
   textoSiempre?: boolean;
   unaVez?: boolean;
@@ -68,7 +70,7 @@ export function BotonLector({
   );
 }
 
-function Lector({ onCodigo, cerrar, unaVez }: { onCodigo: (codigo: string) => string | null; cerrar: () => void; unaVez: boolean }) {
+function Lector({ onCodigo, cerrar, unaVez }: { onCodigo: (codigo: string) => RespuestaLector; cerrar: () => void; unaVez: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const [estado, setEstado] = useState<Estado>({ tipo: "iniciando" });
   const [lecturas, setLecturas] = useState<Lectura[]>([]);
@@ -128,7 +130,9 @@ function Lector({ onCodigo, cerrar, unaVez }: { onCodigo: (codigo: string) => st
             if (codigo && (codigo !== ultimo.codigo || ahora - ultimo.hora > ESPERA_MISMO)) {
               ultimo.codigo = codigo;
               ultimo.hora = ahora;
-              const nombre = avisar.current(codigo);
+              const r = avisar.current(codigo);
+              const nombre = typeof r === "string" ? r : null;
+              const error = r && typeof r === "object" ? r.error : undefined;
               if (unaVez) {
                 navigator.vibrate?.(60);
                 vivo = false;
@@ -136,7 +140,7 @@ function Lector({ onCodigo, cerrar, unaVez }: { onCodigo: (codigo: string) => st
               }
               navigator.vibrate?.(nombre ? 60 : [60, 60, 60]);
               n += 1;
-              setLecturas((ls) => [{ codigo, nombre, n }, ...ls].slice(0, 5));
+              setLecturas((ls) => [{ codigo, nombre, error, n }, ...ls].slice(0, 5));
             } else if (codigo) {
               ultimo.hora = ahora;
             }
@@ -187,12 +191,12 @@ function Lector({ onCodigo, cerrar, unaVez }: { onCodigo: (codigo: string) => st
           {ultima ? (
             <>
               <p key={ultima.n} className={`rounded-xl px-3 py-2 text-sm font-semibold ${ultima.nombre ? "bg-[#15803d]/10 text-[#15803d]" : "bg-[#b42318]/10 text-[#b42318]"}`}>
-                {ultima.nombre ? `✓ Sumaste ${ultima.nombre}` : `El código ${ultima.codigo} no está cargado. Tocá “Listo” para cargarlo.`}
+                {ultima.nombre ? `✓ Sumaste ${ultima.nombre}` : ultima.error ? ultima.error : `El código ${ultima.codigo} no está cargado. Tocá “Listo” para cargarlo.`}
               </p>
               {lecturas.length > 1 ? (
                 <ul className="mt-2 space-y-0.5 text-xs text-marino/60">
                   {lecturas.slice(1).map((l) => (
-                    <li key={l.n}>{l.nombre ? `✓ ${l.nombre}` : `✗ ${l.codigo} (no está)`}</li>
+                    <li key={l.n}>{l.nombre ? `✓ ${l.nombre}` : `✗ ${l.codigo} (${l.error ? "no se sumó" : "no está"})`}</li>
                   ))}
                 </ul>
               ) : null}

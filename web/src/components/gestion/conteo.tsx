@@ -6,7 +6,8 @@ import { useConCodigo } from "@/components/panel/codigo";
 import { aplicarConteo } from "@/app/panel/gestion-acciones";
 import { buscarPorCodigo, DE_HOY, filasConteo, resumenConteo, SIN_UBICACION, sinContar, TODO, type ProductoConteo } from "@/lib/panel/conteo";
 import { textoMotivo, type Propuesto } from "@/lib/panel/conteo-diario";
-import { BotonLector } from "./lector-codigo";
+import { cantidadDeEtiqueta, leerEtiqueta, productoDeEtiqueta, type FormatoBalanza } from "@/lib/panel/balanza";
+import { BotonLector, type RespuestaLector } from "./lector-codigo";
 import { ajustar, redondear3, textoCantidad, unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
 import { CampoCantidad } from "@/components/gestion/campo-cantidad";
 
@@ -15,7 +16,7 @@ const VACIO: Guardado = { alcance: TODO, contados: {}, orden: [], cero: false };
 
 // Conteo de stock con la cámara o el lector de códigos. Lo contado se guarda
 // en este equipo mientras tanto (si se cierra la página, no se pierde).
-export function Conteo({ comercioId, productos, propuestos = [] }: { comercioId: number; productos: ProductoConteo[]; propuestos?: Propuesto[] }) {
+export function Conteo({ comercioId, productos, propuestos = [], balanza = [] }: { comercioId: number; productos: ProductoConteo[]; propuestos?: Propuesto[]; balanza?: FormatoBalanza[] }) {
   const clave = `vecired:conteo:${comercioId}`;
   const claveCuantos = `vecired:conteo-hoy:${comercioId}`;
   const [cuantos, setCuantos] = useState(5);
@@ -95,8 +96,23 @@ export function Conteo({ comercioId, productos, propuestos = [] }: { comercioId:
   }
 
   // Lo que lee la cámara o el lector (que escribe el código y aprieta Enter).
-  function leer(codigo: string): string | null {
+  function leer(codigo: string): RespuestaLector {
     const p = buscarPorCodigo(productos, codigo);
+    // Lo que ya está pesado y etiquetado: suma lo que dice la etiqueta de la balanza.
+    const etiqueta = p ? null : leerEtiqueta(codigo, balanza);
+    if (etiqueta) {
+      const suyo = productoDeEtiqueta(productos, etiqueta);
+      const r = suyo ? cantidadDeEtiqueta(etiqueta, suyo) : { error: `Ningún producto tiene el número ${etiqueta.producto} de la balanza: ponéselo en Código, en Productos y stock.` };
+      if (!suyo || "error" in r) {
+        const error = "error" in r ? r.error : "";
+        setAviso({ tono: "mal", texto: error });
+        return { error };
+      }
+      sumar(suyo, r.cantidad);
+      const que = textoCantidad(r.cantidad, suyo.unidad);
+      setAviso({ tono: "bien", texto: `+${que} ${suyo.nombre} (llevás ${textoCantidad((g.contados[suyo.id] ?? 0) + r.cantidad, suyo.unidad)})` });
+      return `${que} de ${suyo.nombre}`;
+    }
     if (!p) {
       setAviso({ tono: "mal", texto: `El código ${codigo.trim()} no es de ningún producto. Buscalo por nombre y sumalo a mano.` });
       return null;

@@ -53,8 +53,8 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [], conV
   }
   // Con la cámara: suma una unidad del producto con ese código.
   function porCamara(codigo: string) {
-    const t = normalizar(codigo).replace(/s/g, "");
-    const p = productos.find((x) => x.codigo && normalizar(x.codigo).replace(/s/g, "") === t);
+    const t = normalizar(codigo).replace(/\s/g, "");
+    const p = productos.find((x) => x.codigo && normalizar(x.codigo).replace(/\s/g, "") === t);
     if (!p) return null;
     sumar(p);
     return p.nombre;

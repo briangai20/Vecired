@@ -4,6 +4,7 @@ import { cache } from "react";
 import { usuarioActual, type Usuario } from "@/lib/sesion";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import type { Tabla } from "@/lib/supabase/tipos";
+import { formatosDe, type FormatoBalanza } from "./balanza";
 import { seccionApagada, usaFuncion } from "./modulos";
 import { PLANES, type Funcion, type Permiso, type Plan, type Seccion } from "./secciones";
 
@@ -37,6 +38,7 @@ export type Acceso = {
   permisos: Permiso[];
   funciones: string[] | null; // las que eligió en "Mi gestión" (null: todavía no eligió, ve todas)
   redondeo: number; // de a cuánto redondea en efectivo (0: no usa esa función)
+  balanza: FormatoBalanza[]; // cómo son las etiquetas de su balanza (vacío: no usa esa función o falta configurarla)
   gestionDesde: string | null; // cuándo eligió por última vez
   plan: Plan;
   enPrueba: boolean; // piloto: todo incluido y sin cobrar
@@ -53,7 +55,7 @@ export const accesoPanel = cache(async (): Promise<{ acceso: Acceso } | { falta:
     usuario.rol === "comerciante" ? supabase.from("comercios").select("*").eq("dueno_id", usuario.id).order("id") : Promise.resolve({ data: [] as Tabla<"comercios">[] }),
     supabase.from("comercio_miembros").select("rol, permisos, comercio:comercios(*)").eq("usuario_id", usuario.id).order("id"),
     // Qué funciones usa cada local (supabase/58_gestion_por_comercio.sql).
-    supabase.from("gestion_comercio").select("comercio_id, funciones, redondeo, actualizado_en"),
+    supabase.from("gestion_comercio").select("comercio_id, funciones, redondeo, balanza, actualizado_en"),
     cookies(),
   ]);
   // Sus locales abiertos primero (en el orden en que los creó) y después los
@@ -87,6 +89,7 @@ export const accesoPanel = cache(async (): Promise<{ acceso: Acceso } | { falta:
       permisos,
       funciones: gestionDe(comercio.id)?.funciones ?? null,
       redondeo: usaFuncion(gestionDe(comercio.id)?.funciones ?? null, "redondeo") ? (gestionDe(comercio.id)?.redondeo ?? 0) : 0,
+      balanza: usaFuncion(gestionDe(comercio.id)?.funciones ?? null, "balanza") ? formatosDe(gestionDe(comercio.id)?.balanza) : [],
       gestionDesde: gestionDe(comercio.id)?.actualizado_en ?? null,
       // Durante el piloto, todos los comercios tienen el Pro gratis.
       plan: "pro",

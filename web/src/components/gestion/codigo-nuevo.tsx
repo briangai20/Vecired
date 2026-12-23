@@ -11,12 +11,14 @@ import type { ProductoMostrador } from "./mostrador";
 // código ya puesto (y el nombre y la marca, si VeciRed u Open Food Facts lo conocen).
 export function CodigoNuevo({
   codigo,
+  pista,
   productos,
   puedeCargar,
   alAsignar,
   cerrar,
 }: {
   codigo: string;
+  pista?: string; // qué es ese número, si se sabe
   productos: ProductoMostrador[];
   puedeCargar: boolean;
   alAsignar: (p: ProductoMostrador) => void;
@@ -69,6 +71,7 @@ export function CodigoNuevo({
           ×
         </button>
       </div>
+      {pista ? <p className="mt-1 text-xs font-semibold text-[#b45309]">{pista}</p> : null}
       <p className="mt-1 text-xs text-marino/70" aria-live="polite">
         {datos === undefined
           ? "Buscando qué producto es…"

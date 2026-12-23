@@ -14,6 +14,7 @@ export type Modulo = {
   icono: Icono;
   secciones: string[]; // ids de lib/panel/secciones.ts que se muestran o se esconden
   rubros: Tipo[]; // a quiénes les viene sugerida
+  palabras?: string[]; // o a los rubros que dicen alguna de estas palabras (sin tildes)
   variosLocales?: boolean; // solo tiene sentido con más de un local
   // Se sumó después de "Mi gestión" (fecha ISO): quien todavía no eligió no la ve
   // hasta prenderla, y a quien ya había elegido se le avisa que existe.
@@ -26,6 +27,7 @@ export const MODULOS: Modulo[] = [
   { id: "ticket", nombre: "Ticket y cajón", detalle: "Imprimir el ticket al cobrar y abrir el cajón de la plata.", icono: "mostrador", secciones: ["impresora"], rubros: ["almacen"] },
   { id: "turnos", nombre: "Turnos por cajero", detalle: "Cada cajero abre y cierra contando la plata: si falta, sabés en qué turno fue. Para cobrar hay que abrir un turno.", icono: "gente", secciones: [], rubros: ["almacen"], desde: "2026-12-23T13:31:00-03:00" },
   { id: "peso", nombre: "Venta por peso o a granel", detalle: "Productos por kilo, metro o litro: ponés lo que marca la balanza (o cuánta plata quiere llevar) y calcula el precio y el stock.", icono: "caja", secciones: [], rubros: ["almacen", "ferreteria", "merceria", "mascotas"], desde: "2026-12-23T13:43:00-03:00" },
+  { id: "balanza", nombre: "Etiquetas de balanza", detalle: "Si tu balanza imprime etiquetas con código de barras, las leés en el mostrador y el producto entra con su peso o su importe.", icono: "mostrador", secciones: [], rubros: [], palabras: ["fiambr", "verduler", "carnicer", "dietetic", "mercado", "autoservicio", "panader", "polleria", "pescader", "quesos", "queseria"], desde: "2026-12-23T14:55:00-03:00" },
   { id: "redondeo", nombre: "Redondeo en efectivo", detalle: "Si pagan en efectivo, el total baja solo a un monto fácil de cobrar ($ 2.901,08 pasa a $ 2.900). Siempre a favor del cliente.", icono: "plata", secciones: [], rubros: ["almacen", "ferreteria", "merceria", "mascotas"], desde: "2026-12-23T14:08:00-03:00" },
   { id: "promos", nombre: "Promos y combos", detalle: "2x1, combos y descuentos que se aplican solos en el mostrador.", icono: "ofertas", secciones: ["promos"], rubros: ["almacen", "merceria", "mascotas", "general"] },
   { id: "listas", nombre: "Listas de precios", detalle: "Precio mayorista o especial para algunos clientes.", icono: "plata", secciones: ["listas"], rubros: ["ferreteria", "merceria"] },
@@ -69,8 +71,9 @@ export const modulosPara = (variosLocales: boolean) => MODULOS.filter((m) => var
 
 export function sugeridos(rubro: string, variosLocales: boolean) {
   const tipo = tipoRubro(rubro);
+  const texto = sinAcentos(rubro);
   return modulosPara(variosLocales)
-    .filter((m) => m.rubros.includes(tipo))
+    .filter((m) => m.rubros.includes(tipo) || m.palabras?.some((x) => texto.includes(x)))
     .map((m) => m.id);
 }
 

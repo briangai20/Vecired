@@ -35,6 +35,11 @@ describe("mi gestión", () => {
     for (const id of ["resumen", "mostrador", "productos", "reservas", "caja", "gestion"]) expect(seccionApagada([], id)).toBe(false);
   });
 
+  it("las etiquetas de balanza, solo a quien suele tener una", () => {
+    for (const r of ["Fiambrería", "Verdulería", "Carnicería"]) expect(sugeridos(r, false)).toContain("balanza");
+    for (const r of ["Kiosco", "Ferretería", "Librería"]) expect(sugeridos(r, false)).not.toContain("balanza");
+  });
+
   it("lo nuevo no se prende solo y se avisa una vez a quien le sirve", () => {
     expect(usaFuncion(null, "turnos")).toBe(false);
     expect(usaFuncion(["turnos"], "turnos")).toBe(true);

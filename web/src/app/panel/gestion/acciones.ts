@@ -2,13 +2,14 @@
 
 import { refresh } from "next/cache";
 import { accesoPanel, usa } from "@/lib/panel/acceso";
+import { formatosDe, type FormatoBalanza } from "@/lib/panel/balanza";
 import { modulosPara } from "@/lib/panel/modulos";
 import { PASOS_REDONDEO } from "@/lib/panel/redondeo";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 
 // Guarda qué funciones usa el comercio. Solo el dueño (la base lo vuelve a
 // controlar: supabase/58_gestion_por_comercio.sql).
-export async function guardarGestion(funciones: string[], redondeo: number): Promise<{ error?: string; ok?: string }> {
+export async function guardarGestion(funciones: string[], redondeo: number, balanza: FormatoBalanza[]): Promise<{ error?: string; ok?: string }> {
   const r = await accesoPanel();
   if ("falta" in r) return { error: "Tu sesión venció. Volvé a ingresar." };
   const a = r.acceso;
@@ -22,7 +23,7 @@ export async function guardarGestion(funciones: string[], redondeo: number): Pro
     const { data: abierto } = await supabase.from("turnos_caja").select("cajero").eq("comercio_id", a.comercio.id).is("cerrado_en", null).maybeSingle();
     if (abierto) return { error: `Está abierto el turno de ${abierto.cajero}: cerralo antes de apagar los turnos.` };
   }
-  const { error } = await supabase.from("gestion_comercio").upsert({ comercio_id: a.comercio.id, funciones: elegidas, redondeo: PASOS_REDONDEO.find((x) => x === redondeo) ?? 10, actualizado_en: new Date().toISOString() });
+  const { error } = await supabase.from("gestion_comercio").upsert({ comercio_id: a.comercio.id, funciones: elegidas, redondeo: PASOS_REDONDEO.find((x) => x === redondeo) ?? 10, balanza: formatosDe(balanza), actualizado_en: new Date().toISOString() });
   if (error) {
     console.error("[mi gestión]", error.code, error.message);
     return { error: "No pudimos guardar tu gestión. Probá de nuevo en un rato." };

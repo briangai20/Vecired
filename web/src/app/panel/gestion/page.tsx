@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { accesoPanel } from "@/lib/panel/acceso";
+import { formatosDe } from "@/lib/panel/balanza";
 import { modulosPara, sugeridos } from "@/lib/panel/modulos";
 import { nombreRubro } from "@/lib/rubros";
 import { supabaseServidor } from "@/lib/supabase/servidor";
@@ -18,10 +19,12 @@ export default async function PaginaGestion() {
   if (a.rol !== "dueno") return <Bloqueado motivo="sin-permiso" />;
   const c = a.comercio.id;
   const supabase = await supabaseServidor();
-  const [{ data: otros }, { count: deben }, { count: promos }] = await Promise.all([
+  const [{ data: otros }, { count: deben }, { count: promos }, { data: guardada }] = await Promise.all([
     supabase.rpc("otras_sucursales", { p_local: c }),
     supabase.from("saldos_clientes").select("cliente_id", { count: "exact", head: true }).eq("comercio_id", c).gt("saldo", 0),
     supabase.from("promos").select("id", { count: "exact", head: true }).eq("comercio_id", c).eq("activa", true),
+    // Lo elegido antes, aunque la función esté apagada: al volver a prenderla está como la dejó.
+    supabase.from("gestion_comercio").select("redondeo, balanza").eq("comercio_id", c).maybeSingle(),
   ]);
   const varios = !!otros?.length;
   const sugerencia = sugeridos(a.comercio.rubro, varios);
@@ -52,7 +55,8 @@ export default async function PaginaGestion() {
       <ElegirGestion
         rubro={nombreRubro(a.comercio.rubro)}
         elegidas={elegidas}
-        redondeo={a.redondeo || 10}
+        redondeo={guardada?.redondeo ?? 10}
+        balanza={formatosDe(guardada?.balanza)}
         opciones={modulos.map((m) => ({ id: m.id, nombre: m.nombre, detalle: m.detalle, icono: m.icono, nueva: !!m.desde, sugerida: sugerencia.includes(m.id), ojo: ojo[m.id] }))}
       />
       <p className="mt-5 text-sm text-marino/65">

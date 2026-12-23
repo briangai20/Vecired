@@ -93,6 +93,7 @@ export default async function PaginaMostrador() {
           conTicket={usa(a, "ticket")}
           verVendedor={esDueno}
           redondeo={a.redondeo}
+          balanza={a.balanza}
           clientes={(clientes ?? []).map((c) => ({ id: c.id, nombre: c.nombre, limite: c.limite == null ? null : Number(c.limite), saldo: saldo.get(c.id) ?? 0, telefono: c.telefono, lista: c.lista_id }))}
           promos={(promos ?? []).map((p) => ({
             id: p.id,

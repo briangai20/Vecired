@@ -3,21 +3,24 @@
 import { useState, useTransition } from "react";
 import { IconoPanel } from "@/components/panel/iconos";
 import { plataExacta } from "@/lib/formato";
+import type { FormatoBalanza } from "@/lib/panel/balanza";
 import { PASOS_REDONDEO, redondeoDe } from "@/lib/panel/redondeo";
 import type { Icono } from "@/lib/panel/secciones";
 import { guardarGestion } from "./acciones";
+import { FormatosBalanza } from "./formato-balanza";
 
 type Opcion = { id: string; nombre: string; detalle: string; icono: Icono; sugerida: boolean; nueva: boolean; ojo?: string };
 
 // Los interruptores de "Mi gestión". Nada cambia hasta tocar el botón.
-export function ElegirGestion({ opciones, elegidas, rubro, redondeo }: { opciones: Opcion[]; elegidas: string[] | null; rubro: string; redondeo: number }) {
+export function ElegirGestion({ opciones, elegidas, rubro, redondeo, balanza }: { opciones: Opcion[]; elegidas: string[] | null; rubro: string; redondeo: number; balanza: FormatoBalanza[] }) {
   const sugeridas = opciones.filter((o) => o.sugerida).map((o) => o.id);
   const [prendidas, setPrendidas] = useState(new Set(elegidas ?? sugeridas));
   const [paso, setPaso] = useState(redondeo);
+  const [formatos, setFormatos] = useState(balanza);
   const [mensaje, setMensaje] = useState<{ error?: string; ok?: string }>({});
   const [guardando, empezar] = useTransition();
   const igual = (ids: string[]) => ids.length === prendidas.size && ids.every((id) => prendidas.has(id));
-  const cambiada = elegidas === null || !igual(elegidas) || (prendidas.has("redondeo") && paso !== redondeo);
+  const cambiada = elegidas === null || !igual(elegidas) || (prendidas.has("redondeo") && paso !== redondeo) || (prendidas.has("balanza") && JSON.stringify(formatos) !== JSON.stringify(balanza));
 
   const poner = (nuevas: Set<string>) => {
     setPrendidas(nuevas);
@@ -88,11 +91,22 @@ export function ElegirGestion({ opciones, elegidas, rubro, redondeo }: { opcione
         </fieldset>
       ) : null}
 
+      {prendidas.has("balanza") ? (
+        <FormatosBalanza
+          formatos={formatos}
+          alCambiar={(f) => {
+            setFormatos(f);
+            setMensaje({});
+          }}
+          sinPeso={!prendidas.has("peso")}
+        />
+      ) : null}
+
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button
           type="button"
           disabled={guardando || !cambiada}
-          onClick={() => empezar(async () => setMensaje(await guardarGestion([...prendidas], paso)))}
+          onClick={() => empezar(async () => setMensaje(await guardarGestion([...prendidas], paso, formatos)))}
           className="boton rounded-xl px-5 py-2.5 text-sm font-semibold disabled:opacity-50"
         >
           {guardando ? "Guardando…" : elegidas === null ? "Usar esta gestión" : "Guardar cambios"}

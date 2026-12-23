@@ -12,11 +12,12 @@ import { useConCodigo } from "@/components/panel/codigo";
 import { anularVenta, registrarVenta, type ItemVenta, type MedioPago } from "@/app/(sitio)/comerciante/acciones";
 import { guardarCliente } from "@/app/panel/gestion-acciones";
 import { esFaltaDeConexion, idPendiente, sumarPendiente } from "@/lib/panel/ventas-pendientes";
+import { cantidadDeEtiqueta, esDeBalanza, leerEtiqueta, productoDeEtiqueta, textoValor, type FormatoBalanza, type LecturaEtiqueta } from "@/lib/panel/balanza";
 import { redondeoDe } from "@/lib/panel/redondeo";
 import { calcularVuelto, pagosSugeridos } from "@/lib/panel/vuelto";
 import { CARACTERISTICAS, caracteristicas, ordenarOpciones, type Caracteristica } from "@/lib/panel/caracteristicas";
 import { CodigoNuevo } from "./codigo-nuevo";
-import { BotonLector } from "./lector-codigo";
+import { BotonLector, type RespuestaLector } from "./lector-codigo";
 import { abrirCajonSinVenta } from "./cajon";
 import { VentasPendientes } from "./pendientes";
 import { CobroQR } from "./cobro-qr";
@@ -69,7 +70,7 @@ export type CobroSinVenta = { id: number; monto: number; creado: string; medio: 
 export type ClienteMostrador = { id: number; nombre: string; saldo: number; limite: number | null; telefono?: string | null; lista?: number | null };
 type Ultima = { numero: number; total: number; absorbido: number; medio: MedioPago; lineas: { nombre: string; cantidad: number; unidad?: string; importe: number }[]; cliente: { nombre: string; telefono?: string | null } | null; ticket: DatosTicket };
 
-type Linea = { clave: string; producto?: ProductoMostrador; nombre: string; cantidad: number; precio: number };
+type Linea = { clave: string; producto?: ProductoMostrador; nombre: string; cantidad: number; precio: number; etiquetas?: string[] }; // etiquetas: las de balanza ya leídas
 
 const POR_TANDA = 25; // productos que se ven de entrada (después, "Ver más")
 
@@ -100,6 +101,7 @@ export function Mostrador({
   listas = [],
   promos = [],
   redondeo = 0,
+  balanza = [],
 }: {
   comercioId: number;
   comercioNombre: string;
@@ -118,6 +120,7 @@ export function Mostrador({
   conFactura?: boolean; // VeciRed tiene la factura de ARCA habilitada: ofrece "Hacer factura"
   cobrosSinVenta?: CobroSinVenta[];
   listas?: ListaPrecios[]; // listas de precios (mayorista, etc.)
+  balanza?: FormatoBalanza[]; // cómo son las etiquetas de su balanza (vacío: no usa)
   redondeo?: number; // de a cuánto baja el total en efectivo (0: no redondea)
   promos?: Promo[]; // promos activas (2x1, combos, descuentos): las aplica la base al registrar
 }) {
@@ -160,7 +163,8 @@ export function Mostrador({
   const [anulando, setAnulando] = useState<VentaHoy | null>(null);
   const [libre, setLibre] = useState<{ nombre: string; precio: string } | null>(null);
   // Un código de barras leído que ningún producto tiene.
-  const [codigoNuevo, setCodigoNuevo] = useState<string | null>(null);
+  const [codigoNuevo, setCodigoNuevo] = useState<{ codigo: string; etiqueta?: LecturaEtiqueta } | null>(null);
+  const [avisoEtiqueta, setAvisoEtiqueta] = useState<{ tono: "bien" | "mal"; texto: string } | null>(null);
   // La última venta cobrada, para mandar o imprimir el comprobante.
   const [ultima, setUltima] = useState<Ultima | null>(null);
   // La impresora de tickets de este equipo (Impresora y cajón).
@@ -252,8 +256,44 @@ export function Mostrador({
     campo.current?.focus();
   }
 
+  // Una etiqueta de la balanza: suma el producto con el peso (o el importe) que trae.
+  function sumarEtiqueta(p: ProductoMostrador, l: LecturaEtiqueta): RespuestaLector {
+    setAviso(null);
+    const r = cantidadDeEtiqueta(l, p);
+    if ("error" in r) {
+      setAvisoEtiqueta({ tono: "mal", texto: r.error });
+      return r;
+    }
+    const repetida = lineas.some((x) => x.etiquetas?.includes(l.codigo));
+    setLineas((ls) => {
+      const ya = ls.find((x) => x.producto?.id === p.id);
+      if (ya) return ls.map((x) => (x === ya ? { ...x, cantidad: Math.min(9999, redondear3(x.cantidad + r.cantidad)), etiquetas: [...(x.etiquetas ?? []), l.codigo] } : x));
+      return [...ls, { clave: `p${p.id}`, producto: p, nombre: p.nombre, cantidad: r.cantidad, precio: precioDe(p), etiquetas: [l.codigo] }];
+    });
+    const que = cantidadDe(r.cantidad, p.unidad, p.nombre);
+    const cobra = importe(precioDe(p), r.cantidad);
+    const difiere = l.valor !== "peso" && Math.abs(cobra - l.cuanto) >= 1 ? ` (la etiqueta dice ${textoValor(l)})` : "";
+    setAvisoEtiqueta(
+      repetida
+        ? { tono: "mal", texto: `Sumaste ${que}, pero esa misma etiqueta ya estaba en la venta. Si no son dos paquetes iguales, corregí la cantidad.` }
+        : { tono: "bien", texto: `Sumaste ${que}: ${plataExacta(cobra)}${difiere}.` },
+    );
+    return repetida ? `${que} (ojo: etiqueta repetida)` : que;
+  }
+  // null: no es una etiqueta de la balanza del comercio.
+  function porEtiqueta(codigo: string): { respuesta: RespuestaLector } | null {
+    const l = leerEtiqueta(codigo, balanza);
+    if (!l) return null;
+    const p = productoDeEtiqueta(productos, l);
+    if (p) return { respuesta: sumarEtiqueta(p, l) };
+    setAvisoEtiqueta(null);
+    setCodigoNuevo({ codigo: l.producto, etiqueta: l });
+    return { respuesta: { error: `Ningún producto tiene el número ${l.producto} de la balanza. Tocá “Listo” para ponérselo.` } };
+  }
+
   function agregar(p: ProductoMostrador, limpiar = false) {
     setAviso(null);
+    setAvisoEtiqueta(null);
     if (vaSuelto(p.unidad)) {
       setPesando(p);
       if (limpiar) setBusca("");
@@ -275,20 +315,29 @@ export function Mostrador({
     const t = normalizar(busca).replace(/\s/g, "");
     const porCodigo = t ? productos.find((p) => p.codigo && normalizar(p.codigo).replace(/\s/g, "") === t) : undefined;
     if (porCodigo) return agregar(porCodigo, true);
+    if (porEtiqueta(t)) {
+      setBusca("");
+      campo.current?.focus();
+      return;
+    }
     if (filtrados.length === 1) return agregar(filtrados[0], true);
     // Parece un código de barras (solo números) y no hay ningún producto así.
     if (!filtrados.length && /^\d{6,14}$/.test(t)) {
-      setCodigoNuevo(t);
+      setAvisoEtiqueta(null);
+      setCodigoNuevo({ codigo: t });
       setBusca("");
     }
   }
 
   // Con la cámara: suma el producto con ese código (devuelve su nombre para el aviso).
-  function porCamara(codigo: string) {
+  function porCamara(codigo: string): RespuestaLector {
     const t = normalizar(codigo).replace(/\s/g, "");
     const p = productos.find((x) => x.codigo && normalizar(x.codigo).replace(/\s/g, "") === t);
+    const etiqueta = p ? null : porEtiqueta(t);
+    if (etiqueta) return etiqueta.respuesta;
     if (!p) {
-      setCodigoNuevo(codigo.trim());
+      setAvisoEtiqueta(null);
+      setCodigoNuevo({ codigo: codigo.trim() });
       return null;
     }
     agregar(p);
@@ -580,15 +629,29 @@ export function Mostrador({
           />
         ) : null}
 
+        {avisoEtiqueta && (lineas.length || avisoEtiqueta.tono === "mal") ? (
+          <p role={avisoEtiqueta.tono === "mal" ? "alert" : "status"} className={`mt-2 rounded-xl px-3 py-2 text-sm font-semibold ${avisoEtiqueta.tono === "bien" ? "bg-(--t-bien)/15 text-(--t-bien)" : "bg-(--t-mal)/15 text-(--t-mal)"}`}>
+            {avisoEtiqueta.texto}
+          </p>
+        ) : null}
         {codigoNuevo ? (
           <CodigoNuevo
-            key={codigoNuevo}
-            codigo={codigoNuevo}
+            key={codigoNuevo.codigo}
+            codigo={codigoNuevo.codigo}
+            pista={
+              codigoNuevo.etiqueta
+                ? `Es el número de producto de la etiqueta de tu balanza (${textoValor(codigoNuevo.etiqueta)}).`
+                : esDeBalanza(codigoNuevo.codigo)
+                  ? "Parece una etiqueta de balanza: no se la guardes a un producto, porque cambia con cada peso. Para leerlas, el dueño las configura en Cuenta → Mi gestión → Etiquetas de balanza."
+                  : undefined
+            }
             productos={productos}
             puedeCargar={puedeCargar}
             cerrar={() => setCodigoNuevo(null)}
             alAsignar={(p) => {
+              const { etiqueta } = codigoNuevo;
               setCodigoNuevo(null);
+              if (etiqueta) return void sumarEtiqueta(p, etiqueta);
               agregar(p);
               setAviso({ tono: "bien", texto: `Listo: “${p.nombre}” ya tiene el código. La próxima vez se suma solo.` });
             }}

@@ -147,6 +147,7 @@ export function ProductoFila({ p, comercioId, ahora, inicial, conPeso = false }:
           <label className="block">
             Código de barras o de tu planilla
             <CampoCodigo valor={p?.codigo ?? inicial?.codigo} />
+            {eligeUnidad ? <span className="mt-1 block text-xs text-(--t-suave)">Si tu balanza imprime etiquetas, poné el número que tiene en la balanza (PLU).</span> : null}
           </label>
           <label className="block">
             Dónde está en el local
