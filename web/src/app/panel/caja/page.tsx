@@ -3,6 +3,7 @@ import { ColumnaPegajosa } from "@/components/panel/columna-pegajosa";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BotonEnviar } from "@/components/boton-enviar";
+import { ElegirDia } from "@/components/panel/elegir-dia";
 import { Bloqueado, Dato, Encabezado } from "@/components/panel/partes";
 import { fechaAR, plata, plataExacta } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
@@ -122,9 +123,9 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
   }
   const maxDia = Math.max(1, ...porDia.values());
 
-  const hora = (f: string) => new Date(f).toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit" });
+  const hora = (f: string) => new Date(f).toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const fechaLarga = (d: string) => new Date(`${d}T12:00:00-03:00`).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
-  const fechaCorta = (f: string) => new Date(f).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const fechaCorta = (f: string) => new Date(f).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const diaSem = (d: string) => new Date(`${d}T12:00:00-03:00`).toLocaleDateString("es-AR", { weekday: "short" }).replace(".", "");
   const otroDia = (n: number) => fechaAR(new Date(new Date(`${dia}T12:00:00-03:00`).getTime() + n * DIA));
 
@@ -166,19 +167,7 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
             <section className="caja p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold first-letter:uppercase">{fechaLarga(dia)}</h2>
-                <div className="flex items-center gap-1 text-sm">
-                  <Link href={`/panel/caja?dia=${otroDia(-1)}`} className="rounded-lg border border-marino/15 px-2.5 py-1 hover:bg-marino/5" aria-label="Día anterior">
-                    ←
-                  </Link>
-                  <form action="/panel/caja">
-                    <input type="date" name="dia" defaultValue={dia} max={hoy} aria-label="Elegir día" className="campo py-1 text-sm" />
-                  </form>
-                  {dia < hoy ? (
-                    <Link href={`/panel/caja?dia=${otroDia(1)}`} className="rounded-lg border border-marino/15 px-2.5 py-1 hover:bg-marino/5" aria-label="Día siguiente">
-                      →
-                    </Link>
-                  ) : null}
-                </div>
+                <ElegirDia ruta="/panel/caja" dia={dia} hoy={hoy} anterior={otroDia(-1)} siguiente={otroDia(1)} />
               </div>
               {ventasDia?.length ? (
                 <VerMas inicial={10} className="mt-3 divide-y divide-marino/10">

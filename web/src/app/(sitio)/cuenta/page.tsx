@@ -9,15 +9,16 @@ import { BotonEnviar } from "@/components/boton-enviar";
 import { reactivarComercio } from "./acciones";
 import { BorrarCuenta } from "./borrar-cuenta";
 import { AvisosMail } from "./avisos-mail";
+import { CambiarAcceso } from "./cambiar-acceso";
 import { FormPerfil } from "./form-perfil";
 import { FotoEditable } from "./foto-editable";
 
 export const metadata: Metadata = { title: "Mi perfil" };
 
-export default function PaginaCuenta() {
+export default function PaginaCuenta({ searchParams }: PageProps<"/cuenta">) {
   return (
     <Suspense fallback={<div className="tarjeta mx-auto h-72 max-w-3xl animate-pulse rounded-3xl" />}>
-      <Cuenta />
+      <Cuenta searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -25,7 +26,8 @@ export default function PaginaCuenta() {
 const fecha = (f: string) =>
   new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "long", year: "numeric" }).format(new Date(f));
 
-async function Cuenta() {
+async function Cuenta({ searchParams }: Pick<PageProps<"/cuenta">, "searchParams">) {
+  const { mail, error } = await searchParams;
   const usuario = await usuarioActual();
   if (!usuario) redirect("/ingresar?siguiente=/cuenta");
 
@@ -46,6 +48,19 @@ async function Cuenta() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
+      {typeof error === "string" ? (
+        <p role="alert" className="rounded-2xl border border-naranja bg-naranja/15 p-4 text-sm">
+          {error}
+        </p>
+      ) : mail === "vencido" ? (
+        <p role="alert" className="rounded-2xl border border-naranja bg-naranja/15 p-4 text-sm">
+          Ese link para confirmar el mail venció o ya se usó. Si el mail de abajo no es el nuevo, pedí el cambio otra vez.
+        </p>
+      ) : mail === "1" && !auth.user?.new_email ? (
+        <p role="status" className="tarjeta rounded-2xl p-4 text-sm">
+          ✔ Listo: ahora entrás a VeciRed con {auth.user?.email}.
+        </p>
+      ) : null}
       <section className="tarjeta rounded-3xl p-6">
         <h1 className="text-2xl font-bold">Mi perfil</h1>
         <div className="mt-6 grid gap-6 sm:grid-cols-[auto_1fr]">
@@ -53,6 +68,11 @@ async function Cuenta() {
           <FormPerfil nombre={perfil?.nombre ?? usuario.nombre} telefono={perfil?.telefono ?? null} />
         </div>
         <p className="mt-4 text-xs text-white/70">Tu foto y tu nombre (solo el apellido abreviado) se ven en las reseñas que escribís.</p>
+      </section>
+
+      <section id="acceso" className="tarjeta scroll-mt-28 rounded-3xl p-6">
+        <h2 className="titulo-seccion">🔑 Mail y contraseña</h2>
+        <CambiarAcceso email={auth.user?.email ?? usuario.email} pendiente={auth.user?.new_email || null} />
       </section>
 
       {comercio?.dado_de_baja_en ? (
@@ -77,8 +97,6 @@ async function Cuenta() {
       <section className="tarjeta rounded-3xl p-6">
         <h2 className="text-lg font-semibold">Datos de la cuenta</h2>
         <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-          <dt className="text-white/70">Mail</dt>
-          <dd className="break-all">{usuario.email}</dd>
           <dt className="text-white/70">Tipo de cuenta</dt>
           <dd>{usuario.rol === "comerciante" ? "Comerciante (tengo un comercio)" : "Comprador"}</dd>
           {comercio && !comercio.dado_de_baja_en ? (
@@ -88,7 +106,10 @@ async function Cuenta() {
                 <Link href="/panel" className="underline">
                   {comercio.nombre}
                 </Link>
-                {comercio.aprobado ? " · Publicado" : " · En revisión"}
+                {comercio.aprobado ? " · Publicado" : " · En revisión"} ·{" "}
+                <Link href="/panel/comercio" className="underline">
+                  Cambiar sus datos
+                </Link>
               </dd>
             </>
           ) : null}

@@ -16,19 +16,21 @@ export async function SeccionComercio({ comercio, caja }: { comercio: Tabla<"com
   await connection(); // usa la fecha de hoy: siempre en el momento del pedido
   const supabase = await supabaseServidor();
   const ahora = new Date();
-  const [{ data: zonas }, { data: franjas }, { data: cierres }, { data: feriados }, { data: verificacion }] = await Promise.all([
+  const [{ data: zonas }, { data: franjas }, { data: cierres }, { data: feriados }, { data: verificacion }, { data: cambio }] = await Promise.all([
     supabase.from("zonas").select("*").order("nombre"),
     supabase.from("horarios").select("*").eq("comercio_id", comercio.id),
     supabase.from("cierres").select("*").eq("comercio_id", comercio.id).gte("hasta", fechaAR(ahora)).order("desde"),
     supabase.from("feriados").select("*").neq("tipo", "puente").gte("fecha", fechaAR(ahora)).lte("fecha", fechaAR(ahora, 90)).order("fecha"),
     supabase.from("verificaciones_comercio").select("*").eq("comercio_id", comercio.id).maybeSingle(),
+    // El último pedido de cambio de nombre (supabase/66_datos_protegidos.sql).
+    supabase.from("cambios_nombre").select("*").eq("comercio_id", comercio.id).order("id", { ascending: false }).limit(1).maybeSingle(),
   ]);
   return (
     <>
       <section id="datos" className={caja}>
         <h2 className="titulo-seccion mb-1">🏪 Datos del comercio</h2>
         <p className="info mt-2 mb-4 text-sm">Nombre, dirección, WhatsApp, logo, verificación, horario de atención y ubicación en el mapa.</p>
-        <FormComercio comercio={comercio} zonas={zonas ?? []} franjas={franjas ?? []} verificacion={verificacion} />
+        <FormComercio comercio={comercio} zonas={zonas ?? []} franjas={franjas ?? []} verificacion={verificacion} cambioNombre={cambio} />
       </section>
 
       <section id="cierres" className={caja}>

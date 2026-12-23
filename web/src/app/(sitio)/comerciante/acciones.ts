@@ -98,6 +98,14 @@ function leerHorario(d: FormData): { franjas: { dia: number; abre: string; cierr
   return { franjas };
 }
 
+export async function cancelarCambioNombre(comercio: number): Promise<{ error?: string }> {
+  const supabase = await comerciante();
+  const { error } = await supabase.rpc("cancelar_cambio_nombre", { p_comercio: comercio });
+  if (error) return { error: explicarError(error, "el cambio de nombre") };
+  refresh();
+  return {};
+}
+
 export async function guardarComercio(_: Estado, d: FormData): Promise<Estado> {
   const supabase = await comerciante();
   const id = Number(texto(d, "id")) || null;
@@ -150,14 +158,23 @@ export async function guardarComercio(_: Estado, d: FormData): Promise<Estado> {
   let comercioId = id;
   // Un comercio nuevo, o uno rechazado que se corrige, queda para revisar: se avisa a los administradores.
   let paraRevisar: "nuevo" | "corregido" | null = null;
+  let nombrePedido = false;
   if (id) {
-    const { data: antes } = await supabase.from("comercios").select("motivo_rechazo").eq("id", id).maybeSingle();
-    const { error } = await supabase.from("comercios").update(datos).eq("id", id);
+    const { data: antes } = await supabase.from("comercios").select("motivo_rechazo, aprobado, nombre").eq("id", id).maybeSingle();
+    // Publicado: el nombre nuevo se revisa antes de verse; el resto se guarda ya.
+    const pideNombre = !!antes?.aprobado && datos.nombre !== antes.nombre;
+    const { nombre, ...sinNombre } = datos;
+    const { error } = await supabase.from("comercios").update(antes?.aprobado ? sinNombre : datos).eq("id", id);
     if (error) {
       const delLogo = "logo_url" in datos && error.message.includes("logo_url");
       return { error: explicarError(error, delLogo ? "el logo" : "los datos del comercio"), campos: delLogo ? { logo: "El logo no se guardó." } : undefined };
     }
     if (antes?.motivo_rechazo) paraRevisar = "corregido";
+    if (pideNombre) {
+      const { error: errorNombre } = await supabase.rpc("pedir_cambio_nombre", { p_comercio: id, p_nombre: nombre });
+      if (errorNombre) return { error: explicarError(errorNombre, "el nombre del comercio"), campos: { nombre: "El nombre no se cambió." } };
+      nombrePedido = true;
+    }
   } else {
     const { data, error } = await supabase.from("comercios").insert(datos).select("id").single();
     if (error) return { error: explicarError(error, "tu comercio") };
@@ -200,6 +217,7 @@ export async function guardarComercio(_: Estado, d: FormData): Promise<Estado> {
     await guardarLocal(comercioId);
     redirect("/panel/sucursales?nueva=1");
   }
+  if (nombrePedido) return { ok: "Datos guardados. El nombre nuevo lo revisamos antes de que se vea: te avisamos." };
   return { ok: id ? "Datos guardados." : "¡Listo! Ya podés cargar tus productos. Publicamos tu comercio cuando lo revisemos." };
 }
 

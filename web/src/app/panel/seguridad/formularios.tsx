@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { ACCIONES_CODIGO, type AccionCodigo } from "@/lib/panel/codigos";
+import { CampoCodigo } from "@/components/panel/teclado-codigo";
 import { fijarCodigo, fijarExigir } from "../codigos-acciones";
 
 // Crear, cambiar o borrar el código del dueño o el del encargado.
@@ -27,14 +28,8 @@ export function FormCodigo({ rol, tiene }: { rol: "dueno" | "encargado"; tiene: 
       {abierto ? (
         <form key={estado.ok ?? "f"} action={accion} className="mt-3 flex flex-wrap items-end gap-2 text-sm">
           <input type="hidden" name="rol" value={rol} />
-          <label>
-            Código nuevo
-            <input name="codigo" type="password" inputMode="numeric" autoComplete="new-password" minLength={4} maxLength={8} pattern="\d{4,8}" required placeholder="4 a 8 números" className="campo mt-1 w-36 py-1.5" />
-          </label>
-          <label>
-            Repetilo
-            <input name="repetido" type="password" inputMode="numeric" autoComplete="new-password" minLength={4} maxLength={8} pattern="\d{4,8}" required className="campo mt-1 w-36 py-1.5" />
-          </label>
+          <CampoCodigo name="codigo" etiqueta="Código nuevo" />
+          <CampoCodigo name="repetido" etiqueta="Repetilo" />
           <button disabled={guardando} className="boton rounded-xl px-4 py-2 font-semibold">
             {guardando ? "Guardando…" : "Guardar código"}
           </button>

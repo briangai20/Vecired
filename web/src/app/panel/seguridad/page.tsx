@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ColumnaPegajosa } from "@/components/panel/columna-pegajosa";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { VerMas } from "@/components/panel/ver-mas";
@@ -75,7 +76,8 @@ export default async function PaginaSeguridad({ searchParams }: { searchParams: 
         detalle="Elegí dos códigos (el tuyo y el del encargado o vendedor) para autorizar lo delicado, y mirá todo lo que se hizo en el comercio. Esta parte la ves solo vos."
       />
 
-      <div className="grid items-start gap-5 xl:grid-cols-[1fr_24rem]">
+      {/* En el celular, primero los códigos: abajo del registro no se encontraban. */}
+      <div className="grid items-start gap-5 max-xl:[&>*:last-child]:order-first xl:grid-cols-[1fr_24rem]">
         <ColumnaPegajosa desde="xl">
           <div className="space-y-5">
             <section className="caja p-4 sm:p-5">
@@ -178,6 +180,13 @@ export default async function PaginaSeguridad({ searchParams }: { searchParams: 
               <h2 className="text-base font-bold">¿Qué pide código?</h2>
               <FormExigir exigir={est.exigir ?? EXIGIR_POR_DEFECTO} />
             </section>
+            <p className="caja p-4 text-sm">
+              La contraseña y el mail con los que entrás a VeciRed se cambian en{" "}
+              <Link href="/cuenta#acceso" className="font-semibold underline">
+                Mi perfil
+              </Link>
+              .
+            </p>
           </div>
         </ColumnaPegajosa>
       </div>

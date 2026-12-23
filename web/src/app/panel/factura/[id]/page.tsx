@@ -62,7 +62,7 @@ export default async function PaginaFactura({ params, searchParams }: { params: 
         </Link>
       </div>
 
-      <article className="caja p-5 text-sm text-marino print:rounded-none print:p-0 print:shadow-none">
+      <article className="caja hoja p-5 text-sm text-marino">
         {prueba ? <p className="mb-3 rounded-lg border-2 border-[#b45309] py-1 text-center text-xs font-black tracking-widest text-[#b45309]">PRUEBA · SIN VALIDEZ FISCAL</p> : null}
         <header className="grid grid-cols-[1fr_auto_1fr] items-start gap-2 border-b border-marino/30 pb-3">
           <div className="min-w-0 text-xs">

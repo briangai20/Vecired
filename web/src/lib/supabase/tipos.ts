@@ -459,6 +459,12 @@ export type Database = {
         Update: never
         Relationships: []
       }
+      cambios_nombre: {
+        Row: { id: number; comercio_id: number; nombre_actual: string; nombre_nuevo: string; estado: "pendiente" | "aprobado" | "rechazado" | "cancelado"; motivo: string | null; pedido_por: string | null; creado_en: string; resuelto_en: string | null }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       encargos: {
         Row: { id: number; comercio_id: number; numero: number; tipo: "retira" | "envio"; estado: "anotado" | "listo" | "en_camino" | "entregado" | "cancelado"; nombre: string; telefono: string | null; direccion: string | null; cliente_id: number | null; para: string | null; nota: string | null; items: Json; total: number; lista_id: number | null; medio: string | null; paga_con: number | null; repartidor: string | null; venta_id: number | null; autor_id: string | null; creado_en: string; actualizado_en: string; salio_en: string | null; terminado_en: string | null }
         Insert: never
@@ -1060,6 +1066,9 @@ export type Database = {
         Args: { p_aprobar: boolean; p_comercio: number; p_motivo?: string; p_controles?: string[] }
         Returns: undefined
       }
+      pedir_cambio_nombre: { Args: { p_comercio: number; p_nombre: string }; Returns: undefined }
+      cancelar_cambio_nombre: { Args: { p_comercio: number }; Returns: undefined }
+      resolver_cambio_nombre: { Args: { p_cambio: number; p_aprobar: boolean; p_motivo?: string }; Returns: undefined }
       es_comerciante: { Args: never; Returns: boolean }
       es_dueno: { Args: { p_comercio: number }; Returns: boolean }
       es_dueno_carpeta: { Args: { p_carpeta: string }; Returns: boolean }

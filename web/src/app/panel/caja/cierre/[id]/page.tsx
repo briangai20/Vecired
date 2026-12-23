@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { BotonPDF } from "@/components/panel/boton-pdf";
 import { BotonImprimir } from "@/app/panel/comprobante/[numero]/imprimir";
 import { Bloqueado } from "@/components/panel/partes";
 import { plata } from "@/lib/formato";
@@ -77,7 +78,10 @@ export default async function PaginaCierre({ params }: { params: Promise<{ id: s
   return (
     <div className="mx-auto max-w-sm">
       <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
-        <BotonImprimir />
+        <BotonImprimir conPDF />
+        <BotonPDF texto={texto} nombre={`Cierre de caja ${ci.id}`} className="rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-marino/5">
+          Guardar PDF
+        </BotonPDF>
         <BotonWhatsapp telefono={null} texto={texto} className="rounded-xl bg-[#25d366] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1ebe5a]">
           Mandar por WhatsApp
         </BotonWhatsapp>
@@ -86,7 +90,7 @@ export default async function PaginaCierre({ params }: { params: Promise<{ id: s
         </Link>
       </div>
 
-      <article className="caja p-5 text-sm text-marino print:rounded-none print:p-0 print:shadow-none">
+      <article className="caja hoja p-5 text-sm text-marino">
         <header className="border-b border-dashed border-marino/30 pb-3 text-center">
           <h1 className="text-lg font-black">{ci.cajero ? `Turno de ${ci.cajero}` : "Cierre de caja"}</h1>
           <p className="text-xs">{a.comercio.nombre}</p>

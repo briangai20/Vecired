@@ -340,3 +340,26 @@ a img {
 .panel-claro .titulo-seccion {
   color: var(--color-marino);
 }
+
+/* Al imprimir: todo en negro pleno y sin la tarjeta. Los grises y el azul de
+   la pantalla salían lavados, como si faltara tinta. */
+@media print {
+  .panel-claro,
+  .panel-claro * {
+    color: #000 !important;
+    border-color: #000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .panel-claro .opacity-55 {
+    opacity: 1;
+  }
+  .caja {
+    border: 0;
+    border-radius: 0;
+  }
+  .hoja {
+    padding: 0;
+    font-family: Arial, Helvetica, sans-serif;
+  }
+}

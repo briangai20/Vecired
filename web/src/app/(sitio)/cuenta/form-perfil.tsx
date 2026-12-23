@@ -2,9 +2,11 @@
 
 import { startTransition, useActionState } from "react";
 import { ErrorCampo } from "@/components/error-campo";
+import { MAIL_CONTACTO } from "@/lib/legal";
 import { guardarPerfil, type EstadoPerfil } from "./acciones";
 
-// Nombre y teléfono del perfil, editables.
+// El nombre no se cambia (es lo que ve el comercio al entregar un pedido y lo
+// que respalda a un comerciante); el teléfono sí.
 export function FormPerfil({ nombre, telefono }: { nombre: string; telefono: string | null }) {
   const [estado, accion, guardando] = useActionState<EstadoPerfil, FormData>(guardarPerfil, {});
 
@@ -19,18 +21,17 @@ export function FormPerfil({ nombre, telefono }: { nombre: string; telefono: str
       noValidate
       className="space-y-4"
     >
-      <label className="block text-xs">
-        Nombre y apellido
-        <input
-          name="nombre"
-          defaultValue={nombre}
-          autoComplete="name"
-          maxLength={80}
-          className="campo mt-1"
-          aria-invalid={estado.campos?.nombre ? true : undefined}
-        />
-        <ErrorCampo>{estado.campos?.nombre}</ErrorCampo>
-      </label>
+      <div>
+        <p className="text-xs">Nombre y apellido</p>
+        <p className="mt-1 text-lg font-semibold break-words">{nombre || "Sin nombre"}</p>
+        <p className="mt-0.5 text-xs text-white/70">
+          No se puede cambiar. Si tiene un error, escribinos a{" "}
+          <a href={`mailto:${MAIL_CONTACTO}`} className="underline">
+            {MAIL_CONTACTO}
+          </a>{" "}
+          desde el mail de tu cuenta.
+        </p>
+      </div>
       <label className="block text-xs">
         Teléfono (opcional: lo ve el comercio cuando reservás)
         <input
@@ -46,7 +47,7 @@ export function FormPerfil({ nombre, telefono }: { nombre: string; telefono: str
       </label>
       <div className="flex flex-wrap items-center gap-3">
         <button disabled={guardando} className="boton rounded-xl px-5 py-2.5 text-sm font-semibold">
-          {guardando ? "Guardando…" : "Guardar cambios"}
+          {guardando ? "Guardando…" : "Guardar teléfono"}
         </button>
         {estado.ok ? (
           <span role="status" className="text-sm text-[#8ce99a]">

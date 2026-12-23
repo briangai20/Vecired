@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BotonPDF } from "@/components/panel/boton-pdf";
 import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -10,6 +11,7 @@ import { hoyAR } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { lunesDe, nombreSemana, resumenSemana, sumarDias, textoSemana } from "@/lib/panel/semana";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { Flecha } from "@/components/panel/elegir-dia";
 import { BotonImprimir } from "../comprobante/[numero]/imprimir";
 import { RecibirPorMail } from "./recibir";
 import { sumarCantidades } from "@/lib/panel/peso";
@@ -39,12 +41,12 @@ export default async function PaginaSemana({ searchParams }: { searchParams: Pro
         detalle={`Semana ${nombreSemana(lunes)}${enCurso ? " (en curso)" : ""}.`}
         acciones={
           <div className="flex items-center gap-1 text-sm print:hidden">
-            <Link href={`/panel/semana?lunes=${sumarDias(lunes, -7)}`} className="rounded-lg border border-marino/15 bg-white px-3 py-2 hover:bg-marino/5" aria-label="Semana anterior">
-              ← Anterior
+            <Link href={`/panel/semana?lunes=${sumarDias(lunes, -7)}`} className="flex h-11 items-center gap-1 rounded-xl border border-marino/20 bg-white pr-3.5 pl-2 font-semibold hover:bg-marino/5" aria-label="Semana anterior">
+              <Flecha hacia="atras" /> Anterior
             </Link>
             {enCurso ? null : (
-              <Link href={`/panel/semana?lunes=${sumarDias(lunes, 7)}`} className="rounded-lg border border-marino/15 bg-white px-3 py-2 hover:bg-marino/5" aria-label="Semana siguiente">
-                Siguiente →
+              <Link href={`/panel/semana?lunes=${sumarDias(lunes, 7)}`} className="flex h-11 items-center gap-1 rounded-xl border border-marino/20 bg-white pr-2 pl-3.5 font-semibold hover:bg-marino/5" aria-label="Semana siguiente">
+                Siguiente <Flecha hacia="adelante" />
               </Link>
             )}
           </div>
@@ -139,7 +141,10 @@ export default async function PaginaSemana({ searchParams }: { searchParams: Pro
           <BotonWhatsapp telefono={null} texto={texto} className="rounded-xl bg-[#25d366] px-4 py-2.5 text-sm font-semibold text-white">
             Mandar por WhatsApp
           </BotonWhatsapp>
-          <BotonImprimir />
+          <BotonPDF texto={texto} nombre={`Resumen de la semana ${lunes}`} className="rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-marino/5">
+            Guardar PDF
+          </BotonPDF>
+          <BotonImprimir conPDF />
         </div>
         {a.rol === "dueno" ? <RecibirPorMail inicial={usuario.user?.user_metadata?.resumen_semanal !== false} mail={usuario.user?.email ?? null} /> : null}
       </section>

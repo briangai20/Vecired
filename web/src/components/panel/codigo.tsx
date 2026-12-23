@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { bloquear, desbloquear } from "@/app/panel/codigos-acciones";
 import { pideCodigo } from "@/lib/panel/codigos";
+import { TecladoCodigo } from "./teclado-codigo";
 
 // Códigos de autorización en el panel: cuando la base corta una acción porque
 // pide código (mensaje con 🔒), se abre esta ventanita, se pone el código del
@@ -118,13 +119,12 @@ function VentanaCodigo({ motivo, hayCodigos, puedeConfigurar, alTerminar }: { mo
   }
 
   return (
-    <div className="fixed inset-0 z-[100] grid place-items-center bg-black/55 p-4" onClick={() => alTerminar(false)}>
+    <div className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-black/55 p-4">
       <form
         role="dialog"
         aria-modal="true"
         aria-labelledby="titulo-codigo"
         onSubmit={enviar}
-        onClick={(e) => e.stopPropagation()}
         className="w-full max-w-sm rounded-2xl bg-white p-5 text-marino shadow-2xl"
       >
         <p id="titulo-codigo" className="flex items-center gap-2 text-lg font-bold">
@@ -133,19 +133,8 @@ function VentanaCodigo({ motivo, hayCodigos, puedeConfigurar, alTerminar }: { mo
         <p className="mt-1 text-sm text-marino/75">{motivo.replace(/^🔒\s*/, "") || "Esta acción necesita el código del dueño o del encargado."}</p>
         {hayCodigos ? (
           <>
-            <label className="mt-4 block text-sm font-semibold">
-              Código del dueño o del encargado
-              <input
-                autoFocus
-                type="password"
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={8}
-                value={codigo}
-                onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ""))}
-                className="campo mt-1 text-center text-2xl tracking-[0.5em]"
-              />
-            </label>
+            <p className="mt-3 mb-1 text-sm font-semibold">Código del dueño o del encargado</p>
+            <TecladoCodigo valor={codigo} alCambiar={setCodigo} />
             {error ? (
               <p role="alert" className="mt-2 text-sm font-semibold text-[#c92a2a]">
                 {error}

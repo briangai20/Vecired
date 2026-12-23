@@ -6,6 +6,7 @@ import { plata, plataExacta } from "@/lib/formato";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MEDIOS_PARA_ELEGIR, nombreMedio } from "@/lib/panel/gestion";
+import { BotonPDF } from "@/components/panel/boton-pdf";
 import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import { BotonVerMas } from "@/components/panel/ver-mas";
 import { useConCodigo } from "@/components/panel/codigo";
@@ -1370,6 +1371,9 @@ function Comprobante({ ultima, comercio, conFactura, alImprimir }: { ultima: Ult
       <BotonWhatsapp telefono={ultima.cliente?.telefono} texto={texto} titulo="Comprobante por WhatsApp" className="rounded-lg bg-[#25d366] px-3 py-1.5 font-semibold text-white hover:bg-[#1ebe5a]">
         {ultima.cliente?.telefono ? `WhatsApp a ${ultima.cliente.nombre.split(" ")[0]}` : "Por WhatsApp"}
       </BotonWhatsapp>
+      <BotonPDF ticket={ultima.ticket} nombre={`Comprobante ${n}`} className="rounded-lg border border-(--t-borde) px-3 py-1.5 font-semibold hover:bg-(--t-capa-2)">
+        PDF
+      </BotonPDF>
       {alImprimir ? (
         <button type="button" onClick={alImprimir} className="rounded-lg border border-(--t-borde) px-3 py-1.5 font-semibold hover:bg-(--t-capa-2)">
           Imprimir ticket

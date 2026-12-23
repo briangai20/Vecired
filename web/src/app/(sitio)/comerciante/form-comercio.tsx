@@ -8,6 +8,7 @@ import type { Tabla } from "@/lib/supabase/tipos";
 import { CENTROS, ZONA_INICIAL } from "@/lib/zonas";
 import type { Franja } from "@/lib/formato";
 import { guardarComercio, type Estado } from "./acciones";
+import { EstadoCambioNombre } from "./cambio-nombre";
 import { HorarioSemanal } from "./horario-semanal";
 import { ImagenComercio } from "./imagen-comercio";
 
@@ -27,6 +28,7 @@ export function FormComercio({
   zonas,
   franjas,
   verificacion,
+  cambioNombre,
   sucursalDe,
 }: {
   comercio: Tabla<"comercios"> | null;
@@ -34,6 +36,7 @@ export function FormComercio({
   zonas: Tabla<"zonas">[];
   franjas: Franja[];
   verificacion?: Tabla<"verificaciones_comercio"> | null;
+  cambioNombre?: Tabla<"cambios_nombre"> | null; // el último cambio de nombre que pidió
 }) {
   const [estado, accion, guardando] = useActionState<Estado, FormData>(guardarComercio, {});
   const listo = useListo();
@@ -77,11 +80,14 @@ export function FormComercio({
       {comercio ? <input type="hidden" name="logo_url_antes" value={comercio.logo_url ?? ""} /> : null}
       {verificacion ? <input type="hidden" name="hay_verificacion" value="1" /> : null}
       {sucursalDe ? <input type="hidden" name="sucursal_de" value={sucursalDe.id} /> : null}
-      <label className="block text-xs">
-        Nombre del comercio
-        <input name="nombre" required defaultValue={base?.nombre} className="campo mt-1" {...marcar("nombre")} />
-        <ErrorCampo id="error-nombre">{error("nombre")}</ErrorCampo>
-      </label>
+      <div className="text-xs">
+        <label className="block">
+          Nombre del comercio
+          <input name="nombre" required maxLength={80} defaultValue={base?.nombre} className="campo mt-1" {...marcar("nombre")} />
+          <ErrorCampo id="error-nombre">{error("nombre")}</ErrorCampo>
+        </label>
+        {comercio?.aprobado ? <EstadoCambioNombre comercio={comercio.id} cambio={cambioNombre ?? null} /> : null}
+      </div>
       <label className="block text-xs">
         Rubro
         <input name="rubro" required list="rubros" defaultValue={base?.rubro} className="campo mt-1" placeholder="Ferretería, mercería…" {...marcar("rubro")} />

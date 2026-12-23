@@ -7,7 +7,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 import Image from "next/image";
 import { LogoComercio } from "@/components/logo-comercio";
 import { enlaceWhatsapp } from "@/lib/whatsapp";
-import { revisarComercio } from "./acciones";
+import { resolverCambioNombre, revisarComercio } from "./acciones";
 import { Usuarios } from "./usuarios";
 import { chequeos, CONTROLES, distanciaDireccionPin, enlacesVerificacion, MOTIVOS, type Chequeo, type Control } from "./verificar";
 
@@ -41,7 +41,11 @@ async function Panel({ searchParams }: Pick<PageProps<"/admin">, "searchParams">
   const ver: Vista = typeof verParam === "string" && verParam in VISTAS ? (verParam as Vista) : "pendientes";
 
   const supabase = await supabaseServidor();
-  const [{ data }, { data: usuarios }] = await Promise.all([supabase.rpc("comercios_para_revisar"), supabase.rpc("usuarios_para_admin")]);
+  const [{ data }, { data: usuarios }, { data: nombres }] = await Promise.all([
+    supabase.rpc("comercios_para_revisar"),
+    supabase.rpc("usuarios_para_admin"),
+    supabase.from("cambios_nombre").select("*").eq("estado", "pendiente").order("id"),
+  ]);
   const todos = data ?? [];
   const vistaDe = (c: (typeof todos)[number]): Vista => (c.aprobado ? "publicados" : c.motivo_rechazo ? "rechazados" : "pendientes");
   const lista = todos.filter((c) => vistaDe(c) === ver);
@@ -86,6 +90,49 @@ async function Panel({ searchParams }: Pick<PageProps<"/admin">, "searchParams">
         <p role="status" className="rounded-2xl border border-marino/30 bg-white p-4 text-sm">
           {ok}
         </p>
+      ) : null}
+
+      {nombres?.length ? (
+        <section id="nombres" className="tarjeta scroll-mt-28 rounded-3xl p-6">
+          <h2 className="text-lg font-bold">Cambios de nombre para revisar ({nombres.length})</h2>
+          <ul className="mt-2 divide-y divide-white/20">
+            {nombres.map((n) => {
+              const c = todos.find((x) => x.id === n.comercio_id);
+              return (
+                <li key={n.id} className="py-4 text-sm">
+                  <p className="text-base break-words">
+                    {n.nombre_actual} → <b>{n.nombre_nuevo}</b>
+                  </p>
+                  <p className="mt-0.5 text-white/80">
+                    {c ? `${c.rubro} · ${c.direccion} · ${c.dueno_nombre || "Sin nombre"} (${c.dueno_email}) · ` : ""}
+                    Pedido el {fecha(n.creado_en)}
+                  </p>
+                  <a
+                    href={`https://www.google.com/search?q=${encodeURIComponent(`"${n.nombre_nuevo}" ${c?.direccion ?? ""} ${c?.zona ?? ""}`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1 inline-block underline"
+                  >
+                    Buscar el nombre nuevo en Google ↗
+                  </a>
+                  <form action={resolverCambioNombre} className="mt-3 flex flex-wrap items-end gap-2">
+                    <input type="hidden" name="cambio" value={n.id} />
+                    <label className="min-w-0 flex-1 basis-60 text-xs">
+                      Motivo si lo rechazás (lo ve el comerciante)
+                      <input name="motivo" maxLength={300} className="campo mt-1" placeholder="Ej.: no coincide con el cartel del local." />
+                    </label>
+                    <button name="accion" value="aprobar" className="boton rounded-xl px-4 py-2.5 font-semibold">
+                      Aprobar
+                    </button>
+                    <button name="accion" value="rechazar" className="rounded-xl border border-[#ffb4a2] px-4 py-2.5 font-semibold hover:bg-[#ffb4a2]/15">
+                      Rechazar
+                    </button>
+                  </form>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       ) : null}
 
       {ver === "usuarios" ? (

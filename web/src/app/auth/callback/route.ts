@@ -13,5 +13,10 @@ export async function GET(request: NextRequest) {
     const { error } = await supabase.auth.exchangeCodeForSession(codigo);
     if (!error) return NextResponse.redirect(new URL(siguiente, url.origin));
   }
+  // Cambio de mail: se confirma desde las dos casillas y el link vuelve sin
+  // código, o se abre en otro aparato. Igual quedó confirmado: "Mi perfil" dice cómo va.
+  if (siguiente.startsWith("/cuenta")) {
+    return NextResponse.redirect(new URL(url.searchParams.has("error") ? "/cuenta?mail=vencido" : siguiente, url.origin));
+  }
   return NextResponse.redirect(new URL("/ingresar?error=link", url.origin));
 }

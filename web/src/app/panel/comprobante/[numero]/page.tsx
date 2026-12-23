@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BotonPDF } from "@/components/panel/boton-pdf";
 import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -14,6 +15,7 @@ import { numeroFactura } from "@/lib/arca/piezas";
 import { Devolver } from "./devolver";
 import { FacturaDeVenta } from "./facturar";
 import { BotonImprimir, BotonTicket } from "./imprimir";
+import type { DatosTicket } from "@/lib/panel/ticket";
 import { porUnidad, sumarCantidades, textoCantidad, vaSuelto } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Comprobante" };
@@ -60,31 +62,33 @@ export default async function PaginaComprobante({ params, searchParams }: { para
   const quedan = quedanPorDevolver(items, devoluciones.flatMap((d) => d.devolucion_items));
   const absorbido = Number(v.absorbido ?? 0); // redondeo en efectivo o falta de cambio: no se cobró
   const puedeDevolver = !v.anulada_en && [...quedan.values()].some((n) => n > 0);
-  const fechaCorta = (f: string) => new Date(f).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const fechaCorta = (f: string) => new Date(f).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const ticket: DatosTicket = {
+    comercio: c.nombre,
+    direccion: c.direccion,
+    whatsapp: c.whatsapp,
+    numero: v.numero,
+    fecha: fecha.replace(",", ""),
+    items: items.map((i) => ({ nombre: i.nombre, cantidad: i.cantidad, unidad: i.unidad, precio: Number(i.descuento) ? undefined : Number(i.precio_unitario), importe: Number(i.precio_unitario) * i.cantidad, descuento: Number(i.descuento ?? 0), promo: i.promo })),
+    total: Number(v.total),
+    descuento: Number(v.descuento ?? 0),
+    absorbido,
+    medio: nombreMedio(v.medio_pago),
+    cliente: v.cliente?.nombre ?? null,
+    devuelto,
+    anulada: !!v.anulada_en,
+  };
 
   return (
     <div className="mx-auto max-w-sm">
       <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         {usa(a, "ticket") ? (
-          <BotonTicket
-            ticket={{
-              comercio: c.nombre,
-              direccion: c.direccion,
-              whatsapp: c.whatsapp,
-              numero: v.numero,
-              fecha: fecha.replace(",", ""),
-              items: items.map((i) => ({ nombre: i.nombre, cantidad: i.cantidad, unidad: i.unidad, precio: Number(i.descuento) ? undefined : Number(i.precio_unitario), importe: Number(i.precio_unitario) * i.cantidad, descuento: Number(i.descuento ?? 0), promo: i.promo })),
-              total: Number(v.total),
-              descuento: Number(v.descuento ?? 0),
-              absorbido,
-              medio: nombreMedio(v.medio_pago),
-              cliente: v.cliente?.nombre ?? null,
-              devuelto,
-              anulada: !!v.anulada_en,
-            }}
-          />
+          <BotonTicket ticket={ticket} />
         ) : null}
-        <BotonImprimir auto={imprimir === "1"} />
+        <BotonImprimir auto={imprimir === "1"} conPDF />
+        <BotonPDF ticket={ticket} nombre={`Comprobante ${String(v.numero).padStart(5, "0")}`} className="rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-marino/5">
+          Guardar PDF
+        </BotonPDF>
         {facturas?.find((f) => f.tipo === 11 && f.estado === "emitida") ? (
           <Link href={`/panel/factura/${facturas.find((f) => f.tipo === 11 && f.estado === "emitida")!.id}`} className="rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-marino/5">
             Ver la factura
@@ -95,7 +99,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
         </Link>
       </div>
 
-      <article className="caja p-5 text-sm text-marino print:rounded-none print:p-0 print:shadow-none">
+      <article className="caja hoja p-5 text-sm text-marino">
         <header className="border-b border-dashed border-marino/30 pb-3 text-center">
           <h1 className="text-lg font-black">{c.nombre}</h1>
           {c.direccion ? <p className="text-xs">{c.direccion}</p> : null}

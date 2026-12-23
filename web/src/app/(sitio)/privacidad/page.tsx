@@ -161,7 +161,7 @@ export default function PaginaPrivacidad() {
         <p>
           Podés borrar tu cuenta y tus datos cuando quieras desde <Link href="/cuenta">Mi perfil</Link>. También podés pedir
           ver, corregir, actualizar o borrar tus datos escribiéndonos a {MAIL_CONTACTO} desde el mail de tu cuenta.
-          Tu nombre y teléfono los podés cambiar en cualquier momento. Respondemos los pedidos de acceso en un máximo de 10 días
+          El teléfono, el mail y la contraseña los cambiás vos desde Mi perfil; si tu nombre tiene un error, pedinos que lo corrijamos. Respondemos los pedidos de acceso en un máximo de 10 días
           corridos y los de corrección o borrado en un máximo de 5 días hábiles.
         </p>
         <p>
