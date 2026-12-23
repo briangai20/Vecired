@@ -9,6 +9,7 @@ import type { EstadoTurno } from "@/lib/panel/turnos";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { fechaAR } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, incluye, puede, usa } from "@/lib/panel/acceso";
+import { alcanzaPara } from "@/lib/panel/recetas";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
@@ -32,7 +33,7 @@ export default async function PaginaMostrador() {
   const hoy = fechaAR(ahora);
   // Las ventas de los últimos 7 días: las de hoy se listan y todas sirven para buscar una devolución.
   const hace7 = new Date(new Date(`${hoy}T00:00:00-03:00`).getTime() - 6 * 86_400_000).toISOString();
-  const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }, { data: conexionMP }, { data: cobrosMP }, { data: listas }, { data: fijos }, { data: promos }, { data: promoItems }, { data: turno }] = await Promise.all([
+  const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }, { data: conexionMP }, { data: cobrosMP }, { data: listas }, { data: fijos }, { data: promos }, { data: promoItems }, { data: turno }, { data: recetas }, { data: recetaItems }] = await Promise.all([
     paginado((d, h) => supabase
       .from("productos")
       .select("id, nombre, precio, stock, stock_minimo, unidad, modo, codigo, marca, grupo, medida, material, color, ubicacion, activo")
@@ -61,10 +62,21 @@ export default async function PaginaMostrador() {
     supabase.from("promo_items").select("promo_id, producto_id, cantidad").eq("comercio_id", a.comercio.id).order("producto_id"),
     // Turnos por cajero (supabase/59_turnos_por_cajero.sql), si el comercio los usa.
     usa(a, "turnos") ? supabase.rpc("estado_turno", { p_comercio: a.comercio.id }) : Promise.resolve({ data: null }),
+    // Recetas de lo que se arma al vender: para cuántos alcanzan los ingredientes.
+    usa(a, "recetas") ? paginado((d, h) => supabase.from("recetas").select("producto_id, rinde").eq("comercio_id", a.comercio.id).eq("forma", "venta").order("producto_id").range(d, h)) : nada,
+    usa(a, "recetas") ? paginado((d, h) => supabase.from("receta_items").select("producto_id, insumo_id, cantidad").eq("comercio_id", a.comercio.id).order("producto_id").order("insumo_id").range(d, h)) : nada,
   ]);
   const cobrosSinVenta = (cobrosMP ?? []).map((c): CobroSinVenta => ({ id: c.id, monto: Number(c.monto), creado: c.creado_en, medio: medioDeVenta(c.medio), detalle: c.detalle as unknown as DetalleCobro }));
   const nombreDe = new Map((personas ?? []).map((p) => [p.usuario_id, p.nombre]));
   const saldo = new Map((saldos ?? []).map((s) => [s.cliente_id, Number(s.saldo)]));
+  const insumos = new Map((productos ?? []).map((p) => [p.id, { nombre: p.nombre, stock: p.stock, exacto: p.modo === "exacto" }]));
+  const unidadDeProducto = new Map((productos ?? []).map((p) => [p.id, p.unidad]));
+  const alcanza = new Map(
+    (recetas ?? []).map((r) => [
+      r.producto_id,
+      alcanzaPara({ rinde: Number(r.rinde), items: (recetaItems ?? []).filter((i) => i.producto_id === r.producto_id).map((i) => ({ insumo: i.insumo_id, cantidad: Number(i.cantidad) })) }, insumos, unidadDeProducto.get(r.producto_id)),
+    ]),
+  );
   const hora = (f: string) => new Date(f).toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit" });
   return (
     <>
@@ -126,6 +138,7 @@ export default async function PaginaMostrador() {
             unidad: p.unidad,
             minimo: usa(a, "compras") ? p.stock_minimo : null,
             exacto: p.modo === "exacto",
+            alcanza: p.modo === "exacto" ? null : (alcanza.get(p.id) ?? null),
             codigo: p.codigo,
             grupo: p.grupo,
             marca: p.marca,

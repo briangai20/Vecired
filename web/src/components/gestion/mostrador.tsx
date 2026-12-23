@@ -37,6 +37,7 @@ export type ProductoMostrador = {
   stock: number | null;
   unidad?: string; // "kg", "metro" o "litro": al tocarlo se pone cuánto pesa
   exacto: boolean; // con cantidad exacta (los de hay/poco, a consultar o a pedido no bajan stock)
+  alcanza?: { cuanto: number; limita: string } | null; // se arma al vender: para cuántos dan los ingredientes
   codigo: string | null;
   grupo: string | null;
   texto: string; // nombre, marca, código… para buscar
@@ -730,7 +731,8 @@ export function Mostrador({
               <ul className="divide-y divide-(--t-borde) overflow-hidden rounded-2xl border border-(--t-borde) bg-white">
                 {enLista.map((p) => {
                   const lleva = enVenta(p.id);
-                  const sin = p.exacto && (p.stock ?? 0) <= 0;
+                  const sin = p.exacto ? (p.stock ?? 0) <= 0 : !!p.alcanza && p.alcanza.cuanto <= 0;
+                  const textoStock = p.alcanza ? (sin ? `Falta ${p.alcanza.limita}` : `Alcanza para ${textoCantidad(p.alcanza.cuanto, p.unidad)}`) : null;
                   const bajo = p.exacto && !sin && (p.stock ?? 0) <= (p.minimo ?? 0);
                   const datos = [p.marca, p.medida, p.color, p.material, p.codigo].filter(Boolean).join(" · ");
                   return (
@@ -751,11 +753,11 @@ export function Mostrador({
                           ) : null}
                         </span>
                         <span
-                          className={`hidden shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap sm:inline ${
+                          className={`hidden max-w-44 shrink-0 truncate rounded-md px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap sm:inline ${
                             sin ? "bg-[#c92a2a]/12 text-[#c92a2a]" : bajo ? "bg-[#c2410c]/12 text-[#c2410c]" : "bg-marino/5 text-marino/60"
                           }`}
                         >
-                          {p.exacto ? (sin ? "Sin stock" : `${bajo ? "Quedan " : "Stock "}${textoCantidad(p.stock ?? 0, p.unidad)}`) : "s/cant."}
+                          {textoStock ?? (p.exacto ? (sin ? "Sin stock" : `${bajo ? "Quedan " : "Stock "}${textoCantidad(p.stock ?? 0, p.unidad)}`) : "s/cant.")}
                         </span>
                         <span className="min-w-24 shrink-0 text-right text-base font-black whitespace-nowrap">
                           {plata(p.precio == null ? null : precioDe(p))}
@@ -770,7 +772,7 @@ export function Mostrador({
                       </button>
                       {sin || bajo ? (
                         <span className={`-mt-1.5 block px-3 pb-1.5 text-[11px] font-semibold sm:hidden ${sin ? "text-[#c92a2a]" : "text-[#c2410c]"}`}>
-                          {sin ? "Sin stock" : `Quedan ${textoCantidad(p.stock ?? 0, p.unidad)}`}
+                          {textoStock ?? (sin ? "Sin stock" : `Quedan ${textoCantidad(p.stock ?? 0, p.unidad)}`)}
                         </span>
                       ) : null}
                     </li>

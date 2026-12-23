@@ -12,7 +12,7 @@ export type Movimiento = {
   cantidad: number;
   unidad?: string;
   quedo: number | null;
-  motivo: "venta" | "venta_anulada" | "reserva" | "devolucion" | "ajuste" | "inicial" | "compra" | "vencido" | "conteo" | "perdida" | "pase";
+  motivo: "venta" | "venta_anulada" | "reserva" | "devolucion" | "ajuste" | "inicial" | "compra" | "vencido" | "conteo" | "perdida" | "pase" | "receta" | "elaboracion";
   quien: string;
 };
 
@@ -28,6 +28,8 @@ const MOTIVOS: Record<Movimiento["motivo"], string> = {
   conteo: "🔢 Conteo de stock",
   perdida: "💥 Rotura o pérdida",
   pase: "🔁 Pase entre locales",
+  receta: "🥪 Ingrediente de una venta",
+  elaboracion: "🧑‍🍳 Elaboración",
 };
 
 // Cada cambio de stock, con el motivo: para entender por qué un producto

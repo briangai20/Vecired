@@ -40,6 +40,11 @@ describe("mi gestión", () => {
     for (const r of ["Kiosco", "Ferretería", "Librería"]) expect(sugeridos(r, false)).not.toContain("balanza");
   });
 
+  it("las recetas, a quien prepara lo que vende", () => {
+    for (const r of ["Panadería", "Rotisería", "Fiambrería", "Casa de pastas"]) expect(sugeridos(r, false)).toContain("recetas");
+    for (const r of ["Kiosco", "Ferretería", "Mercería", "Verdulería"]) expect(sugeridos(r, false)).not.toContain("recetas");
+  });
+
   it("lo nuevo no se prende solo y se avisa una vez a quien le sirve", () => {
     expect(usaFuncion(null, "turnos")).toBe(false);
     expect(usaFuncion(["turnos"], "turnos")).toBe(true);

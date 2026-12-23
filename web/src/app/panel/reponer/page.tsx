@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
-import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { ultimosCostos } from "@/lib/panel/consultas";
 import { hayQueReponer, hoyAR, textoDias } from "@/lib/panel/gestion";
 import { planReposicion, textoDura, textoRitmo, visitas } from "@/lib/panel/reposicion";
@@ -12,7 +12,7 @@ import { paginado } from "@/lib/supabase/todas";
 import { ListaMinimos } from "./lista-minimos";
 import { MinimoParaTodos } from "./minimo-todos";
 import { PedidoProveedor } from "./pedido";
-import { redondear3 } from "@/lib/panel/peso";
+import { redondear3, textoCantidad } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Qué reponer" };
 
@@ -27,7 +27,7 @@ export default async function PaginaReponer() {
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
   const supabase = await supabaseServidor();
   const hace30 = new Date(new Date(`${hoyAR().fecha}T00:00:00-03:00`).getTime() - 30 * 86_400_000).toISOString();
-  const [{ data: productos }, { data: proveedores }, { data: compras }, { data: pedidos }, { data: vendidos }, { data: retiradas }, costos] = await Promise.all([
+  const [{ data: productos }, { data: proveedores }, { data: compras }, { data: pedidos }, { data: vendidos }, { data: retiradas }, costos, { data: usados }, { data: recetas }] = await Promise.all([
     paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, unidad, modo, proveedor_id, activo").eq("comercio_id", a.comercio.id).eq("modo", "exacto").order("nombre").range(d, h)),
     supabase.from("proveedores").select("id, nombre, contacto, whatsapp, dias").eq("comercio_id", a.comercio.id).order("nombre"),
     // La última compra de cada proveedor: al cargarla se borra el "Ya lo pedí".
@@ -60,9 +60,14 @@ export default async function PaginaReponer() {
     ),
     // El último precio de compra, para estimar cuánto sale cada pedido.
     ultimosCostos(supabase, a.comercio.id),
+    // Los ingredientes que se fueron en recetas también cuentan como ritmo de venta.
+    usa(a, "recetas") ? paginado((d, h) => supabase.from("insumos_usados").select("insumo_id, cantidad").eq("comercio_id", a.comercio.id).gte("creada_en", hace30).order("id").range(d, h)) : Promise.resolve({ data: [] }),
+    // Lo que se elabora en el local no se le pide a un proveedor.
+    usa(a, "recetas") ? supabase.from("recetas").select("producto_id").eq("comercio_id", a.comercio.id).eq("forma", "tanda").limit(1000) : Promise.resolve({ data: [] }),
   ]);
   const vendido30 = new Map<number, number>();
-  for (const v of [...(vendidos ?? []), ...(retiradas ?? [])]) if (v.producto_id) vendido30.set(v.producto_id, redondear3((vendido30.get(v.producto_id) ?? 0) + Number(v.cantidad)));
+  const deRecetas = (usados ?? []).map((u) => ({ producto_id: u.insumo_id, cantidad: u.cantidad }));
+  for (const v of [...(vendidos ?? []), ...(retiradas ?? []), ...deRecetas]) if (v.producto_id) vendido30.set(v.producto_id, redondear3((vendido30.get(v.producto_id) ?? 0) + Number(v.cantidad)));
   const pedidoDe = new Map((pedidos ?? []).map((p) => [p.proveedor_id, { en: p.creado_en, items: p.items }]));
   const ps = productos ?? [];
   const provs = proveedores ?? [];
@@ -74,7 +79,10 @@ export default async function PaginaReponer() {
   const visitasDe = new Map(provs.map((pv) => [pv.id, visitas(pv.dias, hoy)]));
   const sinDias = visitas([], hoy);
   const plan = new Map(ps.map((p) => [p.id, planReposicion({ stock: p.stock ?? 0, minimo: p.stock_minimo, vendido30: vendido30.get(p.id) ?? 0, unidad: p.unidad }, (p.proveedor_id ? visitasDe.get(p.proveedor_id) : null) ?? sinDias)]));
-  const bajos = ps.filter((p) => hayQueReponer(p) || plan.get(p.id)!.seTermina);
+  const seElabora = new Set((recetas ?? []).map((r) => r.producto_id));
+  const todosBajos = ps.filter((p) => hayQueReponer(p) || plan.get(p.id)!.seTermina);
+  const bajos = todosBajos.filter((p) => !seElabora.has(p.id));
+  const elaborar = todosBajos.filter((p) => seElabora.has(p.id));
   const grupos = [
     ...provs.map((pv) => ({ pv, items: bajos.filter((p) => p.proveedor_id === pv.id) })),
     { pv: null, items: bajos.filter((p) => !provs.some((pv) => pv.id === p.proveedor_id)) },
@@ -138,6 +146,30 @@ export default async function PaginaReponer() {
         </div>
       ) : null}
 
+      {elaborar.length ? (
+        <section className="caja mb-4 p-4 sm:p-5">
+          <h2 className="text-base font-bold">Para elaborar</h2>
+          <p className="text-xs text-marino/60">Lo hacés vos: anotá la tanda en Recetas y se suma al stock.</p>
+          <ul className="mt-2 divide-y divide-marino/10 text-sm">
+            {elaborar.map((p) => {
+              const x = item(p);
+              return (
+                <li key={p.id} className="flex items-start justify-between gap-3 py-2">
+                  <span className="min-w-0">
+                    <b className="break-words">{p.nombre}</b>
+                    <span className="block text-xs text-marino/60">{[`hay ${textoCantidad(x.stock, p.unidad)}`, x.ritmo].filter(Boolean).join(" · ")}</span>
+                  </span>
+                  <span className="shrink-0 text-xs font-semibold">hacé {textoCantidad(x.sugerido, p.unidad)}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <Link href="/panel/recetas" className="mt-2 inline-block text-sm font-semibold underline">
+            Ir a Recetas
+          </Link>
+        </section>
+      ) : null}
+
       {grupos.length ? (
         <div className={`gap-4 [&>*]:mb-4 [&>*]:break-inside-avoid ${grupos.length > 1 ? "lg:columns-2" : ""}`}>
           {grupos.map(({ pv, items, hoy: pasaHoy }) => (
@@ -170,7 +202,7 @@ export default async function PaginaReponer() {
             </section>
           ))}
         </div>
-      ) : (
+      ) : elaborar.length ? null : (
         <div className="caja p-8 text-center">
           <p className="text-3xl">✅</p>
           <p className="mt-2 font-semibold">No hay nada para reponer</p>

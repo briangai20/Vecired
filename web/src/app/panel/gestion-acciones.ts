@@ -667,6 +667,48 @@ export async function registrarPerdida(producto: number, cantidad: number, tipo:
   return { stock: data };
 }
 
+// Recetas e insumos (supabase/63_recetas_e_insumos.sql). La base controla que
+// los ingredientes sean del comercio y baja su stock.
+async function deReceta(que: string, f: (s: Awaited<ReturnType<typeof con>>["supabase"]) => PromiseLike<{ data?: unknown; error: { message: string; code?: string } | null }>): Promise<{ data?: unknown; error?: string }> {
+  try {
+    const { supabase } = await con("productos");
+    const { data, error } = await f(supabase);
+    if (error) return { error: motivo(error, que) };
+    refresh();
+    return { data };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+const esId = (n: unknown) => Number.isInteger(n) && (n as number) > 0;
+
+export async function guardarReceta(producto: number, forma: "venta" | "tanda", rinde: number, items: { insumo: number; cantidad: number }[]): Promise<{ error?: string }> {
+  if (!esId(producto) || !Array.isArray(items) || !items.every((i) => esId(i.insumo) && Number.isFinite(i.cantidad) && i.cantidad > 0) || !Number.isFinite(rinde) || rinde <= 0) return { error: "Revisá las cantidades de la receta." };
+  const { error } = await deReceta("guardar la receta", (s) =>
+    s.rpc("guardar_receta", { p_producto: producto, p_forma: forma, p_rinde: redondear3(rinde), p_items: items.slice(0, 41).map((i) => ({ insumo: i.insumo, cantidad: redondear3(i.cantidad) })) }),
+  );
+  return { error };
+}
+
+export async function borrarReceta(producto: number): Promise<{ error?: string }> {
+  if (!esId(producto)) return { error: "Receta no encontrada." };
+  const { error } = await deReceta("borrar la receta", (s) => s.rpc("borrar_receta", { p_producto: producto }));
+  return { error };
+}
+
+// igual: ya se avisó que falta algún ingrediente y lo elaboró de todos modos.
+export async function elaborarTanda(producto: number, cantidad: number, igual: boolean): Promise<{ stock?: number; error?: string }> {
+  if (!esId(producto) || !Number.isFinite(cantidad) || cantidad <= 0) return { error: "Decí cuánto elaboraste." };
+  const { data, error } = await deReceta("anotar la tanda", (s) => s.rpc("elaborar", { p_producto: producto, p_cantidad: redondear3(cantidad), p_igual: igual === true }));
+  return error ? { error } : { stock: Number((data as { stock: number }).stock) };
+}
+
+export async function deshacerTanda(id: number): Promise<{ error?: string }> {
+  if (!esId(id)) return { error: "Tanda no encontrada." };
+  const { error } = await deReceta("deshacer la tanda", (s) => s.rpc("deshacer_elaboracion", { p_elaboracion: id }));
+  return { error };
+}
+
 // Pases entre sucursales (supabase/52_pases_en_tres_pasos.sql): cada paso
 // lo hace la sucursal del panel y toca solo su stock.
 type Lista = { producto: number; cantidad: number }[];

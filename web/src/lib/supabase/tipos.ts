@@ -212,7 +212,7 @@ export type Database = {
         Relationships: []
       }
       stock_movimientos: {
-        Row: { id: number; comercio_id: number; producto_id: number | null; producto_nombre: string; cantidad: number; stock_resultante: number | null; unidad: "unidad" | "kg" | "metro" | "litro"; motivo: "venta" | "venta_anulada" | "reserva" | "devolucion" | "ajuste" | "inicial" | "compra" | "vencido" | "conteo" | "perdida" | "pase"; venta_id: number | null; autor_id: string | null; nota: string | null; creado_en: string }
+        Row: { id: number; comercio_id: number; producto_id: number | null; producto_nombre: string; cantidad: number; stock_resultante: number | null; unidad: "unidad" | "kg" | "metro" | "litro"; motivo: "venta" | "venta_anulada" | "reserva" | "devolucion" | "ajuste" | "inicial" | "compra" | "vencido" | "conteo" | "perdida" | "pase" | "receta" | "elaboracion"; venta_id: number | null; autor_id: string | null; nota: string | null; creado_en: string }
         Insert: never
         Update: never
         Relationships: []
@@ -443,6 +443,30 @@ export type Database = {
       }
       perdidas: {
         Row: { id: number; comercio_id: number; producto_id: number | null; producto_nombre: string; cantidad: number; unidad: "unidad" | "kg" | "metro" | "litro"; tipo: "rotura" | "robo" | "perdida" | "vencido" | "uso" | "otro"; costo_unitario: number | null; precio_unitario: number | null; nota: string | null; autor_id: string | null; creada_en: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      recetas: {
+        Row: { producto_id: number; comercio_id: number; forma: "venta" | "tanda"; rinde: number; actualizada_en: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      receta_items: {
+        Row: { producto_id: number; insumo_id: number; comercio_id: number; cantidad: number }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      elaboraciones: {
+        Row: { id: number; comercio_id: number; producto_id: number | null; producto_nombre: string; cantidad: number; unidad: "unidad" | "kg" | "metro" | "litro"; costo: number | null; autor_id: string | null; creada_en: string; anulada_en: string | null }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      insumos_usados: {
+        Row: { id: number; comercio_id: number; insumo_id: number; cantidad: number; baja: number; costo_unitario: number | null; venta_item_id: number | null; reserva_id: number | null; elaboracion_id: number | null; creada_en: string }
         Insert: never
         Update: never
         Relationships: []
@@ -954,6 +978,10 @@ export type Database = {
       otras_sucursales: { Args: { p_local: number }; Returns: { id: number; nombre: string; direccion: string }[] }
       mercaderia_de: { Args: { p_local: number; p_otra: number }; Returns: { id: number; nombre: string; marca: string | null; medida: string | null; color: string | null; codigo: string | null; stock: number | null; exacto: boolean; unidad: "unidad" | "kg" | "metro" | "litro" }[] }
       copiar_catalogo: { Args: { p_origen: number; p_destino: number }; Returns: number }
+      guardar_receta: { Args: { p_producto: number; p_forma: string; p_rinde: number; p_items: Json }; Returns: undefined }
+      borrar_receta: { Args: { p_producto: number }; Returns: undefined }
+      elaborar: { Args: { p_producto: number; p_cantidad: number; p_igual?: boolean }; Returns: Json }
+      deshacer_elaboracion: { Args: { p_elaboracion: number }; Returns: undefined }
       registrar_perdida: { Args: { p_producto: number; p_cantidad: number; p_tipo: string; p_nota?: string | null }; Returns: number | null }
       borrar_mi_cuenta: { Args: never; Returns: undefined }
       cancelar_reserva: { Args: { p_reserva: number }; Returns: undefined }
