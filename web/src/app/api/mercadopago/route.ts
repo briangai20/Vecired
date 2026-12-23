@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { actualizarCobro } from "@/lib/mercadopago/cobros";
+import { revisarPago } from "@/lib/mercadopago/reservas";
 import { firmaValida } from "@/lib/mercadopago/piezas";
 
 // Avisos (webhooks) de Mercado Pago: cuando una orden cambia, se pregunta a
@@ -37,5 +38,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false }, { status: 503 });
     }
   }
+  // Pago retenido de una reserva: también avisa si lo cobraron sin el código.
+  const { data: pago } = cobro ? { data: null } : await db.from("pagos_reserva").select("id").eq("orden_id", dataId).maybeSingle();
+  if (pago) await revisarPago(pago.id);
   return NextResponse.json({ ok: true });
 }

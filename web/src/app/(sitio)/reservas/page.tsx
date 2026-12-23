@@ -8,6 +8,7 @@ import { FotoProducto } from "@/components/foto-producto";
 import { Estrellas } from "@/components/insignias";
 import { LogoComercio } from "@/components/logo-comercio";
 import { fechaAR, franjasRetiro, plata, totalReserva } from "@/lib/formato";
+import { pagoOnlineListo } from "@/lib/mercadopago/api";
 import { usuarioActual } from "@/lib/sesion";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import type { Enum } from "@/lib/supabase/tipos";
@@ -56,7 +57,7 @@ export default function PaginaReservas({ searchParams }: PageProps<"/reservas">)
 async function Reservas({ searchParams }: Pick<PageProps<"/reservas">, "searchParams">) {
   const usuario = await usuarioActual();
   if (!usuario) redirect("/ingresar?siguiente=/reservas");
-  const { nueva: nuevaParam, error } = await searchParams;
+  const { nueva: nuevaParam, error, pagada } = await searchParams;
   const nueva = typeof nuevaParam === "string" ? nuevaParam : undefined;
 
   const supabase = await supabaseServidor();
@@ -95,6 +96,15 @@ async function Reservas({ searchParams }: Pick<PageProps<"/reservas">, "searchPa
       franjasDe.set(id, franjasRetiro(horarios ?? [], ahora, (cierres ?? []).map((c) => c.fecha)));
     }),
   );
+  // Comercios donde, con todo aceptado, también se puede pagar online.
+  const conPagoOnline = new Set<number>();
+  if (pagoOnlineListo())
+    await Promise.all(
+      [...new Set((reservas ?? []).filter((x) => x.estado === "aceptada").map((x) => x.comercio_id))].map(async (id) => {
+        const { data } = await supabase.rpc("acepta_pago_online", { p_comercio: id });
+        if (data) conPagoOnline.add(id);
+      }),
+    );
   const horaCorta = (f: string) =>
     new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit", day: "numeric", month: "numeric" }).format(new Date(f));
   const lista = reservas ?? [];
@@ -126,7 +136,7 @@ async function Reservas({ searchParams }: Pick<PageProps<"/reservas">, "searchPa
     ["⏳ Esperando al comercio", enCurso.filter((g) => estadoDe(g) === "pendiente")],
   ];
   const historial = grupos.filter((g) => !g.some((x) => EN_CURSO.includes(x.estado)));
-  const total = lista.filter((r) => EN_CURSO.includes(r.estado)).reduce((a, r) => a + (totalReserva(r) ?? 0), 0);
+  const total = lista.filter((r) => EN_CURSO.includes(r.estado) && r.medio_pago === "local").reduce((a, r) => a + (totalReserva(r) ?? 0), 0);
 
   function tarjeta(g: Reserva[]) {
     const r = g[0];
@@ -197,10 +207,21 @@ async function Reservas({ searchParams }: Pick<PageProps<"/reservas">, "searchPa
             <p className="text-xs leading-tight">
               <b>Código de retiro</b>
               <br />
-              {esPedido ? "Uno solo para todo el pedido." : "Mostralo en el local."} No lo compartas.
+              {esPedido ? "Uno solo para todo el pedido." : "Mostralo en el local."} <b>Dalo recién cuando tengas el producto en la mano</b>, nunca por mensaje.
             </p>
             <p className="font-mono text-2xl font-black tracking-[0.25em] text-naranja">{codigo}</p>
           </div>
+        ) : null}
+
+        {estado === "aceptada" && g.some((x) => x.estado === "aceptada" && x.medio_pago === "online") ? (
+          <p className="info mt-3 text-xs">
+            <b>💳 Pagada con tarjeta.</b> El monto está reservado y se cobra recién cuando retirás. Si no retirás o la cancelás, no se te cobra.
+          </p>
+        ) : codigo && !aRepro && totalG != null && !g.some((x) => x.estado === "pendiente") && conPagoOnline.has(r.comercio_id) ? (
+          // Un enlace común: esa página tiene permisos propios para el formulario de Mercado Pago.
+          <a href={`/reservas/pagar/${r.id}`} className="mt-3 block rounded-xl border border-white/50 px-4 py-2.5 text-center text-sm font-semibold hover:bg-white/10">
+            💳 Pagar ahora con tarjeta de crédito
+          </a>
         ) : null}
 
         {e.detalle && !codigo ? <p className="mt-2 text-xs text-white/80">{e.detalle}</p> : null}
@@ -337,6 +358,11 @@ async function Reservas({ searchParams }: Pick<PageProps<"/reservas">, "searchPa
       {typeof error === "string" ? (
         <p role="alert" className="mb-4 rounded-2xl border border-naranja bg-naranja/10 p-4 text-sm">
           {error}
+        </p>
+      ) : null}
+      {pagada && lista.some((r) => String(r.id) === pagada && r.medio_pago === "online") ? (
+        <p role="status" className="info mb-4 text-sm">
+          <b>💳 ¡Listo! El monto quedó reservado en tu tarjeta.</b> Se cobra recién cuando retirás y das tu código.
         </p>
       ) : null}
       {nueva ? <ReservaNueva reserva={lista.find((r) => String(r.id) === nueva)} /> : null}

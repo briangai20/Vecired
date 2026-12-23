@@ -102,3 +102,25 @@ export function medioDeVenta(tipo: string | null | undefined): "debito" | "credi
 
 // Una referencia única y válida para Mercado Pago (letras, números, - y _; hasta 64).
 export const nuevaReferencia = (comercioId: number) => `vr-${comercioId}-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`;
+
+// ---------------------------------------------------------------------
+// Orden con la plata retenida → en qué está
+// ---------------------------------------------------------------------
+export type EstadoRetenida = "retenida" | "cobrada" | "suelta" | "devuelta" | "en_proceso";
+
+export function estadoRetenida(o: { status?: string; status_detail?: string }): EstadoRetenida {
+  if (o.status_detail === "waiting_capture") return "retenida";
+  switch (o.status) {
+    case "processed":
+      return /refunded/.test(o.status_detail ?? "") && o.status_detail !== "partially_refunded" ? "devuelta" : "cobrada";
+    case "refunded":
+      return "devuelta";
+    case "canceled":
+    case "cancelled":
+    case "expired":
+    case "failed":
+      return "suelta";
+    default:
+      return "en_proceso";
+  }
+}

@@ -35,6 +35,9 @@ const CSP = [
   "object-src 'none'",
   ...(enDesarrollo ? [] : ["upgrade-insecure-requests"]),
 ].join("; ");
+// Solo la página de pagar una reserva carga el formulario de Mercado Pago.
+const MP = "https://*.mercadopago.com https://*.mercadolibre.com https://*.mercadolivre.com https://*.mlstatic.com";
+const CSP_PAGAR = CSP.replace("script-src ", `script-src ${MP} `).replace("connect-src ", `connect-src ${MP} `).replace("frame-src ", `frame-src ${MP} `).replace("img-src ", `img-src ${MP} `);
 const SEGURIDAD = [
   { key: "Content-Security-Policy", value: CSP },
   { key: "X-Frame-Options", value: "DENY" },
@@ -65,6 +68,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: SEGURIDAD },
+      { source: "/reservas/pagar/:id", headers: [{ key: "Content-Security-Policy", value: CSP_PAGAR }] },
       // El lector de códigos va en una carpeta con su versión: no cambia nunca.
       { source: "/lector/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       {

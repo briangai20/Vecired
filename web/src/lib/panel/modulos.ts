@@ -16,6 +16,7 @@ export type Modulo = {
   rubros: Tipo[]; // a quiénes les viene sugerida
   palabras?: string[]; // o a los rubros que dicen alguna de estas palabras (sin tildes)
   variosLocales?: boolean; // solo tiene sentido con más de un local
+  conMP?: boolean; // solo se ofrece si VeciRed ya tiene habilitado Mercado Pago
   // Se sumó después de "Mi gestión" (fecha ISO): quien todavía no eligió no la ve
   // hasta prenderla, y a quien ya había elegido se le avisa que existe.
   desde?: string;
@@ -31,6 +32,7 @@ export const MODULOS: Modulo[] = [
   { id: "redondeo", nombre: "Redondeo en efectivo", detalle: "Si pagan en efectivo, el total baja solo a un monto fácil de cobrar ($ 2.901,08 pasa a $ 2.900). Siempre a favor del cliente.", icono: "plata", secciones: [], rubros: ["almacen", "ferreteria", "merceria", "mascotas"], desde: "2026-12-23T14:08:00-03:00" },
   { id: "recetas", nombre: "Recetas e ingredientes", detalle: "Para lo que preparás en el local: al vender un sándwich o anotar una tanda de pan, bajan los ingredientes y sabés cuánto te cuesta.", icono: "caja", secciones: ["recetas"], rubros: [], palabras: ["fiambr", "panader", "panific", "rotiser", "confiter", "paster", "reposter", "heladeri", "cafeter", "pizz", "empanad", "sandwich", "pastas", "comida", "viand", "restaur", "cocina"], desde: "2026-12-23T15:30:00-03:00" },
   { id: "encargos", nombre: "Pedidos para llevar y con envío", detalle: "Lo que te piden por teléfono o WhatsApp: a nombre de quién, para qué hora, a dónde va y quién lo lleva. Se cobra al entregar o antes.", icono: "camion", secciones: ["encargos"], rubros: [], palabras: ["fiambr", "panader", "rotiser", "confiter", "paster", "reposter", "heladeri", "cafeter", "pizz", "empanad", "sandwich", "pastas", "comida", "viand", "restaur", "cocina", "carnicer", "verduler"], desde: "2026-12-23T15:45:00-03:00" },
+  { id: "pago_online", nombre: "Reservas pagadas online", detalle: "El cliente paga con tarjeta de crédito y la plata queda retenida: la cobrás cuando retira y ponés su código. Necesita tu Mercado Pago conectado.", icono: "plata", secciones: [], rubros: [], conMP: true, desde: "2026-12-23T20:00:00-03:00" },
   { id: "promos", nombre: "Promos y combos", detalle: "2x1, combos y descuentos que se aplican solos en el mostrador.", icono: "ofertas", secciones: ["promos"], rubros: ["almacen", "merceria", "mascotas", "general"] },
   { id: "listas", nombre: "Listas de precios", detalle: "Precio mayorista o especial para algunos clientes.", icono: "plata", secciones: ["listas"], rubros: ["ferreteria", "merceria"] },
   { id: "clientes", nombre: "Clientes y fiado", detalle: "Tus clientes, lo que te deben y sus pagos.", icono: "fiado", secciones: ["clientes"], rubros: TODOS },
@@ -70,7 +72,7 @@ export function tipoRubro(rubro: string): Tipo {
 }
 
 // Las que se le ofrecen a este comercio (sin sucursales, no tiene sentido pasar mercadería).
-export const modulosPara = (variosLocales: boolean) => MODULOS.filter((m) => variosLocales || !m.variosLocales);
+export const modulosPara = (variosLocales: boolean, conMP = false) => MODULOS.filter((m) => (variosLocales || !m.variosLocales) && (conMP || !m.conMP));
 
 export function sugeridos(rubro: string, variosLocales: boolean) {
   const tipo = tipoRubro(rubro);

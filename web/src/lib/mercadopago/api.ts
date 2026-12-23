@@ -238,3 +238,53 @@ export async function cancelarOrden(comercioId: number, orden: string) {
   if (!cu) return;
   await llamar("POST", `/v1/orders/${encodeURIComponent(orden)}/cancel`, cu.token, undefined, randomUUID()).catch(() => {});
 }
+
+// ---------------------------------------------------------------------
+// Pago online de reservas: la plata queda retenida en la tarjeta (API de
+// Orders con capture_mode "manual") y se cobra cuando el cliente retira.
+// ---------------------------------------------------------------------
+// La clave pública de VeciRed: con ella el formulario de tarjeta (que es de
+// Mercado Pago) cifra los datos. MP_PUBLIC_KEY, y MP_PRUEBA=1 con claves de prueba.
+export const clavePublicaMP = () => limpio(process.env.MP_PUBLIC_KEY);
+export const pagoOnlineListo = () => mpListo() && !!clavePublicaMP();
+const enPrueba = () => process.env.MP_PRUEBA?.trim() === "1";
+
+export type OrdenRetenida = { id: string; status?: string; status_detail?: string };
+
+export async function retenerTarjeta(comercioId: number, p: { referencia: string; monto: number; tarjeta: string; marca: string; mail: string }) {
+  const cu = await cuentaDe(comercioId);
+  if (!cu) throw new Error("El comercio no tiene Mercado Pago conectado");
+  const monto = p.monto.toFixed(2);
+  return llamar<OrdenRetenida>(
+    "POST",
+    "/v1/orders",
+    cu.token,
+    {
+      type: "online",
+      processing_mode: "automatic",
+      capture_mode: "manual",
+      external_reference: p.referencia,
+      total_amount: monto,
+      // Con claves de prueba, Mercado Pago solo acepta mails de prueba.
+      payer: { email: enPrueba() ? "test_vecired@testuser.com" : p.mail },
+      transactions: { payments: [{ amount: monto, payment_method: { id: p.marca, type: "credit_card", token: p.tarjeta, installments: 1 } }] },
+    },
+    p.referencia,
+  );
+}
+
+async function sobreOrden(comercioId: number, orden: string, accion: "capture" | "cancel" | "refund") {
+  const cu = await cuentaDe(comercioId);
+  if (!cu) throw new Error("El comercio no tiene Mercado Pago conectado");
+  // Repetirlo no lo hace dos veces: Mercado Pago lo rechaza según el estado de la orden.
+  await llamar("POST", `/v1/orders/${encodeURIComponent(orden)}/${accion}`, cu.token, undefined, randomUUID());
+}
+export const cobrarRetenida = (comercio: number, orden: string) => sobreOrden(comercio, orden, "capture");
+export const soltarRetenida = (comercio: number, orden: string) => sobreOrden(comercio, orden, "cancel");
+export const devolverOrden = (comercio: number, orden: string) => sobreOrden(comercio, orden, "refund");
+
+export async function leerRetenida(comercioId: number, orden: string) {
+  const cu = await cuentaDe(comercioId);
+  if (!cu) throw new Error("El comercio no tiene Mercado Pago conectado");
+  return llamar<OrdenRetenida>("GET", `/v1/orders/${encodeURIComponent(orden)}`, cu.token);
+}

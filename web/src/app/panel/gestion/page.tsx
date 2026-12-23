@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { accesoPanel } from "@/lib/panel/acceso";
 import { formatosDe } from "@/lib/panel/balanza";
+import { pagoOnlineListo } from "@/lib/mercadopago/api";
 import { modulosPara, sugeridos } from "@/lib/panel/modulos";
 import { nombreRubro } from "@/lib/rubros";
 import { supabaseServidor } from "@/lib/supabase/servidor";
@@ -28,7 +29,7 @@ export default async function PaginaGestion() {
   ]);
   const varios = !!otros?.length;
   const sugerencia = sugeridos(a.comercio.rubro, varios);
-  const modulos = modulosPara(varios);
+  const modulos = modulosPara(varios, pagoOnlineListo());
   const ids = new Set(modulos.map((m) => m.id));
   const elegidas = a.funciones?.filter((id) => ids.has(id)) ?? null;
   // Lo que conviene saber antes de apagar algo que se está usando.

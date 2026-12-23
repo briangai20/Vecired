@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MODULOS, novedades, seccionApagada, sugeridos, tipoRubro, usaFuncion } from "./modulos";
+import { MODULOS, modulosPara, novedades, seccionApagada, sugeridos, tipoRubro, usaFuncion } from "./modulos";
 import { SECCIONES } from "./secciones";
 
 describe("mi gestión", () => {
@@ -19,6 +19,12 @@ describe("mi gestión", () => {
     expect(sugeridos("Mercería", false)).toEqual(["peso", "redondeo", "promos", "listas", "clientes", "compras"]);
     expect(sugeridos("Mascotas", false)).toEqual(["peso", "redondeo", "promos", "clientes", "compras", "maximo", "vencimientos", "perdidas"]);
     expect(sugeridos("Juguetería", false)).toEqual(["promos", "clientes", "compras"]);
+  });
+
+  it("el pago online se ofrece solo si Mercado Pago está habilitado", () => {
+    expect(modulosPara(false).some((m) => m.id === "pago_online")).toBe(false);
+    expect(modulosPara(false, true).some((m) => m.id === "pago_online")).toBe(true);
+    expect(usaFuncion(null, "pago_online")).toBe(false);
   });
 
   it("los pases solo se sugieren con más de un local", () => {

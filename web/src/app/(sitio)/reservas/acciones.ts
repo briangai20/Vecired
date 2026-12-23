@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { avisarReserva } from "@/lib/avisos";
+import { soltarDeReservas } from "@/lib/mercadopago/reservas";
 import { usuarioActual } from "@/lib/sesion";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import type { TablesInsert } from "@/lib/supabase/tipos";
@@ -77,6 +78,7 @@ export async function cancelar(d: FormData) {
     const { error } = await supabase.rpc("cancelar_reserva", { p_reserva: reserva });
     if (!error) after(() => avisarReserva(reserva, "cancelada"));
   }
+  after(() => soltarDeReservas(ids));
   redirect("/reservas"); // sin "?nueva=1", para que no quede el cartel de "¡Listo, reservaste!"
 }
 

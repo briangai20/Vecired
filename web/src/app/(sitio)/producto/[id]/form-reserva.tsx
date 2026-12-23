@@ -101,7 +101,7 @@ export function FormReserva({ productoId, maximo, franjas, textoBoton, precio, p
         </div>
       ) : null}
       <p className="mt-3 text-xs text-white/80">
-        Pagás en el local al retirar{precio == null ? " (el precio te lo confirma el comercio)" : ""}. El pago online con Mercado Pago llega pronto.
+        Pagás en el local al retirar{precio == null ? " (el precio te lo confirma el comercio)" : ""}.
       </p>
       <button disabled={enviando || !listo} className="boton mt-4 w-full rounded-xl px-4 py-3 text-sm font-semibold">
         {enviando ? "Reservando…" : ya ? "⚡ Reservar y voy ahora" : textoBoton}

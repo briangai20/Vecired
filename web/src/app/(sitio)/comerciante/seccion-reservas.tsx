@@ -103,7 +103,7 @@ export async function SeccionReservas({ comercio, usuarioId, conTitulo = true }:
                     <div className="min-w-0">
                       <p className="font-semibold">{esPedido ? `🛒 Pedido de ${g.length} productos` : `${r.producto_nombre} × ${r.cantidad}`}</p>
                       <p className="text-xs text-(--t-suave)">
-                        Retira: {r.retiro} · {r.medio_pago === "online" ? "Pagó online" : "Paga en el local"}
+                        Retira: {r.retiro} · {g.some((x) => x.medio_pago === "online" && x.estado === "aceptada") ? "💳 Pagada: la cobrás al poner el código" : r.medio_pago === "online" && r.estado === "retirada" ? "Pagó online" : "Paga en el local"}
                       </p>
                     </div>
                     {r.retiro_ya ? <span className="shrink-0 rounded-full bg-naranja px-2 py-0.5 text-[11px] font-bold">⚡ Retiro ya · ya aceptada</span> : null}

@@ -80,6 +80,8 @@ export async function cancelarCobro(comercioId: number, id: number): Promise<{ p
 export async function desconectarMP(): Promise<{ error?: string }> {
   const r = await accesoPanel();
   if ("falta" in r || r.acceso.rol !== "dueno") return { error: "Solo el dueño puede desconectar Mercado Pago." };
+  const { data: vivos } = await supabaseAdmin()!.from("pagos_reserva").select("id").eq("comercio_id", r.acceso.comercio.id).in("estado", ["creando", "retenido", "cobrando", "por_soltar"]).limit(1);
+  if (vivos?.length) return { error: "Hay reservas pagadas online sin retirar. Vas a poder desconectarla cuando se terminen." };
   await desconectar(r.acceso.comercio.id);
   refresh();
   return {};

@@ -513,6 +513,12 @@ export type Database = {
         Update: { orden_id?: string | null; estado?: "creado" | "pagado" | "cancelado" | "vencido" | "rechazado" | "devuelto"; venta_id?: number | null; tomado_en?: string | null; pago_id?: string | null; medio?: string | null; pagado_en?: string | null }
         Relationships: []
       }
+      pagos_reserva: {
+        Row: { id: number; clave: string; reserva_id: number | null; reservas: number[]; comercio_id: number; comprador_id: string | null; referencia: string; orden_id: string | null; monto: number; estado: "creando" | "retenido" | "cobrando" | "cobrado" | "por_soltar" | "soltado" | "rechazado" | "devuelto"; creado_en: string; retenido_en: string | null; codigo_ok_en: string | null; cerrado_en: string | null; nota: string | null }
+        Insert: never
+        Update: { orden_id?: string | null; estado?: "rechazado" | "por_soltar" | "soltado"; cerrado_en?: string | null; nota?: string | null }
+        Relationships: []
+      }
       caja_cierres: {
         Row: { id: number; comercio_id: number; desde: string; hasta: string; total_ventas: number; fondo_inicial: number; efectivo_esperado: number; efectivo_contado: number; deja_en_caja: number; detalle: Json; nota: string | null; autor_id: string | null; cajero: string | null }
         Insert: { comercio_id: number; desde: string; hasta?: string; total_ventas?: number; fondo_inicial?: number; efectivo_esperado?: number; efectivo_contado: number; deja_en_caja?: number; detalle?: Json; nota?: string | null; autor_id?: string }
@@ -944,6 +950,11 @@ export type Database = {
       dar_de_baja_mi_comercio: { Args: { p_motivo: string; p_comercio?: number | null }; Returns: number }
       precio_con_promo: { Args: { p_producto: number; p_cantidad: number }; Returns: { precio_unitario: number | null; descuento: number; promo: string | null }[] }
       problema_texto: { Args: { p_texto: string; p_nivel: string }; Returns: string | null }
+      preparar_pago_reserva: { Args: { p_reserva: number; p_comprador: string }; Returns: Database["public"]["Tables"]["pagos_reserva"]["Row"] }
+      anotar_retencion: { Args: { p_pago: number; p_orden: string }; Returns: boolean }
+      terminar_cobro: { Args: { p_pago: number; p_cobrado: boolean; p_nota?: string }; Returns: undefined }
+      anotar_cobro_indebido: { Args: { p_pago: number; p_devuelto: boolean }; Returns: undefined }
+      acepta_pago_online: { Args: { p_comercio: number }; Returns: boolean }
       confirmar_retiro: { Args: { p_reserva: number; p_codigo: string }; Returns: string | null }
       entregar_sin_codigo: { Args: { p_reserva: number; p_motivo: string }; Returns: undefined }
       reclamar_retiro: { Args: { p_reserva: number; p_texto: string }; Returns: undefined }

@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { accesoPanel, usa } from "@/lib/panel/acceso";
 import { formatosDe, type FormatoBalanza } from "@/lib/panel/balanza";
+import { pagoOnlineListo } from "@/lib/mercadopago/api";
 import { modulosPara } from "@/lib/panel/modulos";
 import { PASOS_REDONDEO } from "@/lib/panel/redondeo";
 import { supabaseServidor } from "@/lib/supabase/servidor";
@@ -16,7 +17,7 @@ export async function guardarGestion(funciones: string[], redondeo: number, bala
   if (a.rol !== "dueno") return { error: "Solo el dueño puede cambiar la gestión." };
   const supabase = await supabaseServidor();
   const { data: otros } = await supabase.rpc("otras_sucursales", { p_local: a.comercio.id });
-  const elegidas = modulosPara(!!otros?.length)
+  const elegidas = modulosPara(!!otros?.length, pagoOnlineListo())
     .map((m) => m.id)
     .filter((id) => Array.isArray(funciones) && funciones.includes(id));
   if (usa(a, "turnos") && !elegidas.includes("turnos")) {

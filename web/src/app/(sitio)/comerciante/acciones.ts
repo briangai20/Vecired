@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { avisarParaRevisar, avisarReserva, type Evento } from "@/lib/avisos";
 import { usuarioActual } from "@/lib/sesion";
+import { cobrarReserva, soltarDeReservas } from "@/lib/mercadopago/reservas";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { emparejar, MAX_FILAS, nombreNormal, type FilaProducto } from "@/lib/importar";
@@ -398,7 +399,11 @@ export async function confirmarRetiro(reserva: number, codigo: string): Promise<
   const supabase = await comerciante();
   const { data, error } = await supabase.rpc("confirmar_retiro", { p_reserva: reserva, p_codigo: String(codigo).slice(0, 10) });
   if (error) return { error: "No pudimos confirmar el retiro. Probá de nuevo." };
-  if (data) return { error: data };
+  if (data === "COBRAR") {
+    // Pagada online: recién ahora se cobra la plata retenida.
+    const cobro = await cobrarReserva(reserva);
+    if (cobro.error) return cobro;
+  } else if (data) return { error: data };
   after(() => avisarReserva(reserva, "retirada"));
   // La pantalla muestra "Entregado" un momento y después se recarga sola.
   return {};
@@ -425,7 +430,7 @@ export async function cancelarReprogramada(reserva: number, motivo: string): Pro
   if (m.length < 5) return { error: "Contale al cliente por qué la cancelás." };
   const { error } = await supabase.rpc("cancelar_reprogramada", { p_reserva: reserva, p_motivo: m });
   if (error) return { error: error.code === "P0001" ? error.message : "No pudimos cancelarla. Probá de nuevo." };
-  after(() => avisarReserva(reserva, "rechazada"));
+  after(() => Promise.all([avisarReserva(reserva, "rechazada"), soltarDeReservas([reserva])]));
   refresh();
   return {};
 }
@@ -441,6 +446,7 @@ export async function marcarNoVino(d: FormData) {
   const reserva = Number(texto(d, "reserva"));
   if (!reserva) return;
   const { error } = await supabase.rpc("marcar_no_vino", { p_reserva: reserva });
+  if (!error) after(() => soltarDeReservas([reserva]));
   await volverConError(error);
   await listo();
 }
