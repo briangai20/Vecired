@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Bloqueado } from "@/components/panel/partes";
 import { plata, plataExacta } from "@/lib/formato";
-import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { quedanPorDevolver, textoDevolucion } from "@/lib/panel/devoluciones";
 import { nombreMedio } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
@@ -64,23 +64,25 @@ export default async function PaginaComprobante({ params, searchParams }: { para
   return (
     <div className="mx-auto max-w-sm">
       <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
-        <BotonTicket
-          ticket={{
-            comercio: c.nombre,
-            direccion: c.direccion,
-            whatsapp: c.whatsapp,
-            numero: v.numero,
-            fecha: fecha.replace(",", ""),
-            items: items.map((i) => ({ nombre: i.nombre, cantidad: i.cantidad, importe: Number(i.precio_unitario) * i.cantidad, descuento: Number(i.descuento ?? 0), promo: i.promo })),
-            total: Number(v.total),
-            descuento: Number(v.descuento ?? 0),
-            absorbido: Number(v.absorbido ?? 0),
-            medio: nombreMedio(v.medio_pago),
-            cliente: v.cliente?.nombre ?? null,
-            devuelto,
-            anulada: !!v.anulada_en,
-          }}
-        />
+        {usa(a, "ticket") ? (
+          <BotonTicket
+            ticket={{
+              comercio: c.nombre,
+              direccion: c.direccion,
+              whatsapp: c.whatsapp,
+              numero: v.numero,
+              fecha: fecha.replace(",", ""),
+              items: items.map((i) => ({ nombre: i.nombre, cantidad: i.cantidad, importe: Number(i.precio_unitario) * i.cantidad, descuento: Number(i.descuento ?? 0), promo: i.promo })),
+              total: Number(v.total),
+              descuento: Number(v.descuento ?? 0),
+              absorbido: Number(v.absorbido ?? 0),
+              medio: nombreMedio(v.medio_pago),
+              cliente: v.cliente?.nombre ?? null,
+              devuelto,
+              anulada: !!v.anulada_en,
+            }}
+          />
+        ) : null}
         <BotonImprimir auto={imprimir === "1"} />
         {facturas?.find((f) => f.tipo === 11 && f.estado === "emitida") ? (
           <Link href={`/panel/factura/${facturas.find((f) => f.tipo === 11 && f.estado === "emitida")!.id}`} className="rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-marino/5">

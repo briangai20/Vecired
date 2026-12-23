@@ -3,6 +3,7 @@ import { plata } from "@/lib/formato";
 import { masVendidos, resumenVentas, ultimosCostos } from "@/lib/panel/consultas";
 import { DIAS_FIADO_VIEJO, deudores } from "@/lib/panel/fiado";
 import { hayQueReponer, nombreMedio } from "@/lib/panel/gestion";
+import { usaFuncion } from "@/lib/panel/modulos";
 import type { Database } from "@/lib/supabase/tipos";
 import { todas } from "@/lib/supabase/todas";
 
@@ -32,7 +33,9 @@ export function nombreSemana(lunes: string) {
 
 export type Semana = Awaited<ReturnType<typeof resumenSemana>>;
 
-export async function resumenSemana(supabase: Base, comercio: number, lunes: string) {
+// funciones: las que usa el comercio (Mi gestión); lo apagado va en cero, así no se nombra.
+export async function resumenSemana(supabase: Base, comercio: number, lunes: string, funciones: string[] | null = null) {
+  const usa = (id: string) => usaFuncion(funciones, id);
   const desde = inicioAR(lunes);
   const hasta = inicioAR(sumarDias(lunes, 7));
   const antes = inicioAR(sumarDias(lunes, -7));
@@ -72,7 +75,7 @@ export async function resumenSemana(supabase: Base, comercio: number, lunes: str
 
   const salieron = new Set(movidos.map((m) => m.producto_id));
   const quietos = productos.filter((p) => p.activo && (p.modo !== "exacto" || (p.stock ?? 0) > 0) && !salieron.has(p.id));
-  const deudas = [...deuda.values()];
+  const deudas = usa("clientes") ? [...deuda.values()] : [];
   const viejas = deudas.filter((d) => d.dias >= DIAS_FIADO_VIEJO);
   const faltante = suma((cierres.data ?? []).map((c) => Math.min(0, Number(c.efectivo_contado) - Number(c.efectivo_esperado))));
 
@@ -92,9 +95,9 @@ export async function resumenSemana(supabase: Base, comercio: number, lunes: str
       viejoTotal: suma(viejas.map((d) => d.saldo)),
     },
     caja: { cierres: cierres.data?.length ?? 0, faltante: -faltante },
-    reponer: productos.filter((p) => p.activo && hayQueReponer(p)).length,
+    reponer: usa("compras") ? productos.filter((p) => p.activo && hayQueReponer(p)).length : 0,
     quietos: quietos.length,
-    vencen: vencen.count ?? 0,
+    vencen: usa("vencimientos") ? (vencen.count ?? 0) : 0,
   };
 }
 

@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { GRUPOS, type Seccion } from "@/lib/panel/secciones";
 import { IconoPanel } from "./iconos";
 
-export type SeccionMenu = Seccion & { disponible: "ok" | "sin-permiso" | "fuera-del-plan"; aviso?: number };
+export type SeccionMenu = Seccion & { disponible: "ok" | "sin-permiso" | "apagada" | "fuera-del-plan"; aviso?: number };
 
 const activaEn = (ruta: string, s: Seccion) => (s.href === "/panel" ? ruta === "/panel" : ruta.startsWith(s.href.split("?")[0]));
 
@@ -29,7 +29,7 @@ function useTocada(ruta: string) {
 export function MenuPanel({ secciones, forma }: { secciones: SeccionMenu[]; forma: "lateral" | "pestanas" }) {
   const ruta = usePathname();
   const { activa, tocar } = useTocada(ruta);
-  const visibles = secciones.filter((s) => s.disponible !== "sin-permiso");
+  const visibles = secciones.filter((s) => s.disponible !== "sin-permiso" && s.disponible !== "apagada");
   // Celular: la pestaña de la página en la que se está queda a la vista.
   const fila = useRef<HTMLElement>(null);
   useEffect(() => {

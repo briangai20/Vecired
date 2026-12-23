@@ -4,6 +4,7 @@ import { cache } from "react";
 import { usuarioActual, type Usuario } from "@/lib/sesion";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import type { Tabla } from "@/lib/supabase/tipos";
+import { seccionApagada, usaFuncion } from "./modulos";
 import { PLANES, type Funcion, type Permiso, type Plan, type Seccion } from "./secciones";
 
 export type Rol = "dueno" | "encargado" | "empleado";
@@ -34,6 +35,7 @@ export type Acceso = {
   fijo: boolean; // este equipo está fijo en el local actual
   rol: Rol;
   permisos: Permiso[];
+  funciones: string[] | null; // las que eligió en "Mi gestión" (null: todavía no eligió, ve todas)
   plan: Plan;
   enPrueba: boolean; // piloto: todo incluido y sin cobrar
 };
@@ -45,9 +47,11 @@ export const accesoPanel = cache(async (): Promise<{ acceso: Acceso } | { falta:
   const usuario = await usuarioActual();
   if (!usuario) return { falta: "sesion" };
   const supabase = await supabaseServidor();
-  const [{ data: propios }, { data: miembros }, tarro] = await Promise.all([
+  const [{ data: propios }, { data: miembros }, { data: gestiones }, tarro] = await Promise.all([
     usuario.rol === "comerciante" ? supabase.from("comercios").select("*").eq("dueno_id", usuario.id).order("id") : Promise.resolve({ data: [] as Tabla<"comercios">[] }),
     supabase.from("comercio_miembros").select("rol, permisos, comercio:comercios(*)").eq("usuario_id", usuario.id).order("id"),
+    // Qué funciones usa cada local (supabase/58_gestion_por_comercio.sql).
+    supabase.from("gestion_comercio").select("comercio_id, funciones"),
     cookies(),
   ]);
   // Sus locales abiertos primero (en el orden en que los creó) y después los
@@ -78,6 +82,7 @@ export const accesoPanel = cache(async (): Promise<{ acceso: Acceso } | { falta:
       fijo: !!fijado,
       rol,
       permisos,
+      funciones: gestiones?.find((g) => g.comercio_id === comercio.id)?.funciones ?? null,
       // Durante el piloto, todos los comercios tienen el Pro gratis.
       plan: "pro",
       enPrueba: true,
@@ -88,9 +93,15 @@ export const accesoPanel = cache(async (): Promise<{ acceso: Acceso } | { falta:
 export const puede = (a: Acceso, p?: Permiso) => !p || a.permisos.includes(p);
 export const incluye = (a: Acceso, f?: Funcion) => !f || PLANES[a.plan].funciones.includes(f);
 
-// Cómo se ve cada sección para esta persona: disponible, sin permiso o fuera del plan.
-export function estadoSeccion(a: Acceso, s: Seccion): "ok" | "sin-permiso" | "fuera-del-plan" {
+// ¿El comercio usa esta función de "Mi gestión"? (ids de lib/panel/modulos.ts)
+export const usa = (a: Acceso, modulo: string) => usaFuncion(a.funciones, modulo);
+
+// Cómo se ve cada sección para esta persona: disponible, sin permiso, apagada
+// por el comercio en "Mi gestión" o fuera del plan.
+export type EstadoSeccion = "ok" | "sin-permiso" | "apagada" | "fuera-del-plan";
+export function estadoSeccion(a: Acceso, s: Seccion): EstadoSeccion {
   if (!puede(a, s.permiso)) return "sin-permiso";
+  if (seccionApagada(a.funciones, s.id)) return "apagada";
   if (!incluye(a, s.funcion)) return "fuera-del-plan";
   return "ok";
 }

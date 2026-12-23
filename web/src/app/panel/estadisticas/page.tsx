@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { ContenidoEstadisticas, leerPeriodo } from "@/app/(sitio)/comerciante/estadisticas/contenido";
 import Link from "next/link";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
-import { accesoPanel, estadoSeccion, incluye } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion, incluye, usa } from "@/lib/panel/acceso";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { LAPSOS, VentasLocal } from "./ventas-local";
 
@@ -31,7 +31,7 @@ export default async function PaginaEstadisticas({ searchParams }: { searchParam
         }
       />
       <div className="space-y-4">
-        {incluye(a, "stock") ? <VentasLocal comercio={a.comercio.id} lapso={lapso} enlace={enlace} /> : null}
+        {incluye(a, "stock") ? <VentasLocal comercio={a.comercio.id} conCompras={usa(a, "compras")} lapso={lapso} enlace={enlace} /> : null}
         <ContenidoEstadisticas comercio={a.comercio} periodo={leerPeriodo(periodo)} base="/panel/estadisticas" caja="caja p-4 sm:p-6" />
       </div>
     </>

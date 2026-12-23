@@ -5,7 +5,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { plata } from "@/lib/formato";
-import { accesoPanel, estadoSeccion, incluye, puede } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion, incluye, puede, usa } from "@/lib/panel/acceso";
 import { cuantosReponer } from "@/lib/panel/consultas";
 import { DIAS, frecuencia, hoyAR, MOMENTOS, NOMBRE_ROL_TAREA, tocaHoy, type TareaFija } from "@/lib/panel/gestion";
 import { DIAS_FIADO_VIEJO, deudores } from "@/lib/panel/fiado";
@@ -32,17 +32,18 @@ export default async function PaginaTareas() {
   const desde7 = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(hace7);
   const supabase = await supabaseServidor();
   const verProductos = puede(a, "productos");
-  const conGestion = incluye(a, "gestion");
+  const conFiado = incluye(a, "gestion") && usa(a, "clientes");
+  const conCompras = usa(a, "compras");
   const inicioHoy = new Date(inicioHoyAR()).toISOString();
   const [{ data: tareas }, { data: hechas }, { count: reservas }, reponer, { data: proveedores }, { data: saldos }, { data: clientes }, deuda, { count: exactos }, { count: contadosHoy }] = await Promise.all([
     supabase.from("tareas").select("id, texto, momento, dias, dia_mes, rol, activa, creada_en").eq("comercio_id", c).order("id"),
     supabase.from("tareas_hechas").select("tarea_id, dia, quien, hecha_en").eq("comercio_id", c).gte("dia", desde7),
     supabase.from("reservas").select("id", { count: "exact", head: true }).eq("comercio_id", c).eq("estado", "pendiente"),
-    verProductos ? cuantosReponer(supabase, c) : 0,
-    verProductos && conGestion ? supabase.from("proveedores").select("nombre, dias").eq("comercio_id", c) : Promise.resolve({ data: [] }),
-    conGestion ? paginado((d, h) => supabase.from("saldos_clientes").select("cliente_id, saldo").eq("comercio_id", c).gt("saldo", 0).order("cliente_id").range(d, h)) : Promise.resolve({ data: [] }),
-    conGestion ? paginado((d, h) => supabase.from("clientes").select("id, limite").eq("comercio_id", c).not("limite", "is", null).order("id").range(d, h)) : Promise.resolve({ data: [] }),
-    conGestion ? deudores(supabase, c) : null,
+    verProductos && conCompras ? cuantosReponer(supabase, c) : 0,
+    verProductos && conCompras && incluye(a, "gestion") ? supabase.from("proveedores").select("nombre, dias").eq("comercio_id", c) : Promise.resolve({ data: [] }),
+    conFiado ? paginado((d, h) => supabase.from("saldos_clientes").select("cliente_id, saldo").eq("comercio_id", c).gt("saldo", 0).order("cliente_id").range(d, h)) : Promise.resolve({ data: [] }),
+    conFiado ? paginado((d, h) => supabase.from("clientes").select("id, limite").eq("comercio_id", c).not("limite", "is", null).order("id").range(d, h)) : Promise.resolve({ data: [] }),
+    conFiado ? deudores(supabase, c) : null,
     // Conteo de a poco: cuántos se pueden contar y cuántos se contaron hoy.
     verProductos ? supabase.from("productos").select("id", { count: "exact", head: true }).eq("comercio_id", c).eq("modo", "exacto") : Promise.resolve({ count: 0 }),
     verProductos ? supabase.from("conteos_producto").select("producto_id", { count: "exact", head: true }).eq("comercio_id", c).gte("contado_en", inicioHoy) : Promise.resolve({ count: 0 }),

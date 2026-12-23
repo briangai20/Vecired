@@ -1,0 +1,78 @@
+import { sinAcentos } from "@/lib/rubros";
+import type { Icono } from "./secciones";
+
+// "Mi gestión": las funciones del panel que cada comercio prende o apaga
+// (supabase/58_gestion_por_comercio.sql). El rubro sugiere y el dueño decide.
+// Toda función nueva que no le sirva a todos se suma acá, con sus rubros.
+
+type Tipo = "almacen" | "ferreteria" | "merceria" | "mascotas" | "general";
+
+export type Modulo = {
+  id: string;
+  nombre: string;
+  detalle: string;
+  icono: Icono;
+  secciones: string[]; // ids de lib/panel/secciones.ts que se muestran o se esconden
+  rubros: Tipo[]; // a quiénes les viene sugerida
+  variosLocales?: boolean; // solo tiene sentido con más de un local
+};
+
+const TODOS: Tipo[] = ["almacen", "ferreteria", "merceria", "mascotas", "general"];
+
+export const MODULOS: Modulo[] = [
+  { id: "ticket", nombre: "Ticket y cajón", detalle: "Imprimir el ticket al cobrar y abrir el cajón de la plata.", icono: "mostrador", secciones: ["impresora"], rubros: ["almacen"] },
+  { id: "promos", nombre: "Promos y combos", detalle: "2x1, combos y descuentos que se aplican solos en el mostrador.", icono: "ofertas", secciones: ["promos"], rubros: ["almacen", "merceria", "mascotas", "general"] },
+  { id: "listas", nombre: "Listas de precios", detalle: "Precio mayorista o especial para algunos clientes.", icono: "plata", secciones: ["listas"], rubros: ["ferreteria", "merceria"] },
+  { id: "clientes", nombre: "Clientes y fiado", detalle: "Tus clientes, lo que te deben y sus pagos.", icono: "fiado", secciones: ["clientes"], rubros: TODOS },
+  { id: "compras", nombre: "Compras y qué reponer", detalle: "Proveedores, compras con su costo, pedidos y aviso de lo que se termina.", icono: "camion", secciones: ["compras", "reponer"], rubros: TODOS },
+  { id: "vencimientos", nombre: "Vencimientos", detalle: "Aviso de lo que está por vencer, para venderlo antes.", icono: "calendario", secciones: ["vencimientos"], rubros: ["almacen", "mascotas"] },
+  { id: "perdidas", nombre: "Roturas y pérdidas", detalle: "Lo que se rompe, falta o se usa en el local, y cuánta plata es.", icono: "alerta", secciones: ["perdidas"], rubros: ["almacen", "mascotas"] },
+  { id: "tareas", nombre: "Tareas del día", detalle: "Una lista para el equipo, con quién hizo cada cosa.", icono: "tilde", secciones: ["tareas"], rubros: [] },
+  { id: "pases", nombre: "Pases entre sucursales", detalle: "Pedir, enviar y recibir mercadería entre tus locales.", icono: "camion", secciones: ["pases"], rubros: TODOS, variosLocales: true },
+];
+
+// Palabras clave del rubro (que cada uno escribe a su manera), en orden.
+const CLAVES: [string, Tipo][] = [
+  ["mascot", "mascotas"],
+  ["veterinari", "mascotas"],
+  ["forraj", "mascotas"],
+  ["kiosc", "almacen"],
+  ["almacen", "almacen"],
+  ["despens", "almacen"],
+  ["mercado", "almacen"],
+  ["autoservicio", "almacen"],
+  ["fiambr", "almacen"],
+  ["dietetic", "almacen"],
+  ["verduler", "almacen"],
+  ["carnicer", "almacen"],
+  ["panader", "almacen"],
+  ["ferret", "ferreteria"],
+  ["pintur", "ferreteria"],
+  ["herraj", "ferreteria"],
+  ["corralon", "ferreteria"],
+  ["merceri", "merceria"],
+];
+
+export function tipoRubro(rubro: string): Tipo {
+  const r = sinAcentos(rubro);
+  return CLAVES.find(([clave]) => r.includes(clave))?.[1] ?? "general";
+}
+
+// Las que se le ofrecen a este comercio (sin sucursales, no tiene sentido pasar mercadería).
+export const modulosPara = (variosLocales: boolean) => MODULOS.filter((m) => variosLocales || !m.variosLocales);
+
+export function sugeridos(rubro: string, variosLocales: boolean) {
+  const tipo = tipoRubro(rubro);
+  return modulosPara(variosLocales)
+    .filter((m) => m.rubros.includes(tipo))
+    .map((m) => m.id);
+}
+
+// ¿El comercio usa esta función? null: todavía no eligió, usa todas.
+export const usaFuncion = (funciones: string[] | null, id: string) => funciones === null || funciones.includes(id);
+
+// ¿Esta sección del panel está apagada?
+export const seccionApagada = (funciones: string[] | null, seccion: string) => {
+  const m = MODULOS.find((x) => x.secciones.includes(seccion));
+  return !!m && !usaFuncion(funciones, m.id);
+};

@@ -13,7 +13,7 @@ type Producto = { id: number; nombre: string; codigo: string | null; stock: numb
 type Linea = { producto: Producto; cantidad: number; costo: number; vence: string };
 
 // Cargar lo que trajo el proveedor: el stock sube solo (también en la web).
-export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { productos: Producto[]; proveedores: { id: number; nombre: string }[]; inicial?: number | null; pedido?: { id: number; cantidad: number }[] }) {
+export function NuevaCompra({ productos, proveedores, inicial, pedido = [], conVencimiento }: { conVencimiento: boolean; productos: Producto[]; proveedores: { id: number; nombre: string }[]; inicial?: number | null; pedido?: { id: number; cantidad: number }[] }) {
   const [proveedor, setProveedor] = useState<number | null>(inicial ?? (pedido.length ? null : (proveedores[0]?.id ?? null)));
   const [remito, setRemito] = useState("");
   const [factura, setFactura] = useState<DatosFactura>(FACTURA_VACIA);
@@ -160,7 +160,7 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
               <th className="px-3 py-2 font-medium">Producto</th>
               <th className="px-2 py-2 font-medium">Cantidad</th>
               <th className="px-2 py-2 font-medium">Precio de compra c/u</th>
-              <th className="px-2 py-2 font-medium">Vence (opcional)</th>
+              {conVencimiento ? <th className="px-2 py-2 font-medium">Vence (opcional)</th> : null}
               <th className="px-3 py-2 text-right font-medium">Subtotal</th>
               <th />
             </tr>
@@ -195,11 +195,13 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [] }: { 
                       className="campo w-full py-1.5 sm:w-24"
                     />
                   </td>
-                  <td className="sm:px-2 sm:py-2">
-                    <span className="mb-0.5 block text-xs text-marino/60 sm:hidden">Vence (opcional)</span>
-                    <input type="date" value={l.vence} onChange={(e) => cambiar(l.producto.id, { vence: e.target.value })} aria-label={`Vencimiento de ${l.producto.nombre}`} className="campo w-full py-1.5 sm:w-36" />
-                  </td>
-                  <td className="self-end text-right font-semibold sm:px-3 sm:py-2">
+                  {conVencimiento ? (
+                    <td className="sm:px-2 sm:py-2">
+                      <span className="mb-0.5 block text-xs text-marino/60 sm:hidden">Vence (opcional)</span>
+                      <input type="date" value={l.vence} onChange={(e) => cambiar(l.producto.id, { vence: e.target.value })} aria-label={`Vencimiento de ${l.producto.nombre}`} className="campo w-full py-1.5 sm:w-36" />
+                    </td>
+                  ) : null}
+                  <td className={`${conVencimiento ? "" : "col-span-2 "}self-end text-right font-semibold sm:px-3 sm:py-2`}>
                     <span className="block text-xs font-normal text-marino/60 sm:hidden">Subtotal</span>
                     {plata(l.cantidad * l.costo)}
                   </td>

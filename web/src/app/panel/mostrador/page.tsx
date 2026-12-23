@@ -6,7 +6,7 @@ import type { DetalleCobro } from "@/app/panel/mercadopago/acciones";
 import { medioDeVenta } from "@/lib/mercadopago/piezas";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { fechaAR } from "@/lib/formato";
-import { accesoPanel, estadoSeccion, incluye, puede } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion, incluye, puede, usa } from "@/lib/panel/acceso";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
@@ -19,7 +19,10 @@ export default async function PaginaMostrador() {
   const a = r.acceso;
   const estado = estadoSeccion(a, SECCIONES.find((s) => s.id === "mostrador")!);
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
-  const conFiado = incluye(a, "gestion");
+  // Lo apagado en "Mi gestión" no se ve ni se aplica acá.
+  const conClientes = usa(a, "clientes");
+  const conFiado = incluye(a, "gestion") && conClientes;
+  const nada = Promise.resolve({ data: [] });
   const esDueno = a.rol === "dueno";
   const supabase = await supabaseServidor();
   const ahora = new Date();
@@ -40,7 +43,7 @@ export default async function PaginaMostrador() {
       .order("creada_en", { ascending: false })
       .limit(600),
     // El cliente se puede elegir con cualquier medio de pago (los saldos, solo con fiado).
-    paginado((d, h) => supabase.from("clientes").select("id, nombre, limite, telefono, lista_id").eq("comercio_id", a.comercio.id).order("nombre").range(d, h)),
+    conClientes ? paginado((d, h) => supabase.from("clientes").select("id, nombre, limite, telefono, lista_id").eq("comercio_id", a.comercio.id).order("nombre").range(d, h)) : nada,
     conFiado ? paginado((d, h) => supabase.from("saldos_clientes").select("cliente_id, saldo").eq("comercio_id", a.comercio.id).order("cliente_id").range(d, h)) : Promise.resolve({ data: [] }),
     // Quién vendió: solo lo ve el dueño.
     esDueno ? supabase.rpc("personas_comercio", { p_comercio: a.comercio.id }) : Promise.resolve({ data: [] }),
@@ -48,10 +51,10 @@ export default async function PaginaMostrador() {
     supabase.rpc("mp_conexion", { p_comercio: a.comercio.id }),
     supabase.from("mp_cobros").select("id, monto, creado_en, medio, detalle").eq("comercio_id", a.comercio.id).eq("estado", "pagado").is("venta_id", null).gte("creado_en", hace7).order("creado_en").limit(20),
     // Listas de precios (supabase/54_listas_de_precios.sql) y sus precios fijos.
-    supabase.from("listas_precios").select("id, nombre, ajuste, redondeo").eq("comercio_id", a.comercio.id).order("creada_en"),
-    paginado((d, h) => supabase.from("lista_precios_items").select("lista_id, producto_id, precio").eq("comercio_id", a.comercio.id).order("lista_id").order("producto_id").range(d, h)),
+    usa(a, "listas") ? supabase.from("listas_precios").select("id, nombre, ajuste, redondeo").eq("comercio_id", a.comercio.id).order("creada_en") : nada,
+    !usa(a, "listas") ? nada : paginado((d, h) => supabase.from("lista_precios_items").select("lista_id, producto_id, precio").eq("comercio_id", a.comercio.id).order("lista_id").order("producto_id").range(d, h)),
     // Promos del mostrador (supabase/56_promos.sql): las activas, para mostrar la rebaja antes de cobrar.
-    supabase.from("promos").select("*").eq("comercio_id", a.comercio.id).eq("activa", true).order("id"),
+    usa(a, "promos") ? supabase.from("promos").select("*").eq("comercio_id", a.comercio.id).eq("activa", true).order("id") : nada,
     supabase.from("promo_items").select("promo_id, producto_id, cantidad").eq("comercio_id", a.comercio.id).order("producto_id"),
   ]);
   const cobrosSinVenta = (cobrosMP ?? []).map((c): CobroSinVenta => ({ id: c.id, monto: Number(c.monto), creado: c.creado_en, medio: medioDeVenta(c.medio), detalle: c.detalle as unknown as DetalleCobro }));
@@ -75,6 +78,8 @@ export default async function PaginaMostrador() {
           conFactura={!!configARCA()}
           cobrosSinVenta={cobrosSinVenta}
           conFiado={conFiado}
+          conClientes={conClientes}
+          conTicket={usa(a, "ticket")}
           verVendedor={esDueno}
           clientes={(clientes ?? []).map((c) => ({ id: c.id, nombre: c.nombre, limite: c.limite == null ? null : Number(c.limite), saldo: saldo.get(c.id) ?? 0, telefono: c.telefono, lista: c.lista_id }))}
           promos={(promos ?? []).map((p) => ({
@@ -105,7 +110,7 @@ export default async function PaginaMostrador() {
             nombre: p.nombre,
             precio: p.precio,
             stock: p.stock,
-            minimo: p.stock_minimo,
+            minimo: usa(a, "compras") ? p.stock_minimo : null,
             exacto: p.modo === "exacto",
             codigo: p.codigo,
             grupo: p.grupo,

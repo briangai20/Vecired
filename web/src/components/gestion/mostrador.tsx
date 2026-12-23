@@ -83,6 +83,8 @@ export function Mostrador({
   clientes,
   puedeAnular = true,
   conFiado = true,
+  conClientes = true,
+  conTicket = true,
   verVendedor = false,
   puedeCargar = false,
   conMP = false,
@@ -99,6 +101,8 @@ export function Mostrador({
   clientes: ClienteMostrador[];
   puedeAnular?: boolean; // los empleados no anulan ventas (el dueño y los encargados, sí)
   conFiado?: boolean;
+  conClientes?: boolean; // el comercio usa "Clientes y fiado" (Mi gestión)
+  conTicket?: boolean; // el comercio usa "Ticket y cajón" (Mi gestión)
   verVendedor?: boolean; // solo el dueño ve quién hizo cada venta
   puedeCargar?: boolean; // puede cargar productos (guardar un código nuevo)
   conMP?: boolean; // tiene Mercado Pago conectado: "QR" muestra el QR con el monto
@@ -353,7 +357,7 @@ export function Mostrador({
         dudosa,
       });
       const suTicket = ticket(null, total);
-      conImpresora(() => alCobrar(suTicket, medio === "efectivo"));
+      if (conTicket) conImpresora(() => alCobrar(suTicket, medio === "efectivo"));
       setUltima(null);
       setLineas([]);
       setMedio("efectivo");
@@ -386,7 +390,7 @@ export function Mostrador({
         })
         .map((l) => l.nombre);
       const suTicket = ticket(r.numero ?? null, r.total ?? total);
-      conImpresora(() => alCobrar(suTicket, medio === "efectivo"));
+      if (conTicket) conImpresora(() => alCobrar(suTicket, medio === "efectivo"));
       setUltima({
         ticket: suTicket,
         numero: r.numero ?? 0,
@@ -780,56 +784,60 @@ export function Mostrador({
           ) : null}
 
           {/* Cliente: en cualquier medio de pago (de entrada, consumidor final) */}
-          <div className="mt-3 rounded-xl border border-(--t-borde) bg-white/60 p-2.5 text-xs">
-            <div className="flex items-end gap-2">
-              <label className="min-w-0 flex-1">
-                {medio === "fiado" ? "¿A quién se lo fiás?" : "Cliente"}
-                <select value={clienteId ?? ""} onChange={(e) => elegirCliente(Number(e.target.value) || null)} className="campo mt-1 py-1.5">
-                  <option value="">{medio === "fiado" ? "Elegí un cliente…" : "Consumidor final"}</option>
-                  {todosClientes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nombre}
-                      {c.saldo > 0 ? ` · debe ${plata(c.saldo)}` : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {conFiado ? (
-                <button type="button" onClick={() => setNuevoCliente(!nuevoCliente)} className="shrink-0 rounded-lg border border-(--t-borde) px-2.5 py-2 font-semibold hover:bg-(--t-capa-2)">
-                  + Nuevo
-                </button>
+          {conClientes || listas.length ? (
+            <div className="mt-3 rounded-xl border border-(--t-borde) bg-white/60 p-2.5 text-xs">
+              {conClientes ? (
+                <div className="flex items-end gap-2">
+                  <label className="min-w-0 flex-1">
+                    {medio === "fiado" ? "¿A quién se lo fiás?" : "Cliente"}
+                    <select value={clienteId ?? ""} onChange={(e) => elegirCliente(Number(e.target.value) || null)} className="campo mt-1 py-1.5">
+                      <option value="">{medio === "fiado" ? "Elegí un cliente…" : "Consumidor final"}</option>
+                      {todosClientes.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.nombre}
+                          {c.saldo > 0 ? ` · debe ${plata(c.saldo)}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {conFiado ? (
+                    <button type="button" onClick={() => setNuevoCliente(!nuevoCliente)} className="shrink-0 rounded-lg border border-(--t-borde) px-2.5 py-2 font-semibold hover:bg-(--t-capa-2)">
+                      + Nuevo
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              {nuevoCliente ? (
+                <ClienteRapido
+                  alGuardar={(c) => {
+                    setExtraClientes((xs) => [...xs, c]);
+                    setClienteId(c.id);
+                    setNuevoCliente(false);
+                  }}
+                />
+              ) : null}
+              {cliente && conFiado ? (
+                <p className={`mt-2 ${pasaLimite ? "font-semibold text-[#c92a2a]" : "text-(--t-suave)"}`}>
+                  {cliente.saldo > 0 ? `Ya debe ${plata(cliente.saldo)}.` : cliente.saldo < 0 ? `Tiene ${plata(-cliente.saldo)} a favor.` : "Está al día."}
+                  {medio === "fiado" && total ? ` Con esta venta: ${plata(cliente.saldo + total)}.` : ""}
+                  {pasaLimite ? ` Pasa su límite de ${plata(cliente.limite)}.` : ""}
+                </p>
+              ) : null}
+              {listas.length ? (
+                <label className={`block ${conClientes ? "mt-2" : ""}`}>
+                  Lista de precios
+                  <select value={listaId ?? ""} onChange={(e) => elegirLista(Number(e.target.value) || null)} className={`campo mt-1 py-1.5 ${lista ? "border-naranja font-semibold" : ""}`}>
+                    <option value="">Precio normal</option>
+                    {listas.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.nombre} ({textoAjuste(l.ajuste)})
+                      </option>
+                    ))}
+                  </select>
+                </label>
               ) : null}
             </div>
-            {nuevoCliente ? (
-              <ClienteRapido
-                alGuardar={(c) => {
-                  setExtraClientes((xs) => [...xs, c]);
-                  setClienteId(c.id);
-                  setNuevoCliente(false);
-                }}
-              />
-            ) : null}
-            {cliente && conFiado ? (
-              <p className={`mt-2 ${pasaLimite ? "font-semibold text-[#c92a2a]" : "text-(--t-suave)"}`}>
-                {cliente.saldo > 0 ? `Ya debe ${plata(cliente.saldo)}.` : cliente.saldo < 0 ? `Tiene ${plata(-cliente.saldo)} a favor.` : "Está al día."}
-                {medio === "fiado" && total ? ` Con esta venta: ${plata(cliente.saldo + total)}.` : ""}
-                {pasaLimite ? ` Pasa su límite de ${plata(cliente.limite)}.` : ""}
-              </p>
-            ) : null}
-            {listas.length ? (
-              <label className="mt-2 block">
-                Lista de precios
-                <select value={listaId ?? ""} onChange={(e) => elegirLista(Number(e.target.value) || null)} className={`campo mt-1 py-1.5 ${lista ? "border-naranja font-semibold" : ""}`}>
-                  <option value="">Precio normal</option>
-                  {listas.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.nombre} ({textoAjuste(l.ajuste)})
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-          </div>
+          ) : null}
           <p className="mt-3 text-xs text-(--t-suave)">¿Cómo pagó?</p>
           <div role="radiogroup" aria-label="Medio de pago" className="mt-1 grid grid-cols-3 gap-1.5">
             {opcionesPago.map((m, i) => (
@@ -942,18 +950,20 @@ export function Mostrador({
             </p>
           ) : null}
           {ultima && ultima.numero && aviso?.tono === "bien" ? (
-            <Comprobante ultima={ultima} comercio={comercioNombre} conFactura={conFactura} alImprimir={impresora.modo === "no" ? undefined : () => conImpresora(() => imprimirTicket(ultima.ticket))} />
+            <Comprobante ultima={ultima} comercio={comercioNombre} conFactura={conFactura} alImprimir={!conTicket || impresora.modo === "no" ? undefined : () => conImpresora(() => imprimirTicket(ultima.ticket))} />
           ) : null}
-          <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-(--t-suave)">
-            {esDirecta(impresora) ? (
-              <button type="button" onClick={() => conImpresora(abrirCajon)} className="underline">
-                Abrir el cajón
-              </button>
-            ) : null}
-            <Link href="/panel/impresora" className="underline">
-              {impresora.modo === "no" ? "Configurar impresora de tickets" : "Impresora y cajón"}
-            </Link>
-          </div>
+          {conTicket ? (
+            <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-(--t-suave)">
+              {esDirecta(impresora) ? (
+                <button type="button" onClick={() => conImpresora(abrirCajon)} className="underline">
+                  Abrir el cajón
+                </button>
+              ) : null}
+              <Link href="/panel/impresora" className="underline">
+                {impresora.modo === "no" ? "Configurar impresora de tickets" : "Impresora y cajón"}
+              </Link>
+            </div>
+          ) : null}
         </div>
 
         <details className="rounded-2xl border border-(--t-borde) p-3" open={deHoy.length > 0}>

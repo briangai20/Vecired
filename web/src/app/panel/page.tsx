@@ -277,6 +277,12 @@ export default async function Resumen() {
         </p>
       ) : null}
 
+      {a.rol === "dueno" && a.funciones === null ? (
+        <Link href="/panel/gestion" className="mb-4 block rounded-xl border-l-4 border-naranja-vivo bg-white px-3 py-2 text-sm text-marino shadow-sm hover:bg-naranja/10">
+          <b>Armá tu gestión.</b> Elegí qué funciones usa tu comercio y escondé las que no te sirven. Ya te marcamos las de tu rubro. <span className="font-semibold text-[#c2410c]">Ir a Mi gestión →</span>
+        </Link>
+      ) : null}
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {datos.map((d) => (
           <Dato key={d.titulo} titulo={d.titulo} valor={d.valor} detalle={d.detalle} href={d.href} alerta={"alerta" in d ? d.alerta : undefined} />

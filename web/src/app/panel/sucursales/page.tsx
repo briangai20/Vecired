@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { plata } from "@/lib/formato";
-import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { cuantosReponer, resumenVentas, ultimosCostos } from "@/lib/panel/consultas";
 import { hoyAR } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
@@ -190,13 +190,15 @@ export default async function PaginaSucursales({ searchParams }: { searchParams:
                     ))}
                   </tbody>
                 </table>
-                <p className="mt-2 text-xs text-(--t-suave)">
-                  Para mandar mercadería de un local a otro, usá{" "}
-                  <Link href="/panel/pases" className="font-semibold text-[#c2410c] underline">
-                    Pases entre locales
-                  </Link>
-                  .
-                </p>
+                {usa(a, "pases") ? (
+                  <p className="mt-2 text-xs text-(--t-suave)">
+                    Para mandar mercadería de un local a otro, usá{" "}
+                    <Link href="/panel/pases" className="font-semibold text-[#c2410c] underline">
+                      Pases entre locales
+                    </Link>
+                    .
+                  </p>
+                ) : null}
               </div>
             ) : (
               <p className="mt-2 text-sm text-(--t-suave)">No hay ningún producto con “{q}” en tus locales.</p>

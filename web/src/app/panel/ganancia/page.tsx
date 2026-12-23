@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { plata } from "@/lib/formato";
-import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { resumenVentas, ultimosCostos } from "@/lib/panel/consultas";
 import { gananciaPorProducto, MARGEN_BAJO, ORDENES, ordenar, resumenGanancia, type FilaGanancia, type Orden } from "@/lib/panel/ganancia";
 import { SECCIONES } from "@/lib/panel/secciones";
@@ -91,9 +91,19 @@ export default async function PaginaGanancia({ searchParams }: { searchParams: P
       {sinCosto ? (
         <p className="mt-2 text-xs text-(--t-suave)">
           Para que las cuentas sean completas, cargá el costo de los productos que faltan en{" "}
-          <Link href="/panel/compras" className="font-semibold text-[#c2410c] underline">
-            Compras
-          </Link>
+          {usa(a, "compras") ? (
+            <Link href="/panel/compras" className="font-semibold text-[#c2410c] underline">
+              Compras
+            </Link>
+          ) : (
+            <>
+              Compras (está apagada:{" "}
+              <Link href="/panel/gestion" className="font-semibold text-[#c2410c] underline">
+                prendela en Mi gestión
+              </Link>
+              )
+            </>
+          )}
           .
         </p>
       ) : null}

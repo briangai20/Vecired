@@ -4,7 +4,7 @@ import { VerMas } from "@/components/panel/ver-mas";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
-import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { pedidosDeCompras, ultimosCostos } from "@/lib/panel/consultas";
 import { hayQueReponer, textoDias } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
@@ -71,6 +71,7 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
                 key={pedidoTxt ?? "nueva"}
                 inicial={Number(elegido) || null}
                 pedido={pedido}
+                conVencimiento={usa(a, "vencimientos")}
                 proveedores={provs.map((p) => ({ id: p.id, nombre: p.nombre }))}
                 productos={ps.map((p) => ({
                   id: p.id,

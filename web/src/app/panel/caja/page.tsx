@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { BotonEnviar } from "@/components/boton-enviar";
 import { Bloqueado, Dato, Encabezado } from "@/components/panel/partes";
 import { fechaAR, plata } from "@/lib/formato";
-import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { cuentaHasta, cuentaPorDia, cuentaTurno, finDelDia, type DatosTurno } from "@/lib/panel/caja";
 import { MEDIOS, nombreMedio } from "@/lib/panel/gestion";
 import { nombreMes } from "@/lib/panel/planilla";
@@ -131,7 +131,9 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
         <Dato titulo={dia === hoy ? "Vendido hoy" : `Vendido el ${dia.slice(8)}/${dia.slice(5, 7)}`} valor={plata(totalDia)} detalle={`${validasDia.length} ${validasDia.length === 1 ? "venta" : "ventas"}`} />
         <Dato titulo="Ticket promedio" valor={plata(Math.round(ticket))} detalle="por venta" />
         <Dato titulo="Entró a la caja en este turno" valor={plata(entro)} detalle={`desde ${fechaCorta(desde)}`} />
-        <Dato titulo="Fiado en este turno" valor={plata(fiado)} detalle="no entró a la caja" href="/panel/clientes?ver=deben" alerta={fiado > 0} />
+        {fiado > 0 || usa(a, "clientes") ? (
+          <Dato titulo="Fiado en este turno" valor={plata(fiado)} detalle="no entró a la caja" href={usa(a, "clientes") ? "/panel/clientes?ver=deben" : undefined} alerta={fiado > 0} />
+        ) : null}
       </div>
 
       <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_26rem]">

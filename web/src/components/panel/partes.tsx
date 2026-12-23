@@ -16,8 +16,8 @@ export function Encabezado({ titulo, detalle, acciones }: { titulo: string; deta
   );
 }
 
-// Cuando la persona no tiene permiso o el plan no incluye la sección.
-export function Bloqueado({ motivo, plan }: { motivo: "sin-permiso" | "fuera-del-plan"; plan?: Plan }) {
+// Cuando la persona no tiene permiso, el comercio la apagó en "Mi gestión" o el plan no la incluye.
+export function Bloqueado({ motivo, plan }: { motivo: "sin-permiso" | "apagada" | "fuera-del-plan"; plan?: Plan }) {
   return (
     <div className="caja mx-auto max-w-lg p-8 text-center">
       <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-marino/5 text-marino">
@@ -27,6 +27,14 @@ export function Bloqueado({ motivo, plan }: { motivo: "sin-permiso" | "fuera-del
         <>
           <h2 className="mt-3 text-lg font-bold">Esta parte es del dueño</h2>
           <p className="mt-1 text-sm text-marino/70">Si la necesitás, pedile al dueño del comercio que te dé acceso.</p>
+        </>
+      ) : motivo === "apagada" ? (
+        <>
+          <h2 className="mt-3 text-lg font-bold">Esta función está apagada</h2>
+          <p className="mt-1 text-sm text-marino/70">No se borró nada: el dueño la puede volver a prender en Mi gestión y está todo como quedó.</p>
+          <Link href="/panel/gestion" className="boton mt-4 inline-block rounded-xl px-5 py-2.5 text-sm font-semibold">
+            Ir a Mi gestión
+          </Link>
         </>
       ) : (
         <>

@@ -12,7 +12,7 @@ type Cliente = { id: number; nombre: string; lista: number | null };
 const POR_PAGINA = 60;
 
 
-export function PreciosLista({ lista, productos, fijos: fijosIniciales, clientes }: { lista: Omit<ListaPrecios, "fijos">; productos: Producto[]; fijos: Record<number, number>; clientes: Cliente[] }) {
+export function PreciosLista({ lista, productos, fijos: fijosIniciales, clientes, conClientes }: { conClientes: boolean; lista: Omit<ListaPrecios, "fijos">; productos: Producto[]; fijos: Record<number, number>; clientes: Cliente[] }) {
   const [busca, setBusca] = useState("");
   const [soloFijos, setSoloFijos] = useState(false);
   const [mostrar, setMostrar] = useState(POR_PAGINA);
@@ -67,7 +67,7 @@ export function PreciosLista({ lista, productos, fijos: fijosIniciales, clientes
           </button>
         ) : null}
       </section>
-      <ClientesLista listaId={lista.id} nombre={lista.nombre} clientes={clientes} />
+      {conClientes ? <ClientesLista listaId={lista.id} nombre={lista.nombre} clientes={clientes} /> : null}
     </div>
   );
 }

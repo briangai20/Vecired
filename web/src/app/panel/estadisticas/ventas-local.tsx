@@ -9,7 +9,7 @@ export const LAPSOS = [7, 30, 90] as const;
 
 // Lo que dejan las ventas del local: ganancia (con el último costo de compra
 // de cada producto), lo que más se vende y lo que no se mueve.
-export async function VentasLocal({ comercio, lapso, enlace }: { comercio: number; lapso: number; enlace: (dias: number) => string }) {
+export async function VentasLocal({ comercio, conCompras, lapso, enlace }: { comercio: number; conCompras: boolean; lapso: number; enlace: (dias: number) => string }) {
   const supabase = await supabaseServidor();
   const desde = new Date(new Date().getTime() - lapso * DIA).toISOString();
   const [ventas, costo, { data: productos }, { data: salidas }] = await Promise.all([
@@ -119,9 +119,11 @@ export async function VentasLocal({ comercio, lapso, enlace }: { comercio: numbe
           {conCosto
             ? `La ganancia no es de todo lo vendido: ${unidadesTot - unidadesConCosto} de ${unidadesTot} unidades (${plata(sinCosto)}, el ${Math.round((sinCosto / vendido) * 100)}%) son de productos sin costo cargado, y no sabemos cuánto te dejaron.`
             : `Ningún producto vendido tiene costo cargado, así que no podemos calcular la ganancia.`}{" "}
-          <Link href="/panel/compras" className="font-semibold text-[#c2410c] underline">
-            Cargar una compra
-          </Link>
+          {conCompras ? (
+            <Link href="/panel/compras" className="font-semibold text-[#c2410c] underline">
+              Cargar una compra
+            </Link>
+          ) : null}
         </p>
       ) : null}
 

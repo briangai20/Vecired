@@ -4,7 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bloqueado, Dato, Encabezado } from "@/components/panel/partes";
 import { plata } from "@/lib/formato";
-import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { DIAS_FIADO_VIEJO } from "@/lib/panel/fiado";
 import { hoyAR } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
@@ -27,7 +27,7 @@ export default async function PaginaSemana({ searchParams }: { searchParams: Pro
   const estaSemana = lunesDe(hoyAR().fecha);
   const lunes = pedido && /^\d{4}-\d{2}-\d{2}$/.test(pedido) && pedido <= estaSemana ? lunesDe(pedido) : sumarDias(estaSemana, -7);
   const supabase = await supabaseServidor();
-  const [s, { data: usuario }] = await Promise.all([resumenSemana(supabase, a.comercio.id, lunes), supabase.auth.getUser()]);
+  const [s, { data: usuario }] = await Promise.all([resumenSemana(supabase, a.comercio.id, lunes, a.funciones), supabase.auth.getUser()]);
   const texto = textoSemana(s, a.comercio.nombre);
   const enCurso = lunes === estaSemana;
 
@@ -59,11 +59,11 @@ export default async function PaginaSemana({ searchParams }: { searchParams: Pro
         <Dato
           titulo="Ganancia estimada"
           valor={s.ganancia ? plata(s.ganancia.total) : "—"}
-          detalle={s.ganancia ? `${s.ganancia.margen}% sobre lo vendido con costo` : s.ventas.cantidad ? "Cargá costos en Compras" : "Sin ventas"}
-          href={s.ganancia || !s.ventas.cantidad ? undefined : "/panel/compras"}
+          detalle={s.ganancia ? `${s.ganancia.margen}% sobre lo vendido con costo` : s.ventas.cantidad ? (usa(a, "compras") ? "Cargá costos en Compras" : "Faltan los costos") : "Sin ventas"}
+          href={s.ganancia || !s.ventas.cantidad || !usa(a, "compras") ? undefined : "/panel/compras"}
         />
         <Dato titulo="Reservas de VeciRed" valor={plata(s.reservas.total)} detalle={`${s.reservas.cantidad} ${s.reservas.cantidad === 1 ? "retirada" : "retiradas"}`} />
-        <Dato titulo="Te deben hoy" valor={plata(s.fiado.teDeben)} detalle={s.fiado.viejos ? `${plata(s.fiado.viejoTotal)} hace más de ${DIAS_FIADO_VIEJO} días` : `${s.fiado.clientes} ${s.fiado.clientes === 1 ? "cliente" : "clientes"}`} href="/panel/clientes?ver=deben" alerta={s.fiado.viejos > 0} />
+        {usa(a, "clientes") ? <Dato titulo="Te deben hoy" valor={plata(s.fiado.teDeben)} detalle={s.fiado.viejos ? `${plata(s.fiado.viejoTotal)} hace más de ${DIAS_FIADO_VIEJO} días` : `${s.fiado.clientes} ${s.fiado.clientes === 1 ? "cliente" : "clientes"}`} href="/panel/clientes?ver=deben" alerta={s.fiado.viejos > 0} /> : null}
       </div>
 
       <div className="mt-5 gap-5 lg:columns-2 [&>*]:mb-5 [&>*]:break-inside-avoid">
@@ -103,15 +103,21 @@ export default async function PaginaSemana({ searchParams }: { searchParams: Pro
         <section className="caja p-4 sm:p-5">
           <h2 className="text-base font-bold">Para tener en cuenta</h2>
           <ul className="mt-2 space-y-2 text-sm">
-            <Item ok={!s.fiado.viejos} href="/panel/clientes?ver=viejos">
-              {s.fiado.viejos ? `${s.fiado.viejos} ${s.fiado.viejos === 1 ? "cliente debe" : "clientes deben"} hace más de ${DIAS_FIADO_VIEJO} días (${plata(s.fiado.viejoTotal)}).` : "Nadie debe hace más de 30 días."}
-            </Item>
-            <Item ok>
-              Fiaste {plata(s.fiado.fiadoSemana)} y cobraste {plata(s.fiado.cobradoSemana)} de fiado esta semana.
-            </Item>
-            <Item ok={!s.reponer} href="/panel/reponer">
-              {s.reponer ? `${s.reponer} ${s.reponer === 1 ? "producto para reponer" : "productos para reponer"}.` : "No hay nada para reponer."}
-            </Item>
+            {usa(a, "clientes") ? (
+              <>
+              <Item ok={!s.fiado.viejos} href="/panel/clientes?ver=viejos">
+                {s.fiado.viejos ? `${s.fiado.viejos} ${s.fiado.viejos === 1 ? "cliente debe" : "clientes deben"} hace más de ${DIAS_FIADO_VIEJO} días (${plata(s.fiado.viejoTotal)}).` : "Nadie debe hace más de 30 días."}
+              </Item>
+              <Item ok>
+                Fiaste {plata(s.fiado.fiadoSemana)} y cobraste {plata(s.fiado.cobradoSemana)} de fiado esta semana.
+              </Item>
+              </>
+            ) : null}
+            {usa(a, "compras") ? (
+              <Item ok={!s.reponer} href="/panel/reponer">
+                {s.reponer ? `${s.reponer} ${s.reponer === 1 ? "producto para reponer" : "productos para reponer"}.` : "No hay nada para reponer."}
+              </Item>
+            ) : null}
             {s.vencen ? (
               <Item ok={false} href="/panel/vencimientos">
                 {`${s.vencen} ${s.vencen === 1 ? "producto vencido o que vence" : "productos vencidos o que vencen"} esta semana.`}

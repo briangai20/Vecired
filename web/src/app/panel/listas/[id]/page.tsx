@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
-import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
+import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { textoAjuste } from "@/lib/panel/listas";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
@@ -50,6 +50,7 @@ export default async function PaginaLista({ params }: { params: Promise<{ id: st
           texto: [p.nombre, p.marca, p.codigo, p.medida, p.color].filter(Boolean).join(" "),
         }))}
         fijos={Object.fromEntries((fijos ?? []).map((f) => [f.producto_id, Number(f.precio)]))}
+        conClientes={usa(a, "clientes")}
         clientes={(clientes ?? []).map((c) => ({ id: c.id, nombre: c.nombre, lista: c.lista_id }))}
       />
     </>

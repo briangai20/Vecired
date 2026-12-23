@@ -247,6 +247,12 @@ export type Database = {
         Update: { vence?: string; cantidad?: number | null; nota?: string | null; retirado_en?: string | null }
         Relationships: [{ foreignKeyName: "vencimientos_producto_id_fkey"; columns: ["producto_id"]; isOneToOne: false; referencedRelation: "productos"; referencedColumns: ["id"] }]
       }
+      gestion_comercio: {
+        Row: { comercio_id: number; funciones: string[]; actualizado_en: string }
+        Insert: { comercio_id: number; funciones: string[]; actualizado_en?: string }
+        Update: { funciones?: string[]; actualizado_en?: string }
+        Relationships: []
+      }
       proveedores: {
         Row: { id: number; comercio_id: number; nombre: string; contacto: string | null; whatsapp: string | null; dias: number[]; nota: string | null; razon_social: string | null; cuit: string | null; email: string | null; direccion: string | null; creado_en: string }
         Insert: { comercio_id: number; nombre: string; contacto?: string | null; whatsapp?: string | null; dias?: number[]; nota?: string | null; razon_social?: string | null; cuit?: string | null; email?: string | null; direccion?: string | null }

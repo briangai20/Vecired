@@ -239,6 +239,8 @@ export async function avisarResumenSemanal() {
   const lunes = sumarDias(lunesDe(hoyAR().fecha), -7);
   const enlace = `/panel/semana?lunes=${lunes}`;
   const { data: comercios } = await db.from("comercios").select("id, nombre, dueno_id").is("dado_de_baja_en", null).order("id");
+  // Lo que cada comercio apagó en "Mi gestión" no se nombra en su resumen.
+  const { data: gestiones } = await db.from("gestion_comercio").select("comercio_id, funciones");
   let avisos = 0;
   let mails = 0;
   for (const c of comercios ?? []) {
@@ -246,7 +248,7 @@ export async function avisarResumenSemanal() {
       // Si el cron corre dos veces, no se repite.
       const { count } = await db.from("notificaciones").select("id", { count: "exact", head: true }).eq("usuario_id", c.dueno_id).eq("enlace", enlace);
       if (count) continue;
-      const s = await resumenSemana(db, c.id, lunes);
+      const s = await resumenSemana(db, c.id, lunes, gestiones?.find((g) => g.comercio_id === c.id)?.funciones ?? null);
       if (!s.ventas.cantidad && !s.reservas.cantidad && !s.fiado.teDeben) continue;
       const titulo = `Tu semana en ${c.nombre}: vendiste ${plata(s.ventas.total)}`;
       const cuerpo = [
