@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { SITIO } from "@/lib/sitio";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Tabla } from "@/lib/supabase/tipos";
-import { cifrar, descifrar, separarDireccion } from "./piezas";
+import { cifrar, descifrar, localidadDeError, localidadMP, separarDireccion } from "./piezas";
 
 // Lo que habla con Mercado Pago. Cada comercio conecta su propia cuenta
 // (OAuth): VeciRed guarda su clave cifrada y con ella crea los cobros en SU
@@ -163,25 +163,43 @@ async function prepararCaja(comercio: ComercioMP) {
   let sucursal = cu.sucursal_id;
   if (!sucursal) {
     const d = separarDireccion(comercio.direccion);
-    const s = await llamar<{ id: number | string }>("POST", `/users/${cu.mp_usuario}/stores`, cu.token, {
-      name: comercio.nombre.slice(0, 60),
-      external_id: `vrsuc${comercio.id}`,
-      location: {
-        street_number: d.numero,
-        street_name: d.calle,
-        city_name: comercio.zona ?? "Buenos Aires",
-        state_name: "Buenos Aires",
-        latitude: comercio.lat ?? -34.6037,
-        longitude: comercio.lng ?? -58.3816,
-        reference: d.referencia || comercio.direccion.slice(0, 100),
-      },
+    const zona = comercio.zona ?? comercio.direccion.split(",")[1]?.trim() ?? "";
+    const lugar = localidadMP(zona);
+    const rutaSucursales = `/users/${cu.mp_usuario}/stores`;
+    const sucursalExterna = `vrsuc${comercio.id}`;
+    const crear = (ciudad: string) =>
+      llamar<{ id: number | string }>("POST", rutaSucursales, cu.token, {
+        name: comercio.nombre.slice(0, 60),
+        external_id: sucursalExterna,
+        location: {
+          street_number: d.numero,
+          street_name: d.calle,
+          city_name: ciudad,
+          state_name: lugar.provincia,
+          latitude: comercio.lat ?? -34.6037,
+          longitude: comercio.lng ?? -58.3816,
+          reference: [d.referencia, zona].filter(Boolean).join(", ").slice(0, 100) || comercio.direccion.slice(0, 100),
+        },
+      });
+    // Si ya se había conectado antes con esta cuenta, la sucursal existe.
+    const previa = await llamar<{ results?: { id: number | string; external_id?: string }[] }>("GET", `${rutaSucursales}/search?external_id=${sucursalExterna}`, cu.token).catch((e: ErrorMP) => {
+      if (e.estado === 404) return { results: [] };
+      throw e;
     });
+    const s =
+      previa.results?.find((r) => r.external_id === sucursalExterna) ??
+      (await crear(lugar.ciudad).catch((e) => {
+        const otra = e instanceof ErrorMP ? localidadDeError(zona, e.datos) : null;
+        if (!otra) throw e;
+        return crear(otra);
+      }));
     sucursal = String(s.id);
     await db.from("mp_cuentas").update({ sucursal_id: sucursal }).eq("comercio_id", comercio.id);
   }
-  await llamar("POST", "/v2/pos", cu.token, { name: `Mostrador ${comercio.nombre}`.slice(0, 60), store_id: Number(sucursal), external_id: externa, config: { qr: { operating_mode: "pdv" } } }, randomUUID()).catch((e: ErrorMP) => {
+  // El nombre de la caja no admite acentos ni signos.
+  await llamar("POST", "/v2/pos", cu.token, { name: `Mostrador ${comercio.id}`, store_id: String(sucursal), external_id: externa, config: { qr: { operating_mode: "pdv" } } }, randomUUID()).catch((e: ErrorMP) => {
     // Si ya existía (se conectó antes), sirve igual.
-    if (e.estado !== 400 && e.estado !== 409) throw e;
+    if (e.estado !== 409) throw e;
   });
   await db.from("mp_cuentas").update({ caja_externa: externa }).eq("comercio_id", comercio.id);
 }
@@ -236,7 +254,7 @@ export async function leerOrden(comercioId: number, orden: string) {
 export async function cancelarOrden(comercioId: number, orden: string) {
   const cu = await cuentaDe(comercioId);
   if (!cu) return;
-  await llamar("POST", `/v1/orders/${encodeURIComponent(orden)}/cancel`, cu.token, undefined, randomUUID()).catch(() => {});
+  await llamar("POST", `/v1/orders/${encodeURIComponent(orden)}/cancel`, cu.token, undefined, randomUUID());
 }
 
 // ---------------------------------------------------------------------

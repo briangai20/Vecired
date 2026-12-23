@@ -71,7 +71,16 @@ export async function cancelarCobro(comercioId: number, id: number): Promise<{ p
   // Justo antes de cancelar, puede haberse pagado.
   const ahora = await actualizarCobro(id).catch(() => null);
   if (ahora?.estado === "pagado") return { pagado: true };
-  if (c.orden_id) await cancelarOrden(comercioId, c.orden_id);
+  if (c.orden_id && ahora?.estado !== "vencido" && ahora?.estado !== "cancelado") {
+    try {
+      await cancelarOrden(comercioId, c.orden_id);
+    } catch {
+      // No se dejó cancelar: lo más probable es que lo estén pagando.
+      const despues = await actualizarCobro(id).catch(() => null);
+      if (despues?.estado === "pagado") return { pagado: true };
+      if (!despues || despues.estado === "creado") return { error: "Mercado Pago no lo dejó cancelar. Fijate si el cliente está pagando y probá de nuevo." };
+    }
+  }
   await db.from("mp_cobros").update({ estado: "cancelado" }).eq("id", id).eq("estado", "creado");
   return {};
 }

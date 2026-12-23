@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { cifrar, descifrar, estadoDeOrden, firmaValida, medioDeVenta, nuevaReferencia, parPKCE, separarDireccion } from "./piezas";
+import { cifrar, descifrar, estadoDeOrden, firmaValida, localidadDeError, localidadMP, medioDeVenta, nuevaReferencia, parPKCE, separarDireccion } from "./piezas";
 
 describe("cifrado de las claves", () => {
   it("lo que se cifra se descifra igual, y cada vez sale distinto", () => {
@@ -42,6 +42,23 @@ describe("dirección de la sucursal", () => {
     expect(separarDireccion("Belgrano 45 local 3")).toEqual({ calle: "Belgrano", numero: "45", referencia: "local 3" });
     expect(separarDireccion("Ruta 26 km 4")).toEqual({ calle: "Ruta", numero: "26", referencia: "km 4" });
     expect(separarDireccion("Sin número")).toEqual({ calle: "Sin número", numero: "0", referencia: "" });
+  });
+});
+
+describe("localidad de la sucursal", () => {
+  it("las zonas de VeciRed van con el nombre que acepta Mercado Pago", () => {
+    expect(localidadMP("Ingeniero Maschwitz")).toEqual({ ciudad: "Escobar", provincia: "Buenos Aires" });
+    expect(localidadMP("Belén de Escobar").ciudad).toBe("Escobar");
+    expect(localidadMP("Olivos").ciudad).toBe("Vicente López");
+    expect(localidadMP("Villa Urquiza")).toEqual({ ciudad: "Villa Urquiza", provincia: "Capital Federal" });
+    expect(localidadMP("Tigre").ciudad).toBe("Tigre");
+  });
+  it("si no la acepta, busca una parecida en la lista del error", () => {
+    const datos = { causes: [{ code: 400, description: "location.city_name was invalid. Valid values are: Luján, Pila, Pilar, Mar del Plata, Zárate" }] };
+    expect(localidadDeError("zarate", datos)).toBe("Zárate");
+    expect(localidadDeError("Pilar Centro", datos)).toBe("Pilar");
+    expect(localidadDeError("Otro lugar", datos)).toBeNull();
+    expect(localidadDeError("Pilar", { message: "otra cosa" })).toBeNull();
   });
 });
 

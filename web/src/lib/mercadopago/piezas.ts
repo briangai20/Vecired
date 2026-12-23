@@ -69,6 +69,45 @@ export function separarDireccion(direccion: string) {
 }
 
 // ---------------------------------------------------------------------
+// Localidad de la sucursal: Mercado Pago solo acepta las de su propia lista,
+// que tiene más partidos que localidades (Maschwitz va como Escobar).
+// ---------------------------------------------------------------------
+const sinAcentos = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+const LOCALIDADES: Record<string, string> = {
+  "ingeniero maschwitz": "Escobar",
+  "belen de escobar": "Escobar",
+  garin: "Escobar",
+  matheu: "Escobar",
+  "maquinista savio": "Escobar",
+  "loma verde": "Escobar",
+  pacheco: "Tigre",
+  "general pacheco": "Tigre",
+  benavidez: "Tigre",
+  nordelta: "Tigre",
+  olivos: "Vicente López",
+};
+export function localidadMP(zona: string): { ciudad: string; provincia: string } {
+  const z = sinAcentos(zona);
+  if (z === "villa urquiza") return { ciudad: "Villa Urquiza", provincia: "Capital Federal" };
+  return { ciudad: LOCALIDADES[z] ?? zona.trim(), provincia: "Buenos Aires" };
+}
+
+// Si no aceptó la localidad, el error trae la lista completa: se busca la que
+// es igual sin mirar acentos o la más larga que esté dentro del nombre.
+export function localidadDeError(zona: string, datos: unknown): string | null {
+  const causas = (datos as { causes?: { description?: string }[] } | null)?.causes ?? [];
+  const lista = causas.map((c) => c.description?.match(/city_name was invalid\. Valid values are:([\s\S]*)/)?.[1]).find(Boolean);
+  if (!lista) return null;
+  const validas = lista.split(",").map((v) => v.trim()).filter(Boolean);
+  const z = sinAcentos(zona);
+  return (
+    validas.find((v) => sinAcentos(v) === z) ??
+    validas.filter((v) => ` ${z} `.includes(` ${sinAcentos(v)} `)).sort((a, b) => b.length - a.length)[0] ??
+    null
+  );
+}
+
+// ---------------------------------------------------------------------
 // Estado de una orden de Mercado Pago → estado del cobro en VeciRed
 // ---------------------------------------------------------------------
 export type EstadoCobro = "creado" | "pagado" | "cancelado" | "vencido" | "rechazado" | "devuelto";
