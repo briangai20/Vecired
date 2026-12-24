@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { accesoPanel, estadoSeccion, incluye, usa } from "@/lib/panel/acceso";
 import { SECCIONES } from "@/lib/panel/secciones";
-import { LAPSOS, VentasLocal } from "./ventas-local";
+import { VentasLocal } from "./ventas-local";
 
 export const metadata: Metadata = { title: "Estadísticas" };
 
@@ -16,9 +16,9 @@ export default async function PaginaEstadisticas({ searchParams }: { searchParam
   const a = r.acceso;
   const estado = estadoSeccion(a, SECCIONES.find((s) => s.id === "estadisticas")!);
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
-  const { periodo, lapso: lapsoTxt } = await searchParams;
-  const lapso = LAPSOS.find((d) => String(d) === lapsoTxt) ?? 30;
-  const enlace = (d: number) => `/panel/estadisticas?${new URLSearchParams({ ...(periodo ? { periodo } : {}), lapso: String(d) })}`;
+  // Un solo período para toda la pantalla ("lapso" es de enlaces viejos).
+  const { periodo: elegido, lapso } = await searchParams;
+  const periodo = leerPeriodo(elegido ?? lapso);
   return (
     <>
       <Encabezado
@@ -31,8 +31,8 @@ export default async function PaginaEstadisticas({ searchParams }: { searchParam
         }
       />
       <div className="space-y-4">
-        {incluye(a, "stock") ? <VentasLocal comercio={a.comercio.id} conCompras={usa(a, "compras")} lapso={lapso} enlace={enlace} /> : null}
-        <ContenidoEstadisticas comercio={a.comercio} periodo={leerPeriodo(periodo)} base="/panel/estadisticas" caja="caja p-4 sm:p-6" />
+        {incluye(a, "stock") ? <VentasLocal comercio={a.comercio.id} conCompras={usa(a, "compras")} periodo={periodo} /> : null}
+        <ContenidoEstadisticas comercio={a.comercio} periodo={periodo} base="/panel/estadisticas" caja="caja p-4 sm:p-6" />
       </div>
     </>
   );

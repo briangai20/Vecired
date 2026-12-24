@@ -1,3 +1,4 @@
+import type { Periodo } from "@/app/(sitio)/comerciante/estadisticas/contenido";
 import Link from "next/link";
 import { plata } from "@/lib/formato";
 import { masVendidos, resumenVentas, ultimosCostos } from "@/lib/panel/consultas";
@@ -6,20 +7,28 @@ import { paginado } from "@/lib/supabase/todas";
 import { sumarCantidades, textoCantidad } from "@/lib/panel/peso";
 
 const DIA = 86_400_000;
-export const LAPSOS = [7, 30, 90] as const;
+// Los mismos períodos que el resto de Estadísticas: se elige uno para toda la pantalla.
+const BOTONES: [Periodo, string][] = [
+  ["7", "7 días"],
+  ["30", "30 días"],
+  ["90", "90 días"],
+  ["365", "1 año"],
+  ["todo", "Desde siempre"],
+];
 
 // Lo que dejan las ventas del local: ganancia (con el último costo de compra
 // de cada producto), lo que más se vende y lo que no se mueve.
-export async function VentasLocal({ comercio, conCompras, lapso, enlace }: { comercio: number; conCompras: boolean; lapso: number; enlace: (dias: number) => string }) {
+export async function VentasLocal({ comercio, conCompras, periodo }: { comercio: number; conCompras: boolean; periodo: Periodo }) {
   const supabase = await supabaseServidor();
-  const desde = new Date(new Date().getTime() - lapso * DIA).toISOString();
+  const desde = periodo === "todo" ? "2000-01-01T00:00:00Z" : new Date(new Date().getTime() - Number(periodo) * DIA).toISOString();
+  const enLapso = periodo === "todo" ? "desde que empezaste" : `en ${periodo} días`;
   const [ventas, costo, { data: productos }, { data: salidas }] = await Promise.all([
     // Lo vendido por producto y el último costo de cada uno: lo suma la base.
     resumenVentas(supabase, comercio, desde),
     ultimosCostos(supabase, comercio),
     paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, unidad, modo, activo").eq("comercio_id", comercio).eq("activo", true).order("id").range(d, h)),
     // Lo que salió (ventas del local o reservas): para ver qué no se mueve.
-    paginado((d, h) => supabase.from("stock_movimientos").select("producto_id").eq("comercio_id", comercio).in("motivo", ["venta", "reserva"]).gte("creado_en", desde).order("id").range(d, h)),
+    paginado((d, h) => supabase.from("stock_movimientos").select("producto_id").eq("comercio_id", comercio).in("motivo", ["venta", "reserva"]).gte("creado_en", desde).order("id", { ascending: false }).range(d, h)),
   ]);
 
   // Por producto (los ítems sueltos van por nombre), con su ganancia si tiene costo.
@@ -77,16 +86,16 @@ export async function VentasLocal({ comercio, conCompras, lapso, enlace }: { com
           <h2 className="text-lg font-bold">Ventas del local: lo que te dejan</h2>
           <p className="text-xs text-marino/60">Con el último costo que cargaste en Compras de cada producto.</p>
         </div>
-        <div className="flex gap-1.5 text-xs" role="group" aria-label="Período">
-          {LAPSOS.map((d) => (
+        <div className="flex flex-wrap gap-1.5 text-xs" role="group" aria-label="Período">
+          {BOTONES.map(([d, texto]) => (
             <Link
               key={d}
-              href={enlace(d)}
+              href={`/panel/estadisticas?periodo=${d}`}
               scroll={false}
-              aria-current={d === lapso ? "true" : undefined}
-              className={`rounded-full border px-3 py-1 ${d === lapso ? "border-marino bg-marino font-semibold text-white" : "border-marino/15 hover:bg-marino/5"}`}
+              aria-current={d === periodo ? "true" : undefined}
+              className={`rounded-full border px-3 py-1 ${d === periodo ? "border-marino bg-marino font-semibold text-white" : "border-marino/15 hover:bg-marino/5"}`}
             >
-              {d} días
+              {texto}
             </Link>
           ))}
         </div>
@@ -114,7 +123,7 @@ export async function VentasLocal({ comercio, conCompras, lapso, enlace }: { com
         <Cifra
           titulo="Plata parada"
           valor={plataParada ? plata(plataParada) : "—"}
-          detalle={`${quietos.length} ${quietos.length === 1 ? "producto" : "productos"} sin salir en ${lapso} días${quietos.length && !plataParada ? ": falta su costo para calcularla" : ""}`}
+          detalle={`${quietos.length} ${quietos.length === 1 ? "producto" : "productos"} sin salir ${enLapso}${quietos.length && !plataParada ? ": falta su costo para calcularla" : ""}`}
         />
       </div>
       {sinCosto > 0 && vendido > 0 ? (
@@ -155,12 +164,12 @@ export async function VentasLocal({ comercio, conCompras, lapso, enlace }: { com
               </tbody>
             </table>
           ) : (
-            <p className="mt-2 text-sm text-marino/60">No hubo ventas en el local en estos {lapso} días.</p>
+            <p className="mt-2 text-sm text-marino/60">No hubo ventas en el local {enLapso}.</p>
           )}
         </div>
         <div>
           <h3 className="text-sm font-bold">Lo que no se mueve</h3>
-          <p className="text-xs text-marino/60">Visibles en la web, con stock y sin ventas ni reservas en {lapso} días.</p>
+          <p className="text-xs text-marino/60">Visibles en la web, con stock y sin ventas ni reservas {enLapso}.</p>
           {quietos.length ? (
             <ul className="mt-2 divide-y divide-marino/10 text-sm">
               {quietos.slice(0, 10).map((p) => (
@@ -175,7 +184,7 @@ export async function VentasLocal({ comercio, conCompras, lapso, enlace }: { com
               {quietos.length > 10 ? <li className="py-1.5 text-xs text-marino/60">y {quietos.length - 10} más</li> : null}
             </ul>
           ) : (
-            <p className="mt-2 text-sm text-[#15803d]">Todo se movió en estos {lapso} días.</p>
+            <p className="mt-2 text-sm text-[#15803d]">Todo se movió {enLapso}.</p>
           )}
           {quietos.length ? (
             <p className="mt-2 text-xs text-marino/60">
