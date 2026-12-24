@@ -6,6 +6,7 @@ import { IconoPanel } from "@/components/panel/iconos";
 import { PrimerosPasos, type Paso } from "@/components/panel/primeros-pasos";
 import { disponibilidad, fechaAR, plata } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, puede, usa } from "@/lib/panel/acceso";
+import { diasParaVencer } from "@/lib/panel/revisar-stock";
 import { novedades } from "@/lib/panel/modulos";
 import { descartarNovedades } from "./gestion/acciones";
 import { hayQueReponer, hoyAR, tocaHoy, type TareaFija } from "@/lib/panel/gestion";
@@ -154,6 +155,8 @@ export default async function Resumen() {
   const todos = productos ?? [];
   const estados = todos.filter((p) => p.activo).map((p) => disponibilidad(p, ahora));
   const sinConfirmar = estados.filter((d) => d.texto === "Stock sin confirmar").length;
+  const conRevision = puede(a, "productos") && usa(a, "revision");
+  const porRevisar = conRevision ? todos.filter((p) => p.activo && diasParaVencer(p, ahora) != null).length : 0;
   const bajos = todos.filter(hayQueReponer);
   const sinStock = bajos.filter((p) => (p.stock ?? 0) <= 0).length;
   const pasanHoy = (proveedores ?? [])
@@ -201,7 +204,7 @@ export default async function Resumen() {
     },
     { titulo: "Reservas para responder", valor: String(pendientes), detalle: `${aRetirar} para retirar`, href: "/panel/reservas", alerta: pendientes > 0, ver: puede(a, "vender") },
     { titulo: "Para reponer", valor: String(bajos.length), detalle: `${sinStock} sin stock · bajo el mínimo`, href: "/panel/reponer", alerta: bajos.length > 0, ver: verReponer },
-    { titulo: "Stock sin confirmar", valor: String(sinConfirmar), detalle: "Hace días que no se toca", href: "/panel/productos", alerta: sinConfirmar > 0, ver: puede(a, "productos") },
+    { titulo: "Stock sin confirmar", valor: String(sinConfirmar), detalle: "Hace días que no se toca", href: conRevision ? "/panel/productos/revisar" : "/panel/productos", alerta: sinConfirmar > 0, ver: puede(a, "productos") },
   ]
     .filter((d): d is Exclude<typeof d, false | null> => !!d && d.ver)
     .slice(0, 4);
@@ -218,6 +221,7 @@ export default async function Resumen() {
       urgente: p.pedir > 0,
     })),
     bajos.length && verReponer ? { texto: `Reponer ${bajos.length === 1 ? "1 producto" : `${bajos.length} productos`}`, detalle: sinStock ? `${sinStock} ya sin stock` : "Bajaron del mínimo", href: "/panel/reponer", urgente: sinStock > 0 } : null,
+    porRevisar ? { texto: `Revisar el stock de ${porRevisar === 1 ? "1 producto" : `${porRevisar} productos`}`, detalle: sinConfirmar ? `${sinConfirmar} ya ${sinConfirmar === 1 ? "figura" : "figuran"} sin confirmar` : "Están por figurar sin confirmar", href: "/panel/productos/revisar" } : null,
     vencen?.length
       ? (() => {
           const vencidos = vencen.filter((v) => v.vence < h.fecha).length;

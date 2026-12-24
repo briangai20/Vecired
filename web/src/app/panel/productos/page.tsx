@@ -45,7 +45,7 @@ export default async function PaginaProductos({ searchParams }: { searchParams: 
         </p>
       ) : null}
       <div className="caja p-4 sm:p-6">
-        <SeccionProductos comercio={a.comercio} conTitulo={false} nuevo={nuevo === "1" || !!inicial} inicial={inicial} conPeso={usa(a, "peso")} />
+        <SeccionProductos comercio={a.comercio} conTitulo={false} nuevo={nuevo === "1" || !!inicial} inicial={inicial} conPeso={usa(a, "peso")} conRevision={usa(a, "revision")} />
       </div>
     </>
   );

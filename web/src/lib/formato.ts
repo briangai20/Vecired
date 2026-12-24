@@ -154,6 +154,10 @@ export type Disponibilidad = {
 type ConStock = Pick<Tabla<"productos">, "modo" | "stock" | "semaforo" | "actualizado_en" | "unidad">;
 export const disponibilidad = (p: ConStock, ahora: Date): Disponibilidad => ({ ...calcular(p, ahora), ...(vaSuelto(p.unidad) ? { por: porUnidad(p.unidad) } : {}) });
 
+// Cuántos días se da por bueno el stock sin tocarlo: con cantidad exacta o con
+// "hay / poco / no hay". La base usa los mismos (supabase/70_revisar_stock.sql).
+export const DIAS_STOCK = { exacto: 15, semaforo: 3 } as const;
+
 function calcular(p: ConStock, ahora: Date): Disponibilidad {
   const dias = (ahora.getTime() - new Date(p.actualizado_en).getTime()) / DIA;
   const sinVerificar: Disponibilidad = { texto: "Stock sin confirmar", tono: "consultar", sePuede: true, requiereConfirmacion: true };
@@ -164,12 +168,12 @@ function calcular(p: ConStock, ahora: Date): Disponibilidad {
     case "pedido":
       return { texto: "Sobre pedido", tono: "consultar", sePuede: true, requiereConfirmacion: true };
     case "semaforo":
-      if (dias > 3) return sinVerificar;
+      if (dias > DIAS_STOCK.semaforo) return sinVerificar;
       if (p.semaforo === "no") return { texto: "No hay", tono: "no", sePuede: false, requiereConfirmacion: false };
       if (p.semaforo === "poco") return { texto: "Poco stock", tono: "poco", sePuede: true, requiereConfirmacion: false };
       return { texto: "Hay stock", tono: "ok", sePuede: true, requiereConfirmacion: false };
     default: {
-      if (dias > 7) return sinVerificar;
+      if (dias > DIAS_STOCK.exacto) return sinVerificar;
       const stock = p.stock ?? 0;
       if (stock <= 0) return { texto: "Agotado", tono: "no", sePuede: false, requiereConfirmacion: false };
       if (vaSuelto(p.unidad)) return { texto: `${stock <= 1 ? "Quedan" : "Hay"} ${textoCantidad(stock, p.unidad)}`, tono: stock <= 1 ? "poco" : "ok", sePuede: true, requiereConfirmacion: false };

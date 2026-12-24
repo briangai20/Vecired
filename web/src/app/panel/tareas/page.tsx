@@ -7,6 +7,7 @@ import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { plata } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, incluye, puede, usa } from "@/lib/panel/acceso";
 import { cuantosReponer } from "@/lib/panel/consultas";
+import { cuantosRevisar } from "@/lib/panel/revisar-stock";
 import { DIAS, frecuencia, hoyAR, MOMENTOS, NOMBRE_ROL_TAREA, tocaHoy, type TareaFija } from "@/lib/panel/gestion";
 import { DIAS_FIADO_VIEJO, deudores } from "@/lib/panel/fiado";
 import { SECCIONES } from "@/lib/panel/secciones";
@@ -35,7 +36,7 @@ export default async function PaginaTareas() {
   const conFiado = incluye(a, "gestion") && usa(a, "clientes");
   const conCompras = usa(a, "compras");
   const inicioHoy = new Date(inicioHoyAR()).toISOString();
-  const [{ data: tareas }, { data: hechas }, { count: reservas }, reponer, { data: proveedores }, { data: saldos }, { data: clientes }, deuda, { count: exactos }, { count: contadosHoy }] = await Promise.all([
+  const [{ data: tareas }, { data: hechas }, { count: reservas }, reponer, { data: proveedores }, { data: saldos }, { data: clientes }, deuda, { count: exactos }, { count: contadosHoy }, porRevisar] = await Promise.all([
     supabase.from("tareas").select("id, texto, momento, dias, dia_mes, rol, activa, creada_en").eq("comercio_id", c).order("id"),
     supabase.from("tareas_hechas").select("tarea_id, dia, quien, hecha_en").eq("comercio_id", c).gte("dia", desde7),
     supabase.from("reservas").select("id", { count: "exact", head: true }).eq("comercio_id", c).eq("estado", "pendiente"),
@@ -47,6 +48,7 @@ export default async function PaginaTareas() {
     // Conteo de a poco: cuántos se pueden contar y cuántos se contaron hoy.
     verProductos ? supabase.from("productos").select("id", { count: "exact", head: true }).eq("comercio_id", c).eq("modo", "exacto") : Promise.resolve({ count: 0 }),
     verProductos ? supabase.from("conteos_producto").select("producto_id", { count: "exact", head: true }).eq("comercio_id", c).gte("contado_en", inicioHoy) : Promise.resolve({ count: 0 }),
+    verProductos && usa(a, "revision") ? cuantosRevisar(supabase, c) : 0,
   ]);
   const aContar = Math.min(CONTAR_POR_DIA, exactos ?? 0);
   const viejos = [...(deuda?.values() ?? [])].filter((d) => d.dias >= DIAS_FIADO_VIEJO).length;
@@ -64,6 +66,7 @@ export default async function PaginaTareas() {
     reservas ? { texto: `Responder ${reservas === 1 ? "1 reserva" : `${reservas} reservas`} de VeciRed`, href: "/panel/reservas" } : null,
     reponer && verProductos ? { texto: `Reponer ${reponer === 1 ? "1 producto" : `${reponer} productos`} sin stock o bajo el mínimo`, href: "/panel/reponer" } : null,
     pasanHoy.length ? { texto: `Tener listo el pedido: hoy pasa ${pasanHoy.join(", ")}`, href: "/panel/reponer" } : null,
+    porRevisar ? { texto: `Revisar el stock de ${porRevisar === 1 ? "1 producto" : `${porRevisar} productos`} antes de que ${porRevisar === 1 ? "figure" : "figuren"} sin confirmar`, href: "/panel/productos/revisar" } : null,
     aContar && (contadosHoy ?? 0) < aContar ? { texto: `Contar ${aContar} productos del local (${contadosHoy ?? 0} de ${aContar} hechos)`, href: "/panel/conteo" } : null,
     pasados.length ? { texto: `Cobrar a ${pasados.length === 1 ? "1 cliente que pasó" : `${pasados.length} clientes que pasaron`} su límite de cuenta corriente`, href: "/panel/clientes?ver=deben" } : null,
     viejos ? { texto: `Cobrar a ${viejos === 1 ? "1 cliente que debe" : `${viejos} clientes que deben`} hace más de ${DIAS_FIADO_VIEJO} días`, href: "/panel/clientes?ver=viejos" } : null,

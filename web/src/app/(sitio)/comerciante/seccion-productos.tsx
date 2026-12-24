@@ -1,4 +1,6 @@
-import { disponibilidad } from "@/lib/formato";
+import Link from "next/link";
+import { DIAS_STOCK, disponibilidad } from "@/lib/formato";
+import { diasParaVencer } from "@/lib/panel/revisar-stock";
 import { connection } from "next/server";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import type { Tabla } from "@/lib/supabase/tipos";
@@ -22,17 +24,20 @@ export async function SeccionProductos({
   nuevo = false,
   inicial,
   conPeso = false,
+  conRevision = false,
 }: {
   comercio: { id: number };
   conTitulo?: boolean;
   nuevo?: boolean;
   inicial?: InicialProducto;
   conPeso?: boolean; // usa la venta por peso (Mi gestión)
+  conRevision?: boolean; // usa el aviso para revisar el stock (Mi gestión)
 }) {
   await connection(); // usa la hora actual: siempre en el momento del pedido
   const supabase = await supabaseServidor();
   const ahora = new Date();
   const { data: productos } = await supabase.from("productos").select("*").eq("comercio_id", comercio.id).order("nombre");
+  const porRevisar = conRevision ? (productos ?? []).filter((p) => p.activo && diasParaVencer(p, ahora) != null).length : 0;
 
   return (
     <>
@@ -46,7 +51,15 @@ export async function SeccionProductos({
             ))}
         </datalist>
         <p className="info mt-2 text-sm">
-          Mantené el stock al día: si no lo tocás en 7 días (3 si usás hay/poco), el producto aparece como &quot;Stock sin confirmar&quot;.
+          Mantené el stock al día: si no lo tocás en {DIAS_STOCK.exacto} días ({DIAS_STOCK.semaforo} si usás hay/poco), el producto aparece como &quot;Stock sin confirmar&quot;.
+          {porRevisar ? (
+            <>
+              {" "}
+              <Link href="/panel/productos/revisar" className="font-semibold underline">
+                Revisar {porRevisar === 1 ? "1 producto" : `${porRevisar} productos`}
+              </Link>
+            </>
+          ) : null}
         </p>
         <details className="mt-4 border-t border-(--t-borde) pt-4" open={!(productos ?? []).length}>
           <summary className="cursor-pointer font-semibold">Cargar o actualizar desde Excel</summary>
