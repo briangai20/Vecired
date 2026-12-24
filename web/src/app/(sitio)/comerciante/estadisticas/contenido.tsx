@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { plata, totalReserva } from "@/lib/formato";
+import { movimientosLocal, resumenLocal, volvieronLocal, type DevolucionLocal, type Movimiento, type VentaLocal } from "@/lib/panel/estadisticas";
+import { sumarCantidades } from "@/lib/panel/peso";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { todas } from "@/lib/supabase/todas";
 import type { Enum } from "@/lib/supabase/tipos";
@@ -58,7 +60,7 @@ export async function ContenidoEstadisticas({
   const filtro = desdeAnterior?.toISOString() ?? "2000-01-01T00:00:00Z";
   const filtroVistas = desde?.toISOString() ?? "2000-01-01T00:00:00Z";
 
-  const [reservasTodas, vistas, { data: productos }, { data: resenas }, { data: preguntas }] = await Promise.all([
+  const [reservasTodas, vistas, { data: productos }, { data: resenas }, { data: preguntas }, ventas, devoluciones] = await Promise.all([
     todas<Reserva>((a, b) =>
       supabase
         .from("reservas")
@@ -74,29 +76,61 @@ export async function ContenidoEstadisticas({
     supabase.from("productos").select("id, nombre, activo, modo, stock, semaforo").eq("comercio_id", comercio.id),
     supabase.from("resenas").select("estrellas, creada_en, respuesta").eq("comercio_id", comercio.id),
     supabase.from("preguntas").select("creada_en, respuesta").eq("comercio_id", comercio.id),
+    todas<VentaLocal>((a, b) =>
+      supabase
+        .from("ventas")
+        .select("id, total, creada_en, cliente_id, items:venta_items(producto_id, nombre, cantidad, precio_unitario, unidad)")
+        .eq("comercio_id", comercio.id)
+        .is("anulada_en", null)
+        .gte("creada_en", filtro)
+        .order("id")
+        .range(a, b),
+    ),
+    todas<DevolucionLocal>((a, b) =>
+      supabase
+        .from("devoluciones")
+        .select("id, total, creada_en, venta:ventas!inner(anulada_en), items:devolucion_items(producto_id, nombre, cantidad, precio_unitario, unidad)")
+        .eq("comercio_id", comercio.id)
+        .is("venta.anulada_en", null)
+        .gte("creada_en", filtro)
+        .order("id")
+        .range(a, b),
+    ),
   ]);
 
   const enPeriodo = (iso: string) => !desde || new Date(iso) >= desde;
   const reservas = reservasTodas.filter((r) => enPeriodo(r.creada_en));
   const anteriores = desde ? reservasTodas.filter((r) => !enPeriodo(r.creada_en)) : null;
 
-  // ---- Resumen ----
-  const resumen = (rs: Reserva[]) => {
+  const localTodo = movimientosLocal(ventas, devoluciones);
+  const local = localTodo.filter((m) => enPeriodo(m.en));
+  const localAntes = localTodo.filter((m) => !enPeriodo(m.en));
+
+  // ---- Resumen: el mostrador y las reservas retiradas, juntos ----
+  const resumen = (rs: Reserva[], ms: Movimiento[]) => {
+    const enLocal = resumenLocal(ms);
     const retiradas = rs.filter((r) => r.estado === "retirada");
     const pedidos = new Set(rs.map((r) => r.pedido ?? -r.id));
     const pedidosRetirados = new Set(retiradas.map((r) => r.pedido ?? -r.id));
-    const ingresos = retiradas.reduce((t, r) => t + (totalReserva(r) ?? 0), 0);
+    const deReservas = retiradas.reduce((t, r) => t + (totalReserva(r) ?? 0), 0);
+    const ingresos = deReservas + enLocal.ingresos;
+    const cuantas = pedidosRetirados.size + enLocal.ventas;
+    const cantidades = [...enLocal.cantidades, ...retiradas.map((r) => ({ cantidad: r.cantidad, unidad: "unidad" }))];
     return {
       ingresos,
+      deReservas,
+      enLocal,
+      ventas: cuantas,
       pedidos: pedidos.size,
       pedidosRetirados: pedidosRetirados.size,
-      ticket: pedidosRetirados.size ? ingresos / pedidosRetirados.size : 0,
-      unidades: retiradas.reduce((t, r) => t + r.cantidad, 0),
-      clientes: new Set(rs.map((r) => r.comprador_id)).size,
+      ticket: cuantas ? ingresos / cuantas : 0,
+      unidades: cantidades.reduce((t, c) => t + c.cantidad, 0),
+      textoUnidades: sumarCantidades(cantidades).replace(/^(-?\d+) unidad(es)?$/, "$1"), // con kilos o metros: "3 unidades y 1,5 kg"
+      clientes: new Set(rs.map((r) => r.comprador_id)).size + enLocal.clientes,
     };
   };
-  const ya = resumen(reservas);
-  const antes = anteriores ? resumen(anteriores) : null;
+  const ya = resumen(reservas, local);
+  const antes = anteriores ? resumen(anteriores, localAntes) : null;
 
   const cuenta = (e: Enum<"estado_reserva">) => reservas.filter((r) => r.estado === e).length;
   const estados = {
@@ -124,10 +158,10 @@ export async function ContenidoEstadisticas({
     s.add(r.pedido ?? -r.id);
     pedidosPorCliente.set(r.comprador_id, s);
   }
-  const volvieron = [...pedidosPorCliente.values()].filter((s) => s.size > 1).length;
+  const volvieron = [...pedidosPorCliente.values()].filter((s) => s.size > 1).length + volvieronLocal(local);
 
   // ---- Evolución en el tiempo ----
-  const primera = reservas[0]?.creada_en ?? vistas[0]?.creada_en;
+  const primera = [reservas[0]?.creada_en, vistas[0]?.creada_en, ventas[0]?.creada_en].filter((x) => x != null).sort()[0];
   const inicio = desde ?? (primera ? new Date(primera) : new Date(comercio.creado_en ?? ahora));
   const largo = (ahora - inicio.getTime()) / DIA;
   const paso: "dia" | "semana" | "mes" = largo <= 31 ? "dia" : largo <= 120 ? "semana" : "mes";
@@ -141,7 +175,7 @@ export async function ContenidoEstadisticas({
   };
   const etiquetaDe = (d: Date) =>
     paso === "mes" ? `${MESES[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}` : `${d.getUTCDate()}/${d.getUTCMonth() + 1}`;
-  const tramos: { clave: string; etiqueta: string; ingresos: number; pedidos: Set<number>; vistas: number }[] = [];
+  const tramos: { clave: string; etiqueta: string; ingresos: number; ventas: number; pedidos: Set<number>; vistas: number }[] = [];
   {
     const indice = new Map<string, number>();
     const fin = enAR(new Date(ahora).toISOString());
@@ -149,7 +183,7 @@ export async function ContenidoEstadisticas({
       const c = claveDe(d);
       if (!indice.has(c)) {
         indice.set(c, tramos.length);
-        tramos.push({ clave: c, etiqueta: etiquetaDe(paso === "semana" ? new Date(c) : d), ingresos: 0, pedidos: new Set(), vistas: 0 });
+        tramos.push({ clave: c, etiqueta: etiquetaDe(paso === "semana" ? new Date(c) : d), ingresos: 0, ventas: 0, pedidos: new Set(), vistas: 0 });
       }
       d = new Date(d.getTime() + DIA);
     }
@@ -157,8 +191,15 @@ export async function ContenidoEstadisticas({
     for (const r of reservas) {
       const t = tramo(r.creada_en);
       if (!t) continue;
+      if (r.estado !== "retirada") continue;
       t.pedidos.add(r.pedido ?? -r.id);
-      if (r.estado === "retirada") t.ingresos += totalReserva(r) ?? 0;
+      t.ingresos += totalReserva(r) ?? 0;
+    }
+    for (const m of local) {
+      const t = tramo(m.en);
+      if (!t) continue;
+      t.ingresos += m.total;
+      if (m.venta) t.ventas++;
     }
     for (const v of vistas) {
       const t = tramo(v.creada_en);
@@ -167,9 +208,15 @@ export async function ContenidoEstadisticas({
   }
   const nombrePaso = paso === "dia" ? "por día" : paso === "semana" ? "por semana" : "por mes";
 
-  // ---- Cuándo te reservan ----
-  const porDia = Array.from({ length: 7 }, () => new Set<number>());
-  const porHora = Array.from({ length: 24 }, () => new Set<number>());
+  // ---- Cuándo te compran: ventas del mostrador y pedidos reservados ----
+  const porDia = Array.from({ length: 7 }, () => new Set<number | string>());
+  const porHora = Array.from({ length: 24 }, () => new Set<number | string>());
+  local.forEach((m, i) => {
+    if (!m.venta) return;
+    const d = enAR(m.en);
+    porDia[d.getUTCDay()].add(`v${i}`);
+    porHora[d.getUTCHours()].add(`v${i}`);
+  });
   for (const r of reservas) {
     const d = enAR(r.creada_en);
     porDia[d.getUTCDay()].add(r.pedido ?? -r.id);
@@ -200,10 +247,16 @@ export async function ContenidoEstadisticas({
     }
     if (["rechazada", "cancelada", "no_retirada", "vencida"].includes(r.estado)) x.perdidas++;
   }
+  for (const m of local)
+    for (const i of m.items) {
+      const x = prod(i.productoId, i.nombre);
+      x.unidades += i.cantidad;
+      x.ingresos += i.importe;
+    }
   for (const v of vistas) if (v.producto_id != null) prod(v.producto_id, nombrePorId.get(v.producto_id) ?? "Producto borrado").vistas++;
   const lista = [...prods.values()];
   const top = (k: keyof Omit<Prod, "nombre">) => lista.filter((x) => x[k] > 0).sort((a, b) => b[k] - a[k]).slice(0, 8);
-  const conMovimiento = new Set(reservas.map((r) => r.producto_id));
+  const conMovimiento = new Set([...reservas.map((r) => r.producto_id), ...local.flatMap((m) => m.items.map((i) => i.productoId))]);
   const activos = (productos ?? []).filter((x) => x.activo);
   const sinMovimiento = activos.filter((x) => !conMovimiento.has(x.id));
   const sinStock = activos.filter((x) => (x.modo === "exacto" && (x.stock ?? 0) <= 0) || (x.modo === "semaforo" && x.semaforo === "no")).length;
@@ -227,7 +280,7 @@ export async function ContenidoEstadisticas({
           </Link>
         )}
         {enPanelNuevo ? null : <h1 className="mt-2 text-2xl font-bold">📊 Estadísticas de {comercio.nombre}</h1>}
-        <p className="mt-1 text-sm text-(--t-suave)">Todo lo que pasó {textoPeriodo}. Los montos son de lo que los clientes retiraron (pagan en el local).</p>
+        <p className="mt-1 text-sm text-(--t-suave)">Todo lo que pasó {textoPeriodo}. Suma las ventas del mostrador y las reservas que los clientes retiraron; las devoluciones se restan.</p>
         <nav className="mt-4 flex flex-wrap gap-2" aria-label="Período">
           {(Object.keys(PERIODOS) as Periodo[]).map((k) => (
             <Link
@@ -247,23 +300,28 @@ export async function ContenidoEstadisticas({
       <section className={caja} aria-label="Resumen">
         <h2 className="titulo-seccion">💰 Resumen</h2>
         <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Dato titulo="Ganaste" valor={plata(ya.ingresos)} ahora={ya.ingresos} antes={antes?.ingresos} grande />
-          <Dato titulo="Pedidos recibidos" valor={num(ya.pedidos)} ahora={ya.pedidos} antes={antes?.pedidos} grande />
-          <Dato titulo="Pedidos retirados" valor={num(ya.pedidosRetirados)} ahora={ya.pedidosRetirados} antes={antes?.pedidosRetirados} grande />
+          <Dato titulo="Vendiste" valor={plata(ya.ingresos)} ahora={ya.ingresos} antes={antes?.ingresos} grande />
+          <Dato titulo="Ventas" valor={num(ya.ventas)} ahora={ya.ventas} antes={antes?.ventas} grande />
           <Dato titulo="Ticket promedio" valor={plata(Math.round(ya.ticket))} ahora={ya.ticket} antes={antes?.ticket} grande />
-          <Dato titulo="Unidades vendidas" valor={num(ya.unidades)} ahora={ya.unidades} antes={antes?.unidades} />
+          <Dato titulo="Unidades vendidas" valor={ya.textoUnidades} ahora={ya.unidades} antes={antes?.unidades} grande />
+          <Dato titulo="Reservas recibidas" valor={num(ya.pedidos)} ahora={ya.pedidos} antes={antes?.pedidos} />
           <Dato titulo="Clientes distintos" valor={num(ya.clientes)} ahora={ya.clientes} antes={antes?.clientes} />
           <Dato titulo="Clientes que volvieron" valor={num(volvieron)} nota={ya.clientes ? `${pct(volvieron, ya.clientes)}% de tus clientes` : undefined} />
-          <Dato titulo="Visitas" valor={num(vistas.length)} nota={vistas.length ? `${pct(ya.pedidos, vistas.length) ?? 0}% terminó en pedido` : undefined} />
+          <Dato titulo="Visitas" valor={num(vistas.length)} nota={vistas.length ? `${pct(ya.pedidos, vistas.length) ?? 0}% terminó en reserva` : undefined} />
         </div>
-        {antes ? <p className="mt-3 text-[11px] text-(--t-tenue)">La flechita compara con los {PERIODOS[periodo]} anteriores.</p> : null}
+        <p className="mt-4 text-sm text-(--t-suave)">
+          En el mostrador: <b>{plata(ya.enLocal.ingresos)}</b> en {num(ya.enLocal.ventas)} {ya.enLocal.ventas === 1 ? "venta" : "ventas"} · Reservas retiradas: <b>{plata(ya.deReservas)}</b> en{" "}
+          {num(ya.pedidosRetirados)} {ya.pedidosRetirados === 1 ? "pedido" : "pedidos"}.
+        </p>
+        <p className="mt-1 text-[11px] text-(--t-tenue)">Del mostrador, en los clientes entran solo los que elegiste al cobrar (no los “consumidor final”).</p>
+        {antes ? <p className="mt-1 text-[11px] text-(--t-tenue)">La flechita compara con los {PERIODOS[periodo]} anteriores.</p> : null}
       </section>
 
       {/* Evolución */}
       <section className={caja} aria-label="Evolución">
         <h2 className="titulo-seccion">📈 Cómo vas {nombrePaso}</h2>
-        <Barras titulo={`Ganancia ${nombrePaso}`} datos={tramos.map((t) => ({ etiqueta: t.etiqueta, valor: t.ingresos, texto: plata(t.ingresos) }))} />
-        <Barras titulo={`Pedidos ${nombrePaso}`} datos={tramos.map((t) => ({ etiqueta: t.etiqueta, valor: t.pedidos.size, texto: num(t.pedidos.size) }))} />
+        <Barras titulo={`Plata vendida ${nombrePaso}`} datos={tramos.map((t) => ({ etiqueta: t.etiqueta, valor: Math.max(0, t.ingresos), texto: plata(t.ingresos) }))} />
+        <Barras titulo={`Ventas ${nombrePaso}`} datos={tramos.map((t) => ({ etiqueta: t.etiqueta, valor: t.ventas + t.pedidos.size, texto: num(t.ventas + t.pedidos.size) }))} />
         <Barras titulo={`Visitas ${nombrePaso}`} datos={tramos.map((t) => ({ etiqueta: t.etiqueta, valor: t.vistas, texto: num(t.vistas) }))} />
       </section>
 
@@ -298,11 +356,12 @@ export async function ContenidoEstadisticas({
       </section>
 
       {/* Cuándo */}
-      <section className={caja} aria-label="Cuándo te reservan">
-        <h2 className="titulo-seccion">🗓️ Cuándo te reservan</h2>
-        {ya.pedidos ? (
+      <section className={caja} aria-label="Cuándo te compran">
+        <h2 className="titulo-seccion">🗓️ Cuándo te compran</h2>
+        <p className="mt-1 text-xs text-(--t-suave)">Ventas del mostrador y pedidos reservados.</p>
+        {porDia[diaPico].size ? (
           <p className="mt-1 text-sm text-(--t-suave)">
-            El día con más pedidos es el <b>{["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][diaPico]}</b> y la hora pico, entre las{" "}
+            El día con más movimiento es el <b>{["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][diaPico]}</b> y la hora pico, entre las{" "}
             <b>
               {horaPico} y las {(horaPico + 1) % 24} h
             </b>
@@ -310,8 +369,8 @@ export async function ContenidoEstadisticas({
           </p>
         ) : null}
         <div className="grid gap-x-8 lg:grid-cols-2">
-          <Barras titulo="Pedidos por día de la semana" datos={[1, 2, 3, 4, 5, 6, 0].map((i) => ({ etiqueta: DIAS_SEMANA[i], valor: porDia[i].size, texto: num(porDia[i].size) }))} todas />
-          <Barras titulo="Pedidos por hora" datos={porHora.map((s, h) => ({ etiqueta: `${h}`, valor: s.size, texto: `${num(s.size)} entre las ${h} y las ${(h + 1) % 24} h` }))} />
+          <Barras titulo="Compras por día de la semana" datos={[1, 2, 3, 4, 5, 6, 0].map((i) => ({ etiqueta: DIAS_SEMANA[i], valor: porDia[i].size, texto: num(porDia[i].size) }))} todas />
+          <Barras titulo="Compras por hora" datos={porHora.map((s, h) => ({ etiqueta: `${h}`, valor: s.size, texto: `${num(s.size)} entre las ${h} y las ${(h + 1) % 24} h` }))} />
         </div>
       </section>
 
@@ -321,11 +380,11 @@ export async function ContenidoEstadisticas({
         <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
           <Dato titulo="Publicados" valor={num(activos.length)} nota={`${num((productos ?? []).length - activos.length)} ocultos`} />
           <Dato titulo="Sin stock ahora" valor={num(sinStock)} />
-          <Dato titulo="Sin reservas" valor={num(sinMovimiento.length)} nota={textoPeriodo} />
+          <Dato titulo="Sin ventas ni reservas" valor={num(sinMovimiento.length)} nota={textoPeriodo} />
           <Dato titulo="Visitas a tu comercio" valor={num(vistasComercio)} nota={`y ${num(vistas.length - vistasComercio)} a productos`} />
         </div>
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
-          <Ranking titulo="Los que más ganancia te dejan" filas={top("ingresos").map((x) => ({ nombre: x.nombre, valor: x.ingresos }))} formato={plata} />
+          <Ranking titulo="Los que más plata venden" filas={top("ingresos").map((x) => ({ nombre: x.nombre, valor: x.ingresos }))} formato={plata} />
           <Ranking titulo="Los más vendidos (unidades)" filas={top("unidades").map((x) => ({ nombre: x.nombre, valor: x.unidades }))} formato={num} />
           <Ranking titulo="Los más vistos" filas={top("vistas").map((x) => ({ nombre: x.nombre, valor: x.vistas }))} formato={num} />
           <Ranking
@@ -337,7 +396,7 @@ export async function ContenidoEstadisticas({
         </div>
         {sinMovimiento.length ? (
           <details className="mt-5 text-sm">
-            <summary className="cursor-pointer text-(--t-suave)">Ver los {num(sinMovimiento.length)} productos publicados sin reservas</summary>
+            <summary className="cursor-pointer text-(--t-suave)">Ver los {num(sinMovimiento.length)} productos publicados sin ventas ni reservas</summary>
             <p className="mt-2 text-xs leading-relaxed text-(--t-suave)">{sinMovimiento.map((x) => x.nombre).join(" · ")}</p>
           </details>
         ) : null}
