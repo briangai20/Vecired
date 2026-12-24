@@ -10,7 +10,7 @@ import { aplicarPromos, DIAS_CORTOS, hoyEnArgentina, resumenPromo, type ModoCant
 type Producto = { id: number; nombre: string; precio: number | null };
 type Fila = Promo & { activa: boolean };
 
-const MEDIOS = [...MEDIOS_PARA_ELEGIR.map((m) => ({ v: m.v as string, t: m.t })), { v: "fiado", t: "Fiado" }];
+const MEDIOS = [...MEDIOS_PARA_ELEGIR.map((m) => ({ v: m.v as string, t: m.t })), { v: "fiado", t: "Cuenta corriente" }];
 const NOMBRES_MEDIOS = Object.fromEntries(MEDIOS.map((m) => [m.v, m.t]));
 const TIPOS: { v: TipoPromo; t: string; d: string }[] = [
   { v: "cantidad", t: "Por cantidad", d: "2x1, 3x2, la 2da al 50 % o un % menos en un producto" },

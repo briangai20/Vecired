@@ -8,6 +8,11 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 import { cambiar, quitar } from "./acciones";
 import { CamposPermisos } from "./campos-permisos";
 import { FormInvitar } from "./form-invitar";
+import { HorarioEquipo, type IngresoVista } from "./horario";
+import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
+import { cuandoAbre, horaDe, textoHoras } from "@/lib/panel/ingreso";
+import { mensajeInvitacion } from "@/lib/plantilla-mail";
+import { SITIO } from "@/lib/sitio";
 
 export const metadata: Metadata = { title: "Equipo" };
 
@@ -21,8 +26,24 @@ export default async function PaginaEquipo() {
   const estado = estadoSeccion(a, SECCIONES.find((s) => s.id === "equipo")!);
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
   const supabase = await supabaseServidor();
-  const { data: equipo } = await supabase.rpc("equipo_de", { p_comercio: a.comercio.id });
+  const c = a.comercio.id;
+  const ahora = new Date().toISOString();
+  const [{ data: equipo }, { data: activo }, { count: horarios }, { data: codigos }, { data: personas }] = await Promise.all([
+    supabase.rpc("equipo_de", { p_comercio: c }),
+    supabase.rpc("horario_del_equipo", { p_comercio: c }),
+    supabase.from("horarios").select("dia", { count: "exact", head: true }).eq("comercio_id", c),
+    // Códigos de ingreso sin usar, y quién está adentro fuera de hora con uno.
+    supabase.from("codigos_ingreso").select("id, horas, vence_en, usado_por, hasta").eq("comercio_id", c).or(`and(usado_en.is.null,vence_en.gt.${ahora}),hasta.gt.${ahora}`).order("id"),
+    supabase.rpc("personas_comercio", { p_comercio: c }),
+  ]);
   const lista = equipo ?? [];
+  const ingresos = (codigos ?? []).map(
+    (x): IngresoVista => ({
+      id: x.id,
+      usado: !!x.usado_por,
+      texto: x.usado_por ? `${personas?.find((p) => p.usuario_id === x.usado_por)?.nombre ?? "Alguien del equipo"} puede estar hasta las ${horaDe(x.hasta!)}` : `Código sin usar por ${textoHoras(x.horas)}: vence ${cuandoAbre(x.vence_en)}`,
+    }),
+  );
 
   return (
     <>
@@ -65,6 +86,11 @@ export default async function PaginaEquipo() {
                       </form>
                     </details>
                   ) : null}
+                  {m.tipo === "invitacion" ? (
+                    <BotonWhatsapp texto={mensajeInvitacion({ sitio: SITIO, email: m.email, comercio: a.comercio.nombre, rol: m.rol === "encargado" ? "encargado" : "empleado", yaTieneCuenta: false })} titulo="Mandar la invitación por WhatsApp" className="rounded-lg border border-marino/20 px-3 py-1.5 text-xs font-medium hover:bg-marino/5">
+                      Avisarle por WhatsApp
+                    </BotonWhatsapp>
+                  ) : null}
                   <form action={quitar}>
                     <input type="hidden" name="id" value={m.id} />
                     <input type="hidden" name="tipo" value={m.tipo} />
@@ -78,6 +104,8 @@ export default async function PaginaEquipo() {
           </ul>
           {!lista.length ? <p className="mt-2 text-sm text-marino/65">Todavía no sumaste a nadie.</p> : null}
         </section>
+        <div className="space-y-5">
+        <HorarioEquipo comercio={a.comercio.nombre} activo={activo !== false} conHorarios={!!horarios} ingresos={ingresos} />
         <section className="caja h-fit p-4 sm:p-6">
           <h2 className="text-base font-bold">Sumar a alguien</h2>
           <p className="mt-1 mb-3 text-xs text-marino/65">
@@ -85,6 +113,7 @@ export default async function PaginaEquipo() {
           </p>
           <FormInvitar />
         </section>
+        </div>
       </div>
     </>
   );

@@ -15,10 +15,10 @@ describe("mi gestión", () => {
 
   it("sugiere según el rubro", () => {
     expect(sugeridos("Kiosco", false)).toEqual(["ticket", "turnos", "peso", "redondeo", "promos", "clientes", "compras", "maximo", "vencimientos", "perdidas"]);
-    expect(sugeridos("Ferretería", false)).toEqual(["peso", "redondeo", "listas", "clientes", "compras"]);
-    expect(sugeridos("Mercería", false)).toEqual(["peso", "redondeo", "promos", "listas", "clientes", "compras"]);
+    expect(sugeridos("Ferretería", false)).toEqual(["peso", "redondeo", "presupuestos", "listas", "clientes", "compras"]);
+    expect(sugeridos("Mercería", false)).toEqual(["peso", "redondeo", "presupuestos", "promos", "listas", "clientes", "compras"]);
     expect(sugeridos("Mascotas", false)).toEqual(["peso", "redondeo", "promos", "clientes", "compras", "maximo", "vencimientos", "perdidas"]);
-    expect(sugeridos("Juguetería", false)).toEqual(["promos", "clientes", "compras"]);
+    expect(sugeridos("Juguetería", false)).toEqual(["presupuestos", "promos", "clientes", "compras"]);
   });
 
   it("el pago online se ofrece solo si Mercado Pago está habilitado", () => {
@@ -67,8 +67,8 @@ describe("mi gestión", () => {
     expect(ids(["ticket"], "2026-12-23T16:44:00Z", "Kiosco")).toEqual(["redondeo", "maximo"]);
     expect(ids(["ticket"], "2026-12-23T17:09:00Z", "Kiosco")).toEqual(["maximo"]);
     expect(ids(["ticket"], "2026-12-23T18:29:00Z", "Kiosco")).toEqual([]);
-    expect(ids(["ticket"], antes, "Ferretería")).toEqual(["peso", "redondeo"]);
-    expect(ids(["ticket"], antes, "Librería")).toEqual([]);
+    expect(ids(["ticket"], antes, "Ferretería")).toEqual(["peso", "redondeo", "presupuestos"]);
+    expect(ids(["ticket"], antes, "Librería")).toEqual(["presupuestos"]);
     expect(ids(null, null, "Kiosco")).toEqual([]);
   });
 

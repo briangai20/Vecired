@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { guardarPDF } from "@/lib/panel/guardar-pdf";
 import { leerImpresora } from "@/lib/panel/impresora";
 import { pdfDeRenglones, renglonesDeTexto } from "@/lib/panel/pdf";
 import { renglonesTicket, type DatosTicket } from "@/lib/panel/ticket";
@@ -12,24 +13,7 @@ export function BotonPDF({ ticket, texto, nombre, className, children }: { ticke
   async function guardar() {
     setError(false);
     try {
-      const bytes = pdfDeRenglones(ticket ? renglonesTicket(ticket, 80, leerImpresora().pie) : renglonesDeTexto(texto ?? ""));
-      const archivo = new File([bytes], `${nombre}.pdf`, { type: "application/pdf" });
-      const tactil = window.matchMedia("(pointer: coarse)").matches;
-      if (tactil && navigator.canShare?.({ files: [archivo] })) {
-        try {
-          return await navigator.share({ files: [archivo], title: nombre });
-        } catch (e) {
-          if ((e as Error).name === "AbortError") return; // cerró el menú
-        }
-      }
-      const url = URL.createObjectURL(archivo);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = archivo.name;
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      await guardarPDF(pdfDeRenglones(ticket ? renglonesTicket(ticket, 80, leerImpresora().pie) : renglonesDeTexto(texto ?? "")), nombre);
     } catch {
       setError(true);
     }

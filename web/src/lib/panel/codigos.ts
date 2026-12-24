@@ -58,6 +58,8 @@ export const NOMBRE_ACCION: Record<string, string> = {
   cajon: "Abrió el cajón",
   codigos: "Códigos",
   codigo_incorrecto: "Código incorrecto",
+  ingreso: "Ingreso fuera de horario",
+  ingreso_incorrecto: "Código de ingreso incorrecto",
 };
 
 export const MARCA_CODIGO = "🔒 ";

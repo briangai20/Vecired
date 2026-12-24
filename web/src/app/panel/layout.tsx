@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { LogoVeciRed } from "@/components/logo";
 import { AvisosComercio } from "@/components/panel/avisos-comercio";
+import { AvisoCierre, FueraDeHorario } from "@/components/panel/fuera-de-horario";
 import { ProveedorCodigo } from "@/components/panel/codigo";
 import { MarcoPanel } from "@/components/panel/marco";
 import type { SeccionMenu } from "@/components/panel/menu-panel";
@@ -31,6 +32,7 @@ async function Marco({ children }: { children: React.ReactNode }) {
   const r = await accesoPanel();
   if ("falta" in r) {
     if (r.falta === "sesion") redirect("/ingresar?siguiente=/panel");
+    if (r.falta === "horario") return <FueraDeHorario {...r.fuera} />;
     return <SinPanel falta={r.falta} />;
   }
   const { acceso } = r;
@@ -64,6 +66,7 @@ async function Marco({ children }: { children: React.ReactNode }) {
   return (
     <MarcoPanel comercio={acceso.comercio} rolNombre={NOMBRE_ROL[acceso.rol]} secciones={secciones} locales={acceso.locales} fijo={acceso.fijo}>
       <div className="print:hidden">
+        {acceso.ingresoHasta ? <AvisoCierre key={acceso.ingresoHasta} hasta={acceso.ingresoHasta} /> : null}
         <AvisosComercio comercio={acceso.comercio} />
       </div>
       <ProveedorCodigo hayCodigos={hayCodigos} puedeConfigurar={acceso.rol === "dueno"}>

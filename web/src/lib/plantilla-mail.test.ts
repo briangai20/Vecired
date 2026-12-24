@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { esc, mailInvitacion } from "./plantilla-mail";
+import { esc, mailInvitacion, mensajeInvitacion } from "./plantilla-mail";
 
 const base = { sitio: "https://vecired.com.ar", email: "ana@gmail.com", comercio: "Mercería La Aguja", quien: "Brian", rol: "encargado" as const, permisos: [], yaTieneCuenta: false };
+
+it("la invitación por WhatsApp dice con qué mail entrar y a dónde", () => {
+  expect(mensajeInvitacion(base)).toContain("con este mismo mail (ana@gmail.com)");
+  expect(mensajeInvitacion(base)).toContain("https://vecired.com.ar/ingresar?modo=crear&siguiente=/panel");
+  expect(mensajeInvitacion({ ...base, yaTieneCuenta: true })).not.toContain("ana@gmail.com");
+});
 
 describe("mailInvitacion", () => {
   it("sin cuenta: le pide crearla con el mismo mail", () => {

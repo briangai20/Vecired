@@ -58,8 +58,9 @@ export default function PaginaPrivacidad() {
           </li>
           <li>
             <strong>Si sos cliente de un comercio que usa VeciRed para su gestión:</strong> lo que el comercio anote para
-            atenderte, aunque no tengas cuenta. Puede ser tu nombre, teléfono, DNI o CUIT, tus compras, pagos y fiado, una nota y,
-            si hacés un pedido, los productos, la forma de pago y la dirección de entrega.
+            atenderte, aunque no tengas cuenta. Puede ser tu nombre, teléfono, DNI o CUIT, tus compras, pagos y cuenta corriente, una nota y,
+            si hacés un pedido o te hacen un presupuesto, los productos, la forma de pago y la dirección de entrega. El presupuesto se
+            puede ver con el enlace que te manda el comercio, sin tu teléfono.
           </li>
           <li>
             <strong>Si sos proveedor de un comercio:</strong> nombre, razón social, CUIT, contacto, WhatsApp, mail, dirección, días
@@ -152,7 +153,7 @@ export default function PaginaPrivacidad() {
         </p>
         <p>
           En los pedidos para llevar y con envío, el teléfono, la dirección y la nota se borran solos a los 90 días de entregado o
-          cancelado el pedido. Quedan el nombre, los productos y el importe. Los demás datos que carga un comercio se guardan
+          cancelado el pedido. En los presupuestos, el teléfono y la nota se borran a los 90 días de vencidos. Quedan el nombre, los productos y el importe. Los demás datos que carga un comercio se guardan
           hasta que los borre o se elimine la cuenta de su dueño, salvo lo que la ley obligue a conservar.
         </p>
       </Seccion>

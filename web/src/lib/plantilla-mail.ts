@@ -16,6 +16,15 @@ export function plantilla(titulo: string, cuerpo: string, boton: { texto: string
 
 const PERMISOS: Record<string, string> = { productos: "productos y stock", numeros: "números y estadísticas", comercio: "datos del comercio" };
 
+// Lo mismo que el mail de abajo, para mandarlo por WhatsApp.
+export function mensajeInvitacion(d: { sitio: string; email: string; comercio: string; rol: "encargado" | "empleado"; yaTieneCuenta: boolean }) {
+  return [
+    `¡Hola! Te sumé como ${d.rol} de ${d.comercio} en VeciRed.`,
+    d.yaTieneCuenta ? "Entrá con tu cuenta de siempre y vas a ver el panel del comercio:" : `Para entrar, creá tu cuenta con este mismo mail (${d.email}). Apenas la crees, quedás en el equipo:`,
+    d.yaTieneCuenta ? `${d.sitio}/ingresar?siguiente=/panel` : `${d.sitio}/ingresar?modo=crear&siguiente=/panel`,
+  ].join("\n");
+}
+
 // El mail que le llega a quien sumaron al equipo de un comercio.
 export function mailInvitacion(d: { sitio: string; email: string; comercio: string; quien: string | null; rol: "encargado" | "empleado"; permisos: string[]; yaTieneCuenta: boolean }) {
   const asunto = `Te sumaron al equipo de ${d.comercio} en VeciRed`;

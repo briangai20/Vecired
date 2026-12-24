@@ -41,22 +41,27 @@ export type Acceso = {
   balanza: FormatoBalanza[]; // cómo son las etiquetas de su balanza (vacío: no usa esa función o falta configurarla)
   gestionDesde: string | null; // cuándo eligió por última vez
   plan: Plan;
+  ingresoHasta: string | null; // equipo: cuándo termina su horario de ingreso (null: sin límite)
   enPrueba: boolean; // piloto: todo incluido y sin cobrar
 };
 
 // Quién entra al panel y qué puede ver: el dueño del comercio o alguien de su
 // equipo (encargado o empleado, con los permisos que le dio el dueño). La base
-// controla lo mismo con puede_en (supabase/31_equipo.sql).
-export const accesoPanel = cache(async (): Promise<{ acceso: Acceso } | { falta: "sesion" | "rol" | "comercio" | "baja"; usuario?: Usuario }> => {
+// controla lo mismo con puede_en (supabase/31_equipo.sql). El equipo, además,
+// entra solo en el horario del local (supabase/69): fuera de hora, "horario".
+export type FueraDeHora = { comercio: { id: number; nombre: string; direccion: string }; abre: string | null; locales: Local[] };
+export const accesoPanel = cache(async (): Promise<{ acceso: Acceso } | { falta: "sesion" | "rol" | "comercio" | "baja"; usuario?: Usuario } | { falta: "horario"; usuario: Usuario; fuera: FueraDeHora }> => {
   const usuario = await usuarioActual();
   if (!usuario) return { falta: "sesion" };
   const supabase = await supabaseServidor();
-  const [{ data: propios }, { data: miembros }, { data: gestiones }, tarro] = await Promise.all([
+  const [{ data: propios }, { data: miembros }, { data: gestiones }, tarro, { data: ingresos }] = await Promise.all([
     usuario.rol === "comerciante" ? supabase.from("comercios").select("*").eq("dueno_id", usuario.id).order("id") : Promise.resolve({ data: [] as Tabla<"comercios">[] }),
     supabase.from("comercio_miembros").select("rol, permisos, comercio:comercios(*)").eq("usuario_id", usuario.id).order("id"),
     // Qué funciones usa cada local (supabase/58_gestion_por_comercio.sql).
     supabase.from("gestion_comercio").select("comercio_id, funciones, redondeo, balanza, actualizado_en"),
     cookies(),
+    // En los comercios donde es del equipo: ¿puede entrar ahora?
+    supabase.rpc("mis_ingresos"),
   ]);
   // Sus locales abiertos primero (en el orden en que los creó) y después los
   // comercios donde es parte del equipo.
@@ -71,14 +76,27 @@ export const accesoPanel = cache(async (): Promise<{ acceso: Acceso } | { falta:
         permisos: [...new Set([...PERMISOS_ROL[m.rol], ...(m.permisos as Permiso[]).filter((x) => ["productos", "numeros", "comercio"].includes(x))])],
       })),
   ];
+  // Fuera de hora, un comercio sin publicar ni siquiera se puede leer: sus datos vienen de mis_ingresos.
+  const cerrados = (ingresos ?? []).filter((i) => !i.puede);
+  const cookieFija = Number(tarro.get(COOKIE_EQUIPO)?.value);
+  const cookieLocal = Number(tarro.get(COOKIE_LOCAL)?.value);
+  const abiertas = opciones.filter((o) => !cerrados.some((x) => x.comercio_id === o.comercio.id));
+  const fijo = cookieFija && [...opciones.map((o) => o.comercio.id), ...cerrados.map((x) => x.comercio_id)].includes(cookieFija);
+  const cerrado = cerrados.find((x) => x.comercio_id === (fijo ? cookieFija : cookieLocal)) ?? (abiertas.length ? undefined : cerrados[0]);
+  if (cerrado) {
+    const locales: Local[] = [
+      ...opciones.map((o) => ({ id: o.comercio.id, nombre: o.comercio.nombre, direccion: o.comercio.direccion, rol: o.rol, propio: o.rol === "dueno" })),
+      ...cerrados.filter((x) => !opciones.some((o) => o.comercio.id === x.comercio_id)).map((x) => ({ id: x.comercio_id, nombre: x.nombre, direccion: x.direccion, rol: "empleado" as Rol, propio: false })),
+    ];
+    return { falta: "horario", usuario, fuera: { comercio: { id: cerrado.comercio_id, nombre: cerrado.nombre, direccion: cerrado.direccion }, abre: cerrado.abre, locales: fijo ? [] : locales } };
+  }
   if (!opciones.length) {
     if ((propios ?? []).length) return { falta: "baja", usuario };
     return { falta: usuario.rol === "comerciante" ? "comercio" : "rol", usuario };
   }
-  const fijado = opciones.find((o) => o.comercio.id === Number(tarro.get(COOKIE_EQUIPO)?.value));
-  const elegido = Number(tarro.get(COOKIE_LOCAL)?.value);
+  const fijado = opciones.find((o) => o.comercio.id === cookieFija);
   const gestionDe = (id: number) => gestiones?.find((g) => g.comercio_id === id);
-  const { comercio, rol, permisos } = fijado ?? opciones.find((o) => o.comercio.id === elegido) ?? opciones[0];
+  const { comercio, rol, permisos } = fijado ?? opciones.find((o) => o.comercio.id === cookieLocal) ?? abiertas[0];
   return {
     acceso: {
       usuario,
@@ -93,6 +111,7 @@ export const accesoPanel = cache(async (): Promise<{ acceso: Acceso } | { falta:
       gestionDesde: gestionDe(comercio.id)?.actualizado_en ?? null,
       // Durante el piloto, todos los comercios tienen el Pro gratis.
       plan: "pro",
+      ingresoHasta: rol === "dueno" ? null : (ingresos?.find((i) => i.comercio_id === comercio.id)?.hasta ?? null),
       enPrueba: true,
     },
   };

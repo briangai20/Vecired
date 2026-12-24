@@ -118,7 +118,7 @@ export function Devolver({ venta, items, abierto }: { venta: { id: number; medio
       <fieldset>
         <legend className="mb-1.5 text-xs font-semibold text-marino/70">¿Cómo le devolvés la plata?</legend>
         {medios.length === 1 && medios[0] === "cuenta" ? (
-          <p className="rounded-xl bg-marino/5 px-3 py-2 text-xs">Fue fiado: se descuenta de lo que debe {venta.cliente ?? "el cliente"}.</p>
+          <p className="rounded-xl bg-marino/5 px-3 py-2 text-xs">Fue a cuenta corriente: se descuenta de lo que debe {venta.cliente ?? "el cliente"}.</p>
         ) : (
           <div className="flex flex-wrap gap-1.5">
             {medios.map((m) => (

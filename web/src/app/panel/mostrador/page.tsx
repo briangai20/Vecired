@@ -1,7 +1,7 @@
 import { configARCA } from "@/lib/arca/api";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Mostrador, type CobroSinDevolver, type CobroSinVenta, type PedidoMostrador, type VentaHoy } from "@/components/gestion/mostrador";
+import { Mostrador, type CobroSinDevolver, type CobroSinVenta, type PedidoMostrador, type PresupuestoMostrador, type VentaHoy } from "@/components/gestion/mostrador";
 import type { DetalleCobro } from "@/app/panel/mercadopago/acciones";
 import { devueltaAparte, medioDeVenta } from "@/lib/mercadopago/piezas";
 import { PanelTurno } from "@/components/gestion/turno";
@@ -12,6 +12,7 @@ import { accesoPanel, estadoSeccion, incluye, puede, usa } from "@/lib/panel/acc
 import { comprometido, type Encargo } from "@/lib/panel/encargos";
 import { aEncargo, COLUMNAS_ENCARGO } from "@/lib/panel/encargos-datos";
 import type { Conocido } from "@/components/gestion/form-encargo";
+import { aPresupuesto, COLUMNAS_PRESUPUESTO } from "@/lib/panel/presupuestos-datos";
 import { alcanzaPara } from "@/lib/panel/recetas";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
@@ -20,13 +21,13 @@ import { cantidadDe } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Venta de mostrador" };
 
-export default async function PaginaMostrador({ searchParams }: { searchParams: Promise<{ pedido?: string; para?: string }> }) {
+export default async function PaginaMostrador({ searchParams }: { searchParams: Promise<{ pedido?: string; presupuesto?: string; para?: string }> }) {
   const r = await accesoPanel();
   if ("falta" in r) redirect("/panel");
   const a = r.acceso;
   const estado = estadoSeccion(a, SECCIONES.find((s) => s.id === "mostrador")!);
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
-  const { pedido: pedidoTxt, para } = await searchParams;
+  const { pedido: pedidoTxt, presupuesto: presuTxt, para } = await searchParams;
   // Lo apagado en "Mi gestión" no se ve ni se aplica acá.
   const conClientes = usa(a, "clientes");
   const conFiado = incluye(a, "gestion") && conClientes;
@@ -37,6 +38,9 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
   const conEncargos = usa(a, "encargos") && incluye(a, "gestion");
   const encargosAbiertos = conEncargos ? supabase.from("encargos").select(COLUMNAS_ENCARGO).eq("comercio_id", a.comercio.id).in("estado", ["anotado", "listo", "en_camino"]).is("venta_id", null).limit(500) : null;
   const encargosViejos = conEncargos ? supabase.from("encargos").select("nombre, telefono, direccion").eq("comercio_id", a.comercio.id).order("creado_en", { ascending: false }).limit(400) : null;
+  // Presupuestos: solo el que se está cambiando o cobrando.
+  const conPresupuestos = usa(a, "presupuestos") && incluye(a, "gestion");
+  const presuPedido = conPresupuestos && Number.isInteger(Number(presuTxt)) && Number(presuTxt) > 0 ? supabase.from("presupuestos").select(COLUMNAS_PRESUPUESTO).eq("comercio_id", a.comercio.id).eq("numero", Number(presuTxt)).maybeSingle() : null;
   const ahora = new Date();
   const hoy = fechaAR(ahora);
   // Las ventas de los últimos 7 días: las de hoy se listan y todas sirven para buscar una devolución.
@@ -78,7 +82,10 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
     usa(a, "recetas") ? paginado((d, h) => supabase.from("recetas").select("producto_id, rinde").eq("comercio_id", a.comercio.id).eq("forma", "venta").order("producto_id").range(d, h)) : nada,
     usa(a, "recetas") ? paginado((d, h) => supabase.from("receta_items").select("producto_id, insumo_id, cantidad").eq("comercio_id", a.comercio.id).order("producto_id").order("insumo_id").range(d, h)) : nada,
   ]);
-  const [abiertos, viejos] = await Promise.all([encargosAbiertos, encargosViejos]);
+  const [abiertos, viejos, presuLeido] = await Promise.all([encargosAbiertos, encargosViejos, presuPedido]);
+  const elPresu = presuLeido?.data ? aPresupuesto(presuLeido.data) : null;
+  const presupuesto: PresupuestoMostrador | null =
+    conPresupuestos && presuTxt === "nuevo" ? { presupuesto: null, modo: "nuevo" } : elPresu && elPresu.venta == null ? { presupuesto: elPresu, modo: para === "vender" ? "vender" : "cambiar" } : null;
   const encargos: Encargo[] = (abiertos?.data ?? []).map(aEncargo);
   const elegido = encargos.find((e) => e.id === Number(pedidoTxt)) ?? null;
   const pedido: PedidoMostrador | null = !conEncargos
@@ -126,9 +133,11 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
         ) : null}
         <Mostrador
           // Otro pedido: se arranca de cero.
-          key={`${pedidoTxt ?? ""}-${para ?? ""}`}
+          key={`${pedidoTxt ?? ""}-${presuTxt ?? ""}-${presupuesto?.presupuesto?.fecha ?? ""}-${para ?? ""}`}
           pedidoInicial={pedido}
           conEncargos={conEncargos}
+          presupuestoInicial={presupuesto}
+          conPresupuestos={conPresupuestos}
           conocidos={[...conocidos.values()]}
           prometido={comprometido(encargos.filter((e) => e.id !== elegido?.id))}
           turno={!usa(a, "turnos") ? "no-usa" : (turno as unknown as EstadoTurno | null)?.turno ? "abierto" : "cerrado"}

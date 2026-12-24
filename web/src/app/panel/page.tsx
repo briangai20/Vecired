@@ -192,7 +192,7 @@ export default async function Resumen() {
       ver: true,
     },
     verClientes && {
-      titulo: "Te deben de fiado",
+      titulo: "Te deben en cuenta corriente",
       valor: plata(deuda),
       detalle: `${(saldos ?? []).length} ${(saldos ?? []).length === 1 ? "cliente" : "clientes"}${pasados ? ` · ${pasados} pasado${pasados === 1 ? "" : "s"} del límite` : ""}`,
       href: "/panel/clientes?ver=deben",
@@ -229,9 +229,9 @@ export default async function Resumen() {
           };
         })()
       : null,
-    pasados ? { texto: `Cobrar a ${pasados === 1 ? "1 cliente" : `${pasados} clientes`}`, detalle: "Pasaron su límite de fiado", href: "/panel/clientes?ver=deben", urgente: true } : null,
+    pasados ? { texto: `Cobrar a ${pasados === 1 ? "1 cliente" : `${pasados} clientes`}`, detalle: "Pasaron su límite de cuenta corriente", href: "/panel/clientes?ver=deben", urgente: true } : null,
     viejos.length
-      ? { texto: `Cobrar fiados viejos: ${viejos.length === 1 ? "1 cliente" : `${viejos.length} clientes`}`, detalle: `Deben ${plata(viejos.reduce((t, d) => t + d.saldo, 0))} hace más de ${DIAS_FIADO_VIEJO} días`, href: "/panel/clientes?ver=viejos", urgente: true }
+      ? { texto: `Cobrar deudas viejas: ${viejos.length === 1 ? "1 cliente" : `${viejos.length} clientes`}`, detalle: `Deben ${plata(viejos.reduce((t, d) => t + d.saldo, 0))} hace más de ${DIAS_FIADO_VIEJO} días`, href: "/panel/clientes?ver=viejos", urgente: true }
       : null,
     resenas ? { texto: `Responder ${resenas === 1 ? "1 reseña" : `${resenas} reseñas`}`, detalle: "Contestar las opiniones suma confianza", href: "/panel/resenas" } : null,
     datosCaja && !conTurnos && !datosCaja.cerroHoy && validas.length ? { texto: "Cerrar la caja al terminar el día", detalle: `Efectivo esperado: ${plata(datosCaja.efectivo)}`, href: "/panel/caja" } : null,

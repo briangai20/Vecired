@@ -14,7 +14,11 @@ const opciones = (maxAge: number) => ({ httpOnly: true, sameSite: "lax" as const
 export async function elegirLocal(d: FormData) {
   const id = Number(d.get("local"));
   const r = await accesoPanel();
-  if ("falta" in r) redirect("/panel");
+  // Fuera de horario en un local: puede pasar a otro que esté abierto.
+  if ("falta" in r) {
+    if (r.falta === "horario" && r.fuera.locales.some((l) => l.id === id)) await guardarLocal(id);
+    redirect("/panel");
+  }
   if (!r.acceso.fijo && r.acceso.locales.some((l) => l.id === id)) await guardarLocal(id);
   const volver = String(d.get("volver") ?? "");
   redirect(volver.startsWith("/panel") ? volver : "/panel");

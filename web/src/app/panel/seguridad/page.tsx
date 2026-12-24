@@ -67,7 +67,7 @@ export default async function PaginaSeguridad({ searchParams }: { searchParams: 
     for (const [k, v] of Object.entries(todo)) if (v) p.set(k, v);
     return `/panel/seguridad?${p}`;
   };
-  const incorrectos = (registro ?? []).filter((x) => x.accion === "codigo_incorrecto").length;
+  const incorrectos = (registro ?? []).filter((x) => x.accion === "codigo_incorrecto" || x.accion === "ingreso_incorrecto").length;
 
   return (
     <>
@@ -119,7 +119,7 @@ export default async function PaginaSeguridad({ searchParams }: { searchParams: 
               {registro?.length ? (
                 <VerMas inicial={15} paso={30} className="mt-3 divide-y divide-marino/10">
                   {registro.map((x) => (
-                    <li key={x.id} className={`py-2 text-sm ${x.accion === "codigo_incorrecto" ? "text-[#a61e1e]" : ""}`}>
+                    <li key={x.id} className={`py-2 text-sm ${x.accion === "codigo_incorrecto" || x.accion === "ingreso_incorrecto" ? "text-[#a61e1e]" : ""}`}>
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                         <span className="font-semibold">{NOMBRE_ACCION[x.accion] ?? x.accion}</span>
                         <span className="text-xs text-marino/55">{fecha(x.creado_en)}</span>
@@ -180,6 +180,13 @@ export default async function PaginaSeguridad({ searchParams }: { searchParams: 
               <h2 className="text-base font-bold">¿Qué pide código?</h2>
               <FormExigir exigir={est.exigir ?? EXIGIR_POR_DEFECTO} />
             </section>
+            <p className="caja p-4 text-sm">
+              En qué horario entra tu equipo, y los códigos para dejarlo entrar fuera de hora, se manejan en{" "}
+              <Link href="/panel/equipo" className="font-semibold underline">
+                Equipo
+              </Link>
+              .
+            </p>
             <p className="caja p-4 text-sm">
               La contraseña y el mail con los que entrás a VeciRed se cambian en{" "}
               <Link href="/cuenta#acceso" className="font-semibold underline">

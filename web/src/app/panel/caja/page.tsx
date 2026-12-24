@@ -157,7 +157,7 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
         <Dato titulo="Ticket promedio" valor={plata(Math.round(ticket))} detalle="por venta" />
         <Dato titulo="Entró a la caja en este turno" valor={plata(entro)} detalle={`desde ${fechaCorta(desde)}`} />
         {fiado > 0 || usa(a, "clientes") ? (
-          <Dato titulo="Fiado en este turno" valor={plata(fiado)} detalle="no entró a la caja" href={usa(a, "clientes") ? "/panel/clientes?ver=deben" : undefined} alerta={fiado > 0} />
+          <Dato titulo="A cuenta corriente en este turno" valor={plata(fiado)} detalle="no entró a la caja" href={usa(a, "clientes") ? "/panel/clientes?ver=deben" : undefined} alerta={fiado > 0} />
         ) : null}
       </div>
 
@@ -227,13 +227,13 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
                 </div>
                 {fiado ? (
                   <div className="flex justify-between text-[#b45309]">
-                    <dt>Fiado (no entró)</dt>
+                    <dt>Cuenta corriente (no entró)</dt>
                     <dd className="font-semibold">−{plata(fiado)}</dd>
                   </div>
                 ) : null}
                 {cobrado ? (
                   <div className="flex justify-between text-[#15803d]">
-                    <dt>Cobros de fiados</dt>
+                    <dt>Cobros de cuentas corrientes</dt>
                     <dd className="font-semibold">+{plata(cobrado)}</dd>
                   </div>
                 ) : null}
@@ -421,7 +421,7 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
   
             <section className="caja p-4 sm:p-5">
               <h2 className="text-base font-bold">Planilla para el contador</h2>
-              <p className="mt-0.5 text-xs text-marino/60">Un Excel con todo el mes: resumen, ventas con su detalle, devoluciones, reservas de VeciRed retiradas, compras, fiado, caja y cierres.</p>
+              <p className="mt-0.5 text-xs text-marino/60">Un Excel con todo el mes: resumen, ventas con su detalle, devoluciones, reservas de VeciRed retiradas, compras, cuentas corrientes, caja y cierres.</p>
               <form action="/panel/caja/planilla" className="mt-3 flex flex-wrap items-center gap-2">
                 <select name="mes" defaultValue={meses[1] ?? meses[0]} aria-label="Mes de la planilla" className="campo w-auto flex-1 py-2 text-sm">
                   {meses.map((m) => (

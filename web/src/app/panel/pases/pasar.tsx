@@ -6,7 +6,7 @@ import { BotonLector } from "@/components/gestion/lector-codigo";
 import { useConCodigo } from "@/components/panel/codigo";
 import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
 import { buscarPorCodigo, type ProductoConteo } from "@/lib/panel/conteo";
-import { faltaStock, sumarAlPase, type ItemPase } from "@/lib/panel/sucursales";
+import { faltaStock, nombreLocal, sumarAlPase, type ItemPase } from "@/lib/panel/sucursales";
 import { sumarCantidades, textoCantidad } from "@/lib/panel/peso";
 import { CampoCantidad } from "@/components/gestion/campo-cantidad";
 
@@ -26,7 +26,8 @@ export function NuevoPase({ local, otras, catalogos, propios }: { local: string;
 
   // Al pedir se elige de lo que tiene la otra sucursal; al enviar, de lo de acá.
   const productos = modo === "pedir" ? (otra ? (catalogos[otra] ?? []) : []) : propios;
-  const nombreOtra = otras.find((o) => o.id === otra)?.nombre ?? "la otra sucursal";
+  const suc = otras.find((o) => o.id === otra);
+  const nombreOtra = suc ? nombreLocal(suc) : "la otra sucursal";
   const palabras = palabrasBuscadas(busca);
   const encontrados = palabras.length ? productos.filter((p) => coincideExacto(p.texto, palabras)).slice(0, 6) : [];
   const sumar = (p: ProductoConteo) => {

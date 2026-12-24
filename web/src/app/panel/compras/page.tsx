@@ -16,6 +16,7 @@ import { NuevaCompra } from "./nueva-compra";
 import { PreciosCompra } from "./precios-compra";
 import { TraerProveedores } from "./traer-proveedores";
 import { redondear3 } from "@/lib/panel/peso";
+import { nombreLocal } from "@/lib/panel/sucursales";
 
 export const metadata: Metadata = { title: "Compras y proveedores" };
 
@@ -155,7 +156,7 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
         ) : (
           <div className="caja p-6 text-center text-sm text-marino/65">Todavía no cargaste proveedores. Sumalos para armar los pedidos y saber qué día pasa cada uno.</div>
         )}
-        {a.rol === "dueno" && otras?.length ? <TraerProveedores otras={otras.map((o) => ({ id: o.id, nombre: o.nombre }))} /> : null}
+        {a.rol === "dueno" && otras?.length ? <TraerProveedores otras={otras.map((o) => ({ id: o.id, nombre: nombreLocal(o) }))} /> : null}
       </section>
 
       <section className="caja mt-6 p-4 sm:p-5">

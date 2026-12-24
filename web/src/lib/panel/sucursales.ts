@@ -3,6 +3,10 @@ import { redondear3 } from "./peso";
 // Sucursales: totales de todos los locales, el mismo producto en cada local y
 // la lista de un pase de mercadería. Probado en sucursales.test.ts.
 
+// Las sucursales suelen llamarse igual que el comercio: con la dirección se
+// sabe de cuál se habla. Igual que nombre_local en la base (supabase/69).
+export const nombreLocal = (l: { nombre: string; direccion?: string | null }) => (l.direccion ? `${l.nombre} (${l.direccion})` : l.nombre);
+
 export type NumerosLocal = {
   id: number;
   nombre: string;

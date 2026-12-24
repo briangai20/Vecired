@@ -112,7 +112,7 @@ export default async function PaginaSemana({ searchParams }: { searchParams: Pro
                 {s.fiado.viejos ? `${s.fiado.viejos} ${s.fiado.viejos === 1 ? "cliente debe" : "clientes deben"} hace más de ${DIAS_FIADO_VIEJO} días (${plata(s.fiado.viejoTotal)}).` : "Nadie debe hace más de 30 días."}
               </Item>
               <Item ok>
-                Fiaste {plata(s.fiado.fiadoSemana)} y cobraste {plata(s.fiado.cobradoSemana)} de fiado esta semana.
+                Vendiste {plata(s.fiado.fiadoSemana)} a cuenta corriente y cobraste {plata(s.fiado.cobradoSemana)} de lo que te debían.
               </Item>
               </>
             ) : null}

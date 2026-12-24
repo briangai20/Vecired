@@ -252,7 +252,7 @@ export async function guardarCliente(_: Resultado, d: FormData): Promise<Resulta
   const nombre = txt(d, "nombre", 80);
   if (!nombre) return { error: "Poné el nombre del cliente." };
   const limite = num(d, "limite");
-  if (Number.isNaN(limite)) return { error: "El límite de fiado tiene que ser un número." };
+  if (Number.isNaN(limite)) return { error: "El límite de cuenta corriente tiene que ser un número." };
   const datos = { nombre, telefono: opc(d, "telefono", 30), documento: opc(d, "documento", 13), limite: limite ? Math.max(0, limite) : null, nota: opc(d, "nota", 200) };
   const id = Number(d.get("id")) || null;
   if (id) {

@@ -50,8 +50,8 @@ export default async function PaginaCierre({ params }: { params: Promise<{ id: s
 
   const filas: [string, string, string?][] = [
     ["Vendido en el local", plata(Number(ci.total_ventas))],
-    ...(d.fiado ? [["Fiado (no entró)", `−${plata(d.fiado)}`, "text-[#b45309]"] as [string, string, string]] : []),
-    ...(d.cobrado ? [["Cobros de fiados", `+${plata(d.cobrado)}`] as [string, string]] : []),
+    ...(d.fiado ? [["Cuenta corriente (no entró)", `−${plata(d.fiado)}`, "text-[#b45309]"] as [string, string, string]] : []),
+    ...(d.cobrado ? [["Cobros de cuentas corrientes", `+${plata(d.cobrado)}`] as [string, string]] : []),
     ...(d.entradas ? [["Ingresos de plata", `+${plata(d.entradas)}`] as [string, string]] : []),
     ...(d.salidas ? [["Gastos y retiros", `−${plata(d.salidas)}`] as [string, string]] : []),
     ...(d.absorbido ? [["No cobrado (redondeo o sin cambio)", `−${plata(d.absorbido)}`] as [string, string]] : []),

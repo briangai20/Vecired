@@ -65,9 +65,9 @@ export default async function PaginaTareas() {
     reponer && verProductos ? { texto: `Reponer ${reponer === 1 ? "1 producto" : `${reponer} productos`} sin stock o bajo el mínimo`, href: "/panel/reponer" } : null,
     pasanHoy.length ? { texto: `Tener listo el pedido: hoy pasa ${pasanHoy.join(", ")}`, href: "/panel/reponer" } : null,
     aContar && (contadosHoy ?? 0) < aContar ? { texto: `Contar ${aContar} productos del local (${contadosHoy ?? 0} de ${aContar} hechos)`, href: "/panel/conteo" } : null,
-    pasados.length ? { texto: `Cobrar a ${pasados.length === 1 ? "1 cliente que pasó" : `${pasados.length} clientes que pasaron`} su límite de fiado`, href: "/panel/clientes?ver=deben" } : null,
+    pasados.length ? { texto: `Cobrar a ${pasados.length === 1 ? "1 cliente que pasó" : `${pasados.length} clientes que pasaron`} su límite de cuenta corriente`, href: "/panel/clientes?ver=deben" } : null,
     viejos ? { texto: `Cobrar a ${viejos === 1 ? "1 cliente que debe" : `${viejos} clientes que deben`} hace más de ${DIAS_FIADO_VIEJO} días`, href: "/panel/clientes?ver=viejos" } : null,
-    !pasados.length && !viejos && totalDeuda > 0 && h.semana === 6 ? { texto: `Recordar los fiados: te deben ${plata(totalDeuda)}`, href: "/panel/clientes?ver=deben" } : null,
+    !pasados.length && !viejos && totalDeuda > 0 && h.semana === 6 ? { texto: `Recordar las cuentas corrientes: te deben ${plata(totalDeuda)}`, href: "/panel/clientes?ver=deben" } : null,
   ].filter((x): x is { texto: string; href: string } => !!x);
 
   const fechaDe = (f: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date(f));

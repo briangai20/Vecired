@@ -471,6 +471,18 @@ export type Database = {
         Update: never
         Relationships: []
       }
+      presupuestos: {
+        Row: { id: number; comercio_id: number; numero: number; enlace: string; nombre: string | null; telefono: string | null; cliente_id: number | null; nota: string | null; items: Json; subtotal: number; total: number; medio: string | null; lista_id: number | null; vence: string; venta_id: number | null; cancelado_en: string | null; autor_id: string | null; creado_en: string; actualizado_en: string }
+        Insert: never
+        Update: never
+        Relationships: [{ foreignKeyName: "presupuestos_venta_id_fkey"; columns: ["venta_id"]; isOneToOne: false; referencedRelation: "ventas"; referencedColumns: ["id"] }]
+      }
+      codigos_ingreso: {
+        Row: { id: number; comercio_id: number; horas: number; creado_en: string; vence_en: string; usado_por: string | null; usado_en: string | null; hasta: string | null }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       elaboraciones: {
         Row: { id: number; comercio_id: number; producto_id: number | null; producto_nombre: string; cantidad: number; unidad: "unidad" | "kg" | "metro" | "litro"; costo: number | null; autor_id: string | null; creada_en: string; anulada_en: string | null }
         Insert: never
@@ -1096,6 +1108,16 @@ export type Database = {
         Args: { p_comercio: number; p_items: Json; p_medio: string; p_cliente?: number | null; p_absorbido?: number; p_lista?: number | null }
         Returns: { venta_id: number; numero: number; total: number; faltantes: number }[]
       }
+      guardar_presupuesto: { Args: { p_comercio: number; p_id: number | null; p_datos: Json; p_items: Json }; Returns: { id: number; numero: number }[] }
+      presupuesto_vendido: { Args: { p_id: number; p_venta: number }; Returns: undefined }
+      cancelar_presupuesto: { Args: { p_id: number; p_cancelar: boolean }; Returns: undefined }
+      ver_presupuesto: { Args: { p_enlace: string }; Returns: Json }
+      mis_ingresos: { Args: Record<string, never>; Returns: { comercio_id: number; nombre: string; direccion: string; puede: boolean; hasta: string | null; abre: string | null }[] }
+      horario_del_equipo: { Args: { p_comercio: number }; Returns: boolean }
+      fijar_horario_equipo: { Args: { p_comercio: number; p_activo: boolean }; Returns: undefined }
+      crear_codigo_ingreso: { Args: { p_comercio: number; p_horas: number }; Returns: string }
+      cancelar_ingreso: { Args: { p_id: number }; Returns: undefined }
+      entrar_fuera_de_hora: { Args: { p_comercio: number; p_codigo: string }; Returns: string | null }
       guardar_encargo: { Args: { p_comercio: number; p_id: number | null; p_datos: Json; p_items: Json }; Returns: { id: number; numero: number }[] }
       mover_encargo: { Args: { p_id: number; p_estado: string; p_repartidor?: string | null }; Returns: undefined }
       cobrar_encargo: {

@@ -15,7 +15,7 @@ export const MEDIOS: { v: Medio; t: string; icono: string }[] = [
 // Para elegir al cobrar o pagar. "Otro" ya no se ofrece (no decía qué era); queda
 // en MEDIOS solo para mostrar bien las ventas viejas que lo usaron.
 export const MEDIOS_PARA_ELEGIR = MEDIOS.filter((m) => m.v !== "otro");
-export const nombreMedio = (m: string) => (m === "fiado" ? "Fiado" : (MEDIOS.find((x) => x.v === m)?.t ?? m));
+export const nombreMedio = (m: string) => (m === "fiado" ? "Cuenta corriente" : (MEDIOS.find((x) => x.v === m)?.t ?? m));
 
 // ---------------------------------------------------------------------
 // Reponer

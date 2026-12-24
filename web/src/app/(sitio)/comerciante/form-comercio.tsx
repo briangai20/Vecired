@@ -182,7 +182,7 @@ export function FormComercio({
           </label>
           <p className="rounded-xl bg-(--t-capa) px-3 py-2.5 text-sm">
             ✔ Se copian solos los proveedores de {sucursalDe.nombre} (con a quién se le compra cada producto), las tareas del día, qué acciones piden código y tu código de dueño.
-            <span className="block text-xs text-(--t-suave)">Los clientes, el fiado, la caja y las ventas son de cada local.</span>
+            <span className="block text-xs text-(--t-suave)">Los clientes, sus cuentas corrientes, la caja y las ventas son de cada local.</span>
           </p>
           </>
         ) : null}

@@ -7,6 +7,7 @@ import type { ProductoConteo } from "@/lib/panel/conteo";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
+import { nombreLocal } from "@/lib/panel/sucursales";
 import { NuevoPase } from "./pasar";
 import { TarjetaPase, type PaseVista } from "./tarjeta";
 import { sumarCantidades, textoCantidad } from "@/lib/panel/peso";
@@ -67,10 +68,10 @@ export default async function PaginaPases() {
   }));
   const stockAca = Object.fromEntries(propios.map((p) => [p.id, p.exacto ? (p.stock ?? 0) : null]));
 
-  // Nombres de las otras sucursales (también las dadas de baja, para el historial).
+  // Nombre y dirección de las otras sucursales (también las dadas de baja, para el historial).
   const ids = [...new Set((pases ?? []).flatMap((p) => [p.origen_id, p.destino_id]))].filter((id) => id !== c);
-  const { data: conNombre } = ids.length ? await supabase.from("comercios").select("id, nombre").in("id", ids) : { data: [] };
-  const nombres = new Map([...(conNombre ?? []), ...(otras ?? [])].map((o) => [o.id, o.nombre]));
+  const { data: conNombre } = ids.length ? await supabase.from("comercios").select("id, nombre, direccion").in("id", ids) : { data: [] };
+  const nombres = new Map([...(conNombre ?? []), ...(otras ?? [])].map((o) => [o.id, nombreLocal(o)]));
   const fecha = (f: string | null) => (f ? new Date(f).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
   const vista = (p: NonNullable<typeof pases>[number]): PaseVista => ({
     id: p.id,
@@ -97,7 +98,7 @@ export default async function PaginaPases() {
       />
       {otras?.length ? (
         <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
-          <NuevoPase local={a.comercio.nombre} otras={otras} catalogos={catalogos} propios={propios} />
+          <NuevoPase local={nombreLocal(a.comercio)} otras={otras} catalogos={catalogos} propios={propios} />
           <div className="space-y-5">
             {tePiden.length || paraRecibir.length ? (
               <section className="caja p-4 sm:p-5">

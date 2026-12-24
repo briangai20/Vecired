@@ -15,7 +15,7 @@ import { borrarCliente } from "../gestion-acciones";
 import { FormCliente, FormCobro } from "./formularios";
 import { RecordarFiado, UltimoRecordatorio } from "./recordar";
 
-export const metadata: Metadata = { title: "Clientes y fiado" };
+export const metadata: Metadata = { title: "Clientes y cuenta corriente" };
 
 const MAX = 200;
 const ULTIMAS_COMPRAS = 15;
@@ -85,8 +85,8 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
   return (
     <>
       <Encabezado
-        titulo="Clientes y fiado"
-        detalle="Anotá lo que te deben y cobralo de a poco. Para fiar, en el mostrador elegí “Fiado” y el cliente."
+        titulo="Clientes y cuenta corriente"
+        detalle="Anotá lo que te deben y cobralo de a poco. Para sumarle una compra, en el mostrador elegí “Cuenta corriente” y el cliente."
         acciones={<FormCliente textoBoton="+ Cliente nuevo" />}
       />
 
@@ -159,7 +159,7 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
             </p>
           ) : null}
           {lista.length ? null : (
-            <p className="mt-4 text-sm text-marino/65">{ver === "viejos" ? "Nadie debe hace más de " + DIAS_FIADO_VIEJO + " días." : totalClientes ? "No hay clientes con esa búsqueda." : "Todavía no hay clientes. Sumalos con “Cliente nuevo” o desde el mostrador, al fiar."}</p>
+            <p className="mt-4 text-sm text-marino/65">{ver === "viejos" ? "Nadie debe hace más de " + DIAS_FIADO_VIEJO + " días." : totalClientes ? "No hay clientes con esa búsqueda." : "Todavía no hay clientes. Sumalos con “Cliente nuevo” o desde el mostrador, al venderles."}</p>
           )}
         </section>
 
@@ -177,7 +177,7 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
             <div className={`rounded-xl p-3 ${elegido.saldo > 0 ? "bg-[#c2410c]/10" : "bg-[#15803d]/10"}`}>
               <p className="text-xs text-marino/70">{elegido.saldo > 0 ? "Debe" : elegido.saldo < 0 ? "Tiene a favor" : "Saldo"}</p>
               <p className="text-2xl font-black">{plata(Math.abs(elegido.saldo))}</p>
-              <p className="text-xs text-marino/60">{elegido.limite ? `Límite de fiado ${plata(elegido.limite)}` : "Sin límite de fiado"}</p>
+              <p className="text-xs text-marino/60">{elegido.limite ? `Límite de cuenta corriente ${plata(elegido.limite)}` : "Cuenta corriente sin límite"}</p>
               {elegido.saldo > 0 && elegido.desde ? (
                 <p className={`mt-1 text-xs font-semibold ${elegido.dias >= DIAS_FIADO_VIEJO ? "text-[#c92a2a]" : "text-marino/70"}`}>
                   Debe desde el {new Date(elegido.desde).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "long" })} (
@@ -207,7 +207,7 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
                     <li key={m.id} className="flex items-center gap-2 py-1.5 text-xs">
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">
-                          {m.tipo === "pago" ? `Pagó en ${nombreMedio(m.medio_pago ?? "efectivo").toLowerCase()}` : m.tipo === "anulacion" ? "Venta anulada" : m.tipo === "devolucion" ? "Devolución" : "Fiado"}
+                          {m.tipo === "pago" ? `Pagó en ${nombreMedio(m.medio_pago ?? "efectivo").toLowerCase()}` : m.tipo === "anulacion" ? "Venta anulada" : m.tipo === "devolucion" ? "Devolución" : "Compra a cuenta corriente"}
                           {m.nota ? ` · ${m.nota}` : ""}
                         </span>
                         <span className="text-marino/55">

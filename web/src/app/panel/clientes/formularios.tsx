@@ -38,7 +38,7 @@ export function FormCliente({ cliente, textoBoton }: { cliente?: Cliente; textoB
           <input name="documento" maxLength={13} inputMode="numeric" defaultValue={cliente?.documento ?? ""} className="campo mt-1 py-1.5" />
         </label>
         <label>
-          Límite de fiado (vacío = sin límite)
+          Límite de cuenta corriente (vacío = sin límite)
           <input name="limite" type="number" min={0} step={100} defaultValue={cliente?.limite ?? ""} className="campo mt-1 py-1.5" />
         </label>
         <label>

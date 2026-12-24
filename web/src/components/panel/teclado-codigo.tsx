@@ -29,7 +29,7 @@ export function CampoCodigo({ name, etiqueta }: { name: string; etiqueta: string
 
 // Para poner un código: números grandes en la pantalla. No depende del
 // teclado del celular; en la compu también se puede escribir.
-export function TecladoCodigo({ valor, alCambiar }: { valor: string; alCambiar: (v: string) => void }) {
+export function TecladoCodigo({ valor, alCambiar, etiqueta = "Código del dueño o del encargado" }: { valor: string; alCambiar: (v: string) => void; etiqueta?: string }) {
   const tecla = "h-13 touch-manipulation rounded-xl border border-marino/15 bg-marino/[0.04] text-xl font-bold select-none hover:bg-marino/10 active:bg-marino/20";
   return (
     <div>
@@ -38,7 +38,7 @@ export function TecladoCodigo({ valor, alCambiar }: { valor: string; alCambiar: 
         autoFocus
         type="text"
         inputMode="none"
-        aria-label="Código del dueño o del encargado"
+        aria-label={etiqueta}
         value={valor}
         onChange={(e) => alCambiar(soloNumeros(e.target.value))}
         style={TAPADO}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { startTransition, useActionState, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ComponentProps } from "react";
 import { coincideExacto, normalizar, palabrasBuscadas } from "@/lib/busqueda";
 import { plata, plataExacta } from "@/lib/formato";
 import Link from "next/link";
@@ -33,6 +33,9 @@ import { ENVIO, esEnvio, paraCuando, type Encargo } from "@/lib/panel/encargos";
 import { guardarEncargo } from "@/app/panel/pedidos/acciones";
 import { FormEncargo, type Conocido, type DatosForm } from "./form-encargo";
 import { PedirPeso } from "@/components/gestion/pedir-peso";
+import { guardarPresupuesto } from "@/app/panel/presupuestos/acciones";
+import { fechaVence, numeroPresupuesto, type Presupuesto } from "@/lib/panel/presupuestos";
+import { FormPresupuesto, type DatosFormPresupuesto } from "./form-presupuesto";
 
 export type ProductoMostrador = {
   id: number;
@@ -83,6 +86,9 @@ type Ultima = { numero: number; total: number; absorbido: number; medio: MedioPa
 // El pedido para llevar o con envío que se anota, se cambia o se cobra.
 export type PedidoMostrador = { encargo: Encargo | null; modo: "nuevo" | "cambiar" | "cobrar" | "entregar" };
 
+// El presupuesto que se hace, se cambia o se cobra.
+export type PresupuestoMostrador = { presupuesto: Presupuesto | null; modo: "nuevo" | "cambiar" | "vender" };
+
 type Linea = { clave: string; producto?: ProductoMostrador; nombre: string; cantidad: number; precio: number; etiquetas?: string[] }; // etiquetas: las de balanza ya leídas
 
 const POR_TANDA = 25; // productos que se ven de entrada (después, "Ver más")
@@ -94,7 +100,15 @@ const SIN_FILTROS: Filtros = { marca: "", talle: "", medida: "", color: "", mate
 // Venta de mostrador: todos los productos a la vista para tocar (o buscar, o
 // leer el código de barras con la pistola), elegir cómo pagó (o fiarle a un
 // cliente) y cobrar. Baja el mismo stock que las reservas de VeciRed.
-export function Mostrador({
+export function Mostrador(props: Omit<ComponentProps<typeof MostradorAdentro>, "alTerminar">) {
+  // La pantalla queda en memoria al irse: al guardar un presupuesto se arranca
+  // de cero, para que al volver no siga cargado.
+  const [vuelta, setVuelta] = useState(0);
+  return <MostradorAdentro key={vuelta} {...props} alTerminar={() => setVuelta((v) => v + 1)} />;
+}
+
+function MostradorAdentro({
+  alTerminar,
   comercioId,
   comercioNombre,
   comercioDatos,
@@ -118,9 +132,12 @@ export function Mostrador({
   balanza = [],
   pedidoInicial = null,
   conEncargos = false,
+  presupuestoInicial = null,
+  conPresupuestos = false,
   conocidos = [],
   prometido = {},
 }: {
+  alTerminar: () => void;
   comercioId: number;
   comercioNombre: string;
   comercioDatos?: { direccion: string | null; whatsapp: string | null }; // para el ticket
@@ -129,7 +146,7 @@ export function Mostrador({
   clientes: ClienteMostrador[];
   puedeAnular?: boolean; // los empleados no anulan ventas (el dueño y los encargados, sí)
   conFiado?: boolean;
-  conClientes?: boolean; // el comercio usa "Clientes y fiado" (Mi gestión)
+  conClientes?: boolean; // el comercio usa "Clientes y cuenta corriente" (Mi gestión)
   turno?: "no-usa" | "abierto" | "cerrado"; // turnos por cajero: cerrado, no se cobra
   conTicket?: boolean; // el comercio usa "Ticket y cajón" (Mi gestión)
   verVendedor?: boolean; // solo el dueño ve quién hizo cada venta
@@ -143,6 +160,8 @@ export function Mostrador({
   redondeo?: number; // de a cuánto baja el total en efectivo (0: no redondea)
   pedidoInicial?: PedidoMostrador | null; // se abrió desde Pedidos y envíos
   conEncargos?: boolean; // el comercio usa "Pedidos para llevar y con envío"
+  presupuestoInicial?: PresupuestoMostrador | null; // se abrió desde Presupuestos
+  conPresupuestos?: boolean; // el comercio usa "Presupuestos"
   conocidos?: Conocido[]; // datos de pedidos anteriores
   prometido?: Record<number, number>; // cuánto de cada producto está en pedidos sin cobrar
   promos?: Promo[]; // promos activas (2x1, combos, descuentos): las aplica la base al registrar
@@ -160,18 +179,21 @@ export function Mostrador({
   const [pedido, setPedido] = useState<PedidoMostrador | null>(pedidoInicial);
   const [volverAPedidos, setVolverAPedidos] = useState(false);
   const delPedido = pedidoInicial?.encargo;
+  const [presu, setPresu] = useState<PresupuestoMostrador | null>(presupuestoInicial);
+  const delPresu = presupuestoInicial?.presupuesto;
+  const inicial = delPedido ?? delPresu; // de dónde salen los productos con que se abre
   const [lineas, setLineas] = useState<Linea[]>(() =>
-    (delPedido?.items ?? []).map((i, n) => {
+    (inicial?.items ?? []).map((i, n) => {
       const producto = i.producto ? productos.find((p) => p.id === i.producto) : undefined;
       return { clave: producto ? `p${producto.id}` : esEnvio(i) ? "envio" : `l${n}`, producto, nombre: i.nombre, cantidad: i.cantidad, precio: i.precio };
     }),
   );
-  const [medio, setMedio] = useState<MedioPago>(() => (delPedido?.medio && (delPedido.medio !== "fiado" || conFiado) ? (delPedido.medio as MedioPago) : "efectivo"));
+  const [medio, setMedio] = useState<MedioPago>(() => (inicial?.medio && (inicial.medio !== "fiado" || conFiado) ? (inicial.medio as MedioPago) : "efectivo"));
   // Con cuánto paga (solo efectivo), para calcular el vuelto.
   const [pagaCon, setPagaCon] = useState(delPedido?.pagaCon ? String(Math.round(delPedido.pagaCon)) : "");
-  const [clienteId, setClienteId] = useState<number | null>(conClientes ? (delPedido?.cliente ?? null) : null);
+  const [clienteId, setClienteId] = useState<number | null>(conClientes ? (inicial?.cliente ?? null) : null);
   // Con qué lista de precios se cobra (null = precio normal).
-  const [listaId, setListaId] = useState<number | null>(delPedido?.lista ?? null);
+  const [listaId, setListaId] = useState<number | null>(inicial?.lista ?? null);
   const lista = listas.find((l) => l.id === listaId) ?? null;
   const precioDe = (p: ProductoMostrador, l: ListaPrecios | null = lista) => precioEnLista(p.precio, l, l?.fijos?.[p.id]) ?? 0;
   // Cambiar de lista: los productos ya sumados pasan al precio de la lista nueva.
@@ -389,7 +411,7 @@ export function Mostrador({
   }
 
   const pasaLimite = medio === "fiado" && cliente?.limite != null && cliente.saldo + total > cliente.limite;
-  const opcionesPago = [...MEDIOS_PARA_ELEGIR.map((m) => ({ v: m.v as MedioPago, t: `${m.icono} ${m.t}` })), ...(conFiado ? [{ v: "fiado" as MedioPago, t: "📒 Fiado" }] : [])];
+  const opcionesPago = [...MEDIOS_PARA_ELEGIR.map((m) => ({ v: m.v as MedioPago, t: `${m.icono} ${m.t}` })), ...(conFiado ? [{ v: "fiado" as MedioPago, t: "📒 Cta. corriente" }] : [])];
 
 
   const itemsVenta = (): ItemVenta[] => lineas.map((l) => (l.producto ? { producto: l.producto.id, cantidad: l.cantidad, precio: l.precio } : { nombre: l.nombre, cantidad: l.cantidad, precio: l.precio }));
@@ -406,7 +428,7 @@ export function Mostrador({
   function guardarPedido(d: DatosForm) {
     setAviso(null);
     if (!lineas.some((l) => l.clave !== "envio")) return setAviso({ tono: "mal", texto: "Sumá al menos un producto al pedido." });
-    if (medio === "fiado" && !cliente) return setAviso({ tono: "mal", texto: "Si lo va a llevar fiado, elegí a qué cliente." });
+    if (medio === "fiado" && !cliente) return setAviso({ tono: "mal", texto: "Si va a cuenta corriente, elegí de qué cliente." });
     empezar(async () => {
       try {
         const r = await guardarEncargo(
@@ -433,12 +455,33 @@ export function Mostrador({
     });
   }
 
+  const haciendoPresu = !!presu && presu.modo !== "vender";
+  const presuVendido = presu?.modo === "vender" ? presu.presupuesto?.id : undefined;
+
+  function guardarPresu(d: DatosFormPresupuesto) {
+    setAviso(null);
+    if (!lineas.length) return setAviso({ tono: "mal", texto: "Sumá al menos un producto al presupuesto." });
+    empezar(async () => {
+      try {
+        const r = await guardarPresupuesto(comercioId, presu?.presupuesto?.id ?? null, { ...d, cliente: clienteId, lista: listaId, medio, total }, itemsVenta());
+        if (r.error || !r.numero) return setAviso({ tono: "mal", texto: r.error ?? "No pudimos guardar el presupuesto. Probá de nuevo." });
+        startTransition(() => {
+          router.push(`/panel/presupuestos/${r.numero}`);
+          alTerminar();
+        });
+      } catch {
+        setAviso({ tono: "mal", texto: "Sin conexión no se puede guardar el presupuesto. Probá de nuevo cuando vuelva internet." });
+      }
+    });
+  }
+
   function cobrar() {
     if (!lineas.length) return;
+    if (haciendoPresu) return setAviso({ tono: "mal", texto: "Estás haciendo un presupuesto: guardalo, o tocá “Cancelar” para cobrar ahora." });
     // Con el formulario del pedido abierto, F4 no cobra por error.
     if (pedido && !cobroDeEncargo) return setAviso({ tono: "mal", texto: pedido.encargo ? "Estás cambiando un pedido: guardá los cambios y cobralo desde Pedidos." : "Estás anotando un pedido: guardalo, o tocá “No es un pedido” para cobrar ahora." });
     if (turno === "cerrado") return setAviso({ tono: "mal", texto: "Para cobrar, primero abrí el turno (arriba de todo)." });
-    if (medio === "fiado" && !cliente) return setAviso({ tono: "mal", texto: "Para fiar, elegí a qué cliente." });
+    if (medio === "fiado" && !cliente) return setAviso({ tono: "mal", texto: "Para cobrarlo a cuenta corriente, elegí el cliente." });
     if (medio === "qr" && conMP) return pedirQR();
     registrar(medio);
   }
@@ -516,6 +559,7 @@ export function Mostrador({
       if (conTicket) conImpresora(() => alCobrar(suTicket, medio === "efectivo"));
       setUltima(null);
       setPedido(null);
+      setPresu(null);
       setLineas([]);
       setMedio("efectivo");
       setPagaCon("");
@@ -532,7 +576,7 @@ export function Mostrador({
     empezar(async () => {
       let r: Awaited<ReturnType<typeof registrarVenta>>;
       try {
-        r = await conCodigo(() => registrarVenta(comercioId, items, medio, clienteId, abs, cobro, listaId, cobroDeEncargo));
+        r = await conCodigo(() => registrarVenta(comercioId, items, medio, clienteId, abs, cobro, listaId, cobroDeEncargo, presuVendido));
       } catch (e) {
         if (cobro) return sinConexionCobrado();
         if (esFaltaDeConexion(e)) return guardarSinConexion(true);
@@ -560,6 +604,7 @@ export function Mostrador({
       });
       if (pedido) setVolverAPedidos(true);
       setPedido(null);
+      setPresu(null);
       setLineas([]);
       setMedio("efectivo");
       setPagaCon("");
@@ -568,7 +613,7 @@ export function Mostrador({
       setListaId(null);
       setAviso({
         tono: "bien",
-        texto: `Venta N.º ${String(r.numero ?? "").padStart(5, "0")} registrada: ${plataExacta(r.total ?? 0)}${conPromos.descuento ? ` (con ${plataExacta(conPromos.descuento)} de promos)` : ""}${medio === "fiado" && cliente ? `, fiada a ${cliente.nombre}` : ""}${cobro ? `, cobrada con Mercado Pago (${nombreMedio(medio)})` : ""}.${
+        texto: `Venta N.º ${String(r.numero ?? "").padStart(5, "0")} registrada: ${plataExacta(r.total ?? 0)}${conPromos.descuento ? ` (con ${plataExacta(conPromos.descuento)} de promos)` : ""}${medio === "fiado" && cliente ? `, a la cuenta corriente de ${cliente.nombre}` : ""}${cobro ? `, cobrada con Mercado Pago (${nombreMedio(medio)})` : ""}.${
           r.faltantes ? ` Ojo: vendiste ${Number.isInteger(r.faltantes) && !lineas.some((l) => vaSuelto(l.producto?.unidad)) ? sumarCantidades([{ cantidad: r.faltantes }]) : "más de lo"} que ${Number.isInteger(r.faltantes) && !lineas.some((l) => vaSuelto(l.producto?.unidad)) ? "no figuraban" : "figuraba"} en el stock: revisá el stock de esos productos.` : ""
         }${nRedondeo ? ` Redondeo a favor del cliente: ${plataExacta(nRedondeo)}.` : ""}${nSinCambio ? ` El comercio absorbió ${plataExacta(nSinCambio)} por no tener cambio (queda anotado en la caja).` : ""}${abs ? ` Cobraste ${plataExacta(aCobrar)}.` : ""}${vuelto ? ` Vuelto: ${plataExacta(vuelto)}.` : ""}${bajos.length ? ` Hay que reponer: ${bajos.join(", ")}.` : ""}`,
       });
@@ -692,6 +737,25 @@ export function Mostrador({
           <Link href="/panel/pedidos" className="text-xs font-semibold underline">
             Dejarlo como está
           </Link>
+        </div>
+      ) : null}
+      {presu?.presupuesto ? (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-l-4 border-naranja-vivo bg-naranja/10 px-3 py-2 text-sm xl:col-span-full">
+          <p className="min-w-0">
+            <b>
+              {presu.modo === "cambiar" ? "Cambiando" : "Cobrando"} el presupuesto N.º {numeroPresupuesto(presu.presupuesto.numero)}
+              {presu.presupuesto.nombre ? ` de ${presu.presupuesto.nombre}` : ""}
+            </b>{" "}
+            (vale hasta el {fechaVence(presu.presupuesto.vence)}). Tiene los precios del presupuesto.
+          </p>
+          <span className="flex flex-wrap gap-3 text-xs font-semibold">
+            <button type="button" onClick={() => setLineas((ls) => ls.map((x) => (x.producto ? { ...x, precio: precioDe(x.producto) } : x)))} className="underline">
+              Poner los precios de hoy
+            </button>
+            <Link href={`/panel/presupuestos/${presu.presupuesto.numero}`} className="underline">
+              Dejarlo como está
+            </Link>
+          </span>
         </div>
       ) : null}
       {/* Productos para elegir */}
@@ -1049,7 +1113,7 @@ export function Mostrador({
               {conClientes ? (
                 <div className="flex items-end gap-2">
                   <label className="min-w-0 flex-1">
-                    {medio === "fiado" ? "¿A quién se lo fiás?" : "Cliente"}
+                    {medio === "fiado" ? "¿A la cuenta de quién va?" : "Cliente"}
                     <select value={clienteId ?? ""} onChange={(e) => elegirCliente(Number(e.target.value) || null)} className="campo mt-1 py-1.5">
                       <option value="">{medio === "fiado" ? "Elegí un cliente…" : "Consumidor final"}</option>
                       {todosClientes.map((c) => (
@@ -1098,7 +1162,7 @@ export function Mostrador({
               ) : null}
             </div>
           ) : null}
-          <p className="mt-3 text-xs text-(--t-suave)">{pedido && !cobroDeEncargo ? "¿Cómo va a pagar?" : "¿Cómo pagó?"}</p>
+          <p className="mt-3 text-xs text-(--t-suave)">{(pedido && !cobroDeEncargo) || haciendoPresu ? "¿Cómo va a pagar?" : "¿Cómo pagó?"}</p>
           <div role="radiogroup" aria-label="Medio de pago" className="mt-1 grid grid-cols-3 gap-1.5">
             {opcionesPago.map((m, i) => (
               <button
@@ -1176,7 +1240,15 @@ export function Mostrador({
             </div>
           ) : null}
 
-          {pedido && !cobroDeEncargo ? (
+          {haciendoPresu ? (
+            <FormPresupuesto
+              inicial={presu.presupuesto}
+              sugerido={cliente}
+              alGuardar={guardarPresu}
+              alCerrar={presu.presupuesto ? undefined : () => setPresu(null)}
+              guardando={cobrando}
+            />
+          ) : pedido && !cobroDeEncargo ? (
             <FormEncargo
               inicial={pedido.encargo}
               sugerido={cliente}
@@ -1197,10 +1269,22 @@ export function Mostrador({
             />
           ) : (
           <button type="button" onClick={cobrar} disabled={!lineas.length || cobrando} aria-keyshortcuts="F4" className="boton mt-4 w-full rounded-xl py-3.5 text-base font-bold">
-            {cobrando ? (medio === "qr" && conMP ? "Creando el QR…" : "Registrando…") : !lineas.length ? "Cobrar" : medio === "fiado" ? `Anotar fiado ${plataExacta(total)}` : medio === "qr" && conMP ? `Mostrar QR de ${plataExacta(aCobrar)}` : `Cobrar ${plataExacta(aCobrar)}`}
+            {cobrando ? (medio === "qr" && conMP ? "Creando el QR…" : "Registrando…") : !lineas.length ? "Cobrar" : medio === "fiado" ? `Anotar a cuenta corriente ${plataExacta(total)}` : medio === "qr" && conMP ? `Mostrar QR de ${plataExacta(aCobrar)}` : `Cobrar ${plataExacta(aCobrar)}`}
           </button>
           )}
-          {conEncargos && !pedido && lineas.length ? (
+          {conPresupuestos && !pedido && !presu && lineas.length ? (
+            <button
+              type="button"
+              onClick={() => {
+                setAviso(null);
+                setPresu({ presupuesto: null, modo: "nuevo" });
+              }}
+              className="mt-2 w-full rounded-xl border border-(--t-borde) py-2.5 text-sm font-semibold hover:bg-(--t-capa-2)"
+            >
+              🧾 Hacer un presupuesto
+            </button>
+          ) : null}
+          {conEncargos && !pedido && !presu && lineas.length ? (
             <button
               type="button"
               onClick={() => {

@@ -181,7 +181,7 @@ function ClientesLista({ listaId, nombre, clientes: iniciales }: { listaId: numb
           </button>
         </div>
       ) : clientes.length ? null : (
-        <p className="mt-2 text-xs text-(--t-tenue)">Cargá tus clientes en “Clientes y fiado”.</p>
+        <p className="mt-2 text-xs text-(--t-tenue)">Cargá tus clientes en “Clientes y cuenta corriente”.</p>
       )}
       {error ? <p className="mt-2 text-sm font-semibold text-[#b42318]">✖ {error}</p> : null}
     </section>

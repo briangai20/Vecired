@@ -3,9 +3,11 @@
 import { refresh } from "next/cache";
 import { avisarInvitacion } from "@/lib/avisos";
 import { accesoPanel, puede } from "@/lib/panel/acceso";
+import { mensajeInvitacion } from "@/lib/plantilla-mail";
+import { SITIO } from "@/lib/sitio";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 
-export type EstadoEquipo = { error?: string; ok?: string };
+export type EstadoEquipo = { error?: string; ok?: string; whatsapp?: string }; // whatsapp: el mensaje para mandarle
 
 const PERMISOS = ["productos", "numeros", "comercio"] as const;
 const leerPermisos = (d: FormData) => d.getAll("permisos").map(String).filter((x) => (PERMISOS as readonly string[]).includes(x));
@@ -29,6 +31,11 @@ export async function invitar(_: EstadoEquipo, d: FormData): Promise<EstadoEquip
   const { data, error } = await supabase.rpc("invitar_miembro", { p_comercio: acceso.comercio.id, p_email: email, p_rol: rol, p_permisos: permisos });
   if (error) return { error: motivo(error) };
   const yaTieneCuenta = data === "agregado";
+  const whatsapp = mensajeInvitacion({ sitio: SITIO, email, comercio: acceso.comercio.nombre, rol, yaTieneCuenta });
+  if (d.get("avisar") !== "mail") {
+    refresh();
+    return { ok: yaTieneCuenta ? `Listo: ${email} ya es parte del equipo. Avisale por WhatsApp.` : `Invitamos a ${email}. Mandale el WhatsApp: cuando cree su cuenta con ese mail, entra sola al equipo.`, whatsapp };
+  }
   // El mail con la invitación (si no sale, la invitación igual quedó hecha).
   await avisarInvitacion({ email, comercio: acceso.comercio.nombre, quien: acceso.usuario.nombre || null, rol, permisos, yaTieneCuenta });
   refresh();

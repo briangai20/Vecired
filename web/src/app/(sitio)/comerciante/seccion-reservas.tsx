@@ -13,6 +13,7 @@ import { CancelarReprogramada } from "./cancelar-reprogramada";
 import { BotonesReserva, ConfirmarRetiro, EstadoReserva, ReservaEnVivo, SiEstado } from "./reserva-en-vivo";
 import { SelectorProductos } from "./selector-productos";
 import { vaSuelto } from "@/lib/panel/peso";
+import { mensajeReserva } from "@/lib/mensaje-reserva";
 
 export const ESTADOS: Record<Enum<"estado_reserva">, string> = {
   pendiente: "Para responder",
@@ -27,7 +28,7 @@ export const ESTADOS: Record<Enum<"estado_reserva">, string> = {
 
 // Las reservas del comercio: para responder, a retirar y el historial. La usan
 // el panel de siempre y el panel nuevo (con colores que se adaptan a cada uno).
-export async function SeccionReservas({ comercio, usuarioId, conTitulo = true }: { comercio: { id: number; nombre: string }; usuarioId: string; conTitulo?: boolean }) {
+export async function SeccionReservas({ comercio, usuarioId, conTitulo = true }: { comercio: { id: number; nombre: string; direccion: string }; usuarioId: string; conTitulo?: boolean }) {
   await connection(); // usa la hora actual: siempre en el momento del pedido
   const supabase = await supabaseServidor();
   const ahora = new Date();
@@ -108,7 +109,7 @@ export async function SeccionReservas({ comercio, usuarioId, conTitulo = true }:
                     </div>
                     {r.retiro_ya ? <span className="shrink-0 rounded-full bg-naranja px-2 py-0.5 text-[11px] font-bold">⚡ Retiro ya · ya aceptada</span> : null}
                   </div>
-                  <Cliente comprador={r.comprador} producto={esPedido ? "tu pedido" : r.producto_nombre} comercio={comercio.nombre} />
+                  <Cliente comprador={r.comprador} mensaje={mensajeReserva(r.comprador?.nombre || "", comercio, g)} />
 
                   {esPedido ? <p className="mt-3 text-xs text-(--t-suave)">Aceptá lo que tenés y rechazá o reemplazá lo que no. Con un solo código retira todo lo aceptado.</p> : null}
                   <ul className={esPedido ? "mt-2 divide-y divide-(--t-borde) rounded-xl bg-(--t-capa) px-3" : ""}>
@@ -228,16 +229,13 @@ export async function SeccionReservas({ comercio, usuarioId, conTitulo = true }:
 // Quién hizo la reserva: foto, nombre y cómo contactarlo.
 function Cliente({
   comprador,
-  producto,
-  comercio,
+  mensaje,
 }: {
   comprador: { nombre: string; telefono: string | null; foto_url: string | null } | null;
-  producto: string;
-  comercio: string;
+  mensaje: string; // para WhatsApp, según cómo va la reserva
 }) {
   const nombre = comprador?.nombre || "Cliente";
   const whatsapp = enlaceWhatsapp(comprador?.telefono);
-  const mensaje = `Hola ${nombre.split(" ")[0]}, te escribimos de ${comercio} por tu reserva de "${producto}" en VeciRed.`;
   return (
     <div className="mt-3 flex items-center gap-3 rounded-xl bg-(--t-capa) p-3">
       <FotoPerfil url={comprador?.foto_url} nombre={nombre} className="h-12 w-12 text-base" />
@@ -248,7 +246,7 @@ function Cliente({
             <span>{comprador.telefono}</span>
             {whatsapp ? (
               <BotonWhatsapp telefono={comprador.telefono} texto={mensaje} titulo={`Mensaje para ${nombre.split(" ")[0]}`} className="rounded-lg border border-(--t-borde) px-3 py-1.5 font-medium text-(--t-texto) transition hover:border-(--t-borde-fuerte) hover:bg-(--t-capa-2)">
-                WhatsApp
+                Avisarle por WhatsApp
               </BotonWhatsapp>
             ) : null}
             <a href={`tel:${comprador.telefono.replace(/[^\d+]/g, "")}`} className="rounded-lg border border-(--t-borde) px-3 py-1.5 font-medium text-(--t-texto) transition hover:border-(--t-borde-fuerte) hover:bg-(--t-capa-2)">

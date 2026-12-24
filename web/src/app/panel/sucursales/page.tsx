@@ -7,7 +7,7 @@ import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { cuantosReponer, resumenVentas, ultimosCostos } from "@/lib/panel/consultas";
 import { hoyAR } from "@/lib/panel/gestion";
 import { SECCIONES } from "@/lib/panel/secciones";
-import { stockPorLocal, totalesLocales, type NumerosLocal } from "@/lib/panel/sucursales";
+import { nombreLocal, stockPorLocal, totalesLocales, type NumerosLocal } from "@/lib/panel/sucursales";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
 import { elegirLocal } from "./acciones";
@@ -96,7 +96,7 @@ export default async function PaginaSucursales({ searchParams }: { searchParams:
         </p>
       ) : null}
 
-      {a.fijo || locales.length > 1 ? <EquipoFijo local={a.comercio.nombre} fijo={a.fijo} esDueno={esDueno} /> : null}
+      {a.fijo || locales.length > 1 ? <EquipoFijo local={nombreLocal(a.comercio)} fijo={a.fijo} esDueno={esDueno} /> : null}
 
       {locales.length < 2 && !a.fijo ? (
         <section className="caja mb-4 p-4 sm:p-5">
@@ -174,6 +174,7 @@ export default async function PaginaSucursales({ searchParams }: { searchParams:
                       {locales.map((l) => (
                         <th key={l.id} className="pb-1 pl-3 text-right font-normal">
                           {l.nombre}
+                          <span className="block text-[11px]">{l.direccion}</span>
                         </th>
                       ))}
                     </tr>
