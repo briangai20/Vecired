@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { totalReserva } from "@/lib/formato";
+import { todas } from "@/lib/supabase/todas";
 import type { Database } from "@/lib/supabase/tipos";
 
 // Cuentas que hace la base y devuelven solo el resultado (supabase/33_consultas_rapidas.sql),
@@ -39,6 +41,23 @@ export async function resumenVentas(supabase: Cliente, comercio: number, desde: 
     porMedio: (r.por_medio ?? []).map((m) => ({ medio: m.medio, total: Number(m.total) })),
     productos: (r.productos ?? []).map((p) => ({ productoId: p.producto_id, nombre: p.nombre, unidades: Number(p.unidades), vendido: Number(p.vendido) })),
   };
+}
+
+// Reservas de VeciRed retiradas desde un momento. No generan una venta del
+// mostrador, así que se suman aparte sin contar nada dos veces. La fecha es la
+// del último cambio: cuando se marcó retirada (igual que el resumen semanal).
+export async function reservasRetiradas(supabase: Cliente, comercio: number, desde: string) {
+  const filas = await todas((a, b) =>
+    supabase
+      .from("reservas")
+      .select("producto_id, producto_nombre, cantidad, precio_unitario, descuento, actualizada_en")
+      .eq("comercio_id", comercio)
+      .eq("estado", "retirada")
+      .gte("actualizada_en", desde)
+      .order("id")
+      .range(a, b),
+  );
+  return filas.map((r) => ({ productoId: r.producto_id, nombre: r.producto_nombre, unidades: Number(r.cantidad), vendido: totalReserva(r) ?? 0, en: r.actualizada_en }));
 }
 
 // Lo más vendido: más unidades primero; si empatan, más plata y después por nombre.

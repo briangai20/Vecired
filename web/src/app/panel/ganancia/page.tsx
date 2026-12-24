@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { plata } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
-import { resumenVentas, ultimosCostos } from "@/lib/panel/consultas";
+import { reservasRetiradas, resumenVentas, ultimosCostos } from "@/lib/panel/consultas";
 import { gananciaPorProducto, MARGEN_BAJO, ORDENES, ordenar, resumenGanancia, type FilaGanancia, type Orden } from "@/lib/panel/ganancia";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
@@ -39,8 +39,10 @@ export default async function PaginaGanancia({ searchParams }: { searchParams: P
 
   const supabase = await supabaseServidor();
   const comercio = a.comercio.id;
-  const [ventas, costos, { data: productos }] = await Promise.all([
-    resumenVentas(supabase, comercio, new Date(new Date().getTime() - lapso * DIA).toISOString()),
+  const desde = new Date(new Date().getTime() - lapso * DIA).toISOString();
+  const [ventas, retiradas, costos, { data: productos }] = await Promise.all([
+    resumenVentas(supabase, comercio, desde),
+    reservasRetiradas(supabase, comercio, desde),
     ultimosCostos(supabase, comercio),
     paginado((d, h) => supabase.from("productos").select("id, nombre, medida, color, precio, stock, unidad, modo").eq("comercio_id", comercio).eq("activo", true).order("id").range(d, h)),
   ]);
@@ -54,7 +56,7 @@ export default async function PaginaGanancia({ searchParams }: { searchParams: P
       unidad: p.unidad,
       exacto: p.modo === "exacto",
     })),
-    ventas.productos,
+    [...ventas.productos, ...retiradas],
     lapso,
   );
   const res = resumenGanancia(filas);
