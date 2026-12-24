@@ -1,7 +1,7 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/tipos";
-import { devolverOrden, leerOrden, leerRetenida } from "./api";
+import { devolverOrden, devolverParteOrden, leerOrden, leerRetenida, reembolsosDe, type Reembolso } from "./api";
 import { estadoDeOrden, estadoRetenida } from "./piezas";
 
 // Pregunta a Mercado Pago cómo está la orden de un cobro y lo anota. Lo usan
@@ -55,6 +55,42 @@ export async function devolverCobro(id: number, espera = 8_000): Promise<boolean
     return false;
   }
   await db.from("mp_cobros").update({ estado: "devuelto" }).eq("id", id).eq("estado", "pagado");
+  return true;
+}
+
+// Devuelve por Mercado Pago lo de una devolución de productos sueltos (quedó
+// 'pendiente' al anotarla: supabase/68_devolucion_por_mp.sql). Si ya estaba
+// hecha en Mercado Pago (se cortó antes de anotarla, o la hizo el comercio
+// desde su cuenta), solo la anota.
+export async function devolverParte(id: number, espera = 8_000): Promise<boolean> {
+  const db = supabaseAdmin();
+  if (!db) return false;
+  const { data: d } = await db.from("devoluciones").select("comercio_id, venta_id, mp_estado, mp_monto").eq("id", id).maybeSingle();
+  if (d?.mp_estado === "devuelta") return true;
+  if (d?.mp_estado !== "pendiente" || !d.mp_monto) return false;
+  const monto = Number(d.mp_monto);
+  const { data: c } = await db.from("mp_cobros").select("orden_id").eq("venta_id", d.venta_id).in("estado", ["pagado", "devuelto"]).maybeSingle();
+  if (!c?.orden_id) return false;
+  const { data: otras } = await db.from("devoluciones").select("mp_reembolso").eq("venta_id", d.venta_id).not("mp_reembolso", "is", null);
+  const anotados = new Set((otras ?? []).map((o) => o.mp_reembolso));
+  const mio = (rs: Reembolso[]) => rs.filter((r) => !anotados.has(r.id) && Math.abs(Number(r.amount) - monto) < 0.01).at(-1);
+  let hecho: Reembolso | undefined;
+  try {
+    const antes = await reembolsosDe(d.comercio_id, c.orden_id);
+    hecho = mio(antes.reembolsos);
+    if (!hecho && antes.pago) {
+      const pedir = () => devolverParteOrden(d.comercio_id, c.orden_id!, antes.pago!, monto, `vrdev-${id}`).then(mio);
+      // Recién cobrada, Mercado Pago tarda unos segundos en dejar devolverla.
+      hecho = await pedir().catch(async () => {
+        await new Promise((r) => setTimeout(r, espera));
+        return pedir();
+      });
+    }
+  } catch (e) {
+    console.error("[mercadopago] no se pudo devolver una parte", id, e);
+  }
+  if (!hecho) return false;
+  await db.from("devoluciones").update({ mp_estado: "devuelta", mp_reembolso: hecho.id }).eq("id", id).eq("mp_estado", "pendiente");
   return true;
 }
 

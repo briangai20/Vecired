@@ -22,7 +22,7 @@ import { BotonLector, type RespuestaLector } from "./lector-codigo";
 import { abrirCajonSinVenta } from "./cajon";
 import { VentasPendientes } from "./pendientes";
 import { CobroQR } from "./cobro-qr";
-import { crearCobroQR, resolverDevolucion, type DetalleCobro } from "@/app/panel/mercadopago/acciones";
+import { crearCobroQR, resolverDevolucion, resolverParte, type DetalleCobro } from "@/app/panel/mercadopago/acciones";
 import { precioEnLista, textoAjuste, type ListaPrecios } from "@/lib/panel/listas";
 import { aplicarPromos, hoyEnArgentina, type Promo } from "@/lib/panel/promos-mostrador";
 import { alCobrar, escucharImpresora, esDirecta, impresoraServidor, imprimirTicket, leerImpresora } from "@/lib/panel/impresora";
@@ -73,8 +73,9 @@ export type VentaHoy = {
 // (por ejemplo, se cerró la pantalla mientras esperaba).
 export type CobroSinVenta = { id: number; monto: number; creado: string; medio: MedioPago; detalle: DetalleCobro };
 
-// Un cobro de Mercado Pago de una venta anulada: falta devolverle la plata al cliente.
-export type CobroSinDevolver = { id: number; monto: number; venta: number };
+// Falta devolverle al cliente lo que pagó con Mercado Pago: una venta anulada
+// (id del cobro) o, con "parte", productos sueltos (id de la devolución).
+export type CobroSinDevolver = { id: number; monto: number; venta: number; parte?: boolean };
 
 export type ClienteMostrador = { id: number; nombre: string; saldo: number; limite: number | null; telefono?: string | null; lista?: number | null };
 type Ultima = { numero: number; total: number; absorbido: number; medio: MedioPago; lineas: { nombre: string; cantidad: number; unidad?: string; importe: number }[]; cliente: { nombre: string; telefono?: string | null } | null; ticket: DatosTicket };
@@ -593,7 +594,7 @@ export function Mostrador({
   function resolverPlata(c: CobroSinDevolver, como: "mp" | "aparte") {
     setAviso(null);
     empezar(async () => {
-      const r = await resolverDevolucion(comercioId, c.id, como).catch(() => ({ error: "Sin conexión. Probá de nuevo." }));
+      const r = await (c.parte ? resolverParte : resolverDevolucion)(comercioId, c.id, como).catch(() => ({ error: "Sin conexión. Probá de nuevo." }));
       if (r.error) return setAviso({ tono: "mal", texto: r.error });
       setAviso({ tono: "bien", texto: como === "mp" ? `Mercado Pago le devolvió ${plataExacta(c.monto)} al cliente.` : "Anotado: la plata ya se devolvió por otro medio." });
     });
@@ -656,12 +657,12 @@ export function Mostrador({
       ) : null}
       {sinDevolver.length ? (
         <div role="alert" className="rounded-xl border-l-4 border-[#b42318] bg-[#b42318]/10 px-3 py-2 text-sm xl:col-span-full">
-          <p className="font-bold">Ventas anuladas: falta devolver la plata</p>
+          <p className="font-bold">Falta devolverle la plata al cliente</p>
           <ul className="mt-1 space-y-2">
             {sinDevolver.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2">
+              <li key={`${c.parte ? "p" : "v"}${c.id}`} className="flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  <b>{plataExacta(c.monto)}</b> · venta N.º {String(c.venta).padStart(5, "0")}, pagada con Mercado Pago
+                  <b>{plataExacta(c.monto)}</b> · {c.parte ? "productos devueltos de la" : "anulaste la"} venta N.º {String(c.venta).padStart(5, "0")}, pagada con Mercado Pago
                 </span>
                 {puedeAnular ? (
                   <span className="flex flex-wrap gap-2">

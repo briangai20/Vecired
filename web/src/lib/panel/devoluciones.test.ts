@@ -38,6 +38,19 @@ describe("devoluciones", () => {
   });
 });
 
+describe("devolver lo cobrado con Mercado Pago", () => {
+  it("ofrece primero Mercado Pago (el medio de la venta) y no repite tarjeta ni QR", () => {
+    expect(mediosDevolucion({ medio_pago: "credito", cliente: false, mp: true })).toEqual(["credito", "efectivo", "transferencia"]);
+    expect(mediosDevolucion({ medio_pago: "qr", cliente: true, mp: true })).toEqual(["qr", "efectivo", "transferencia", "cuenta"]);
+  });
+  it("el mensaje dice cómo va la devolución", () => {
+    const d = { comercio: "La Aguja", numero: 8, fecha: "23/12", medio: "credito", nombreMedio: "Crédito", items: [{ nombre: "Hilo", cantidad: 1, precio_unitario: 1300 }], total: 1300 };
+    expect(textoDevolucion({ ...d, mp: "devuelta" })).toContain("Te lo devolvimos por Mercado Pago");
+    expect(textoDevolucion({ ...d, mp: "pendiente" })).toContain("Te lo vamos a devolver");
+    expect(textoDevolucion(d)).toContain("Te lo devolvimos en crédito.");
+  });
+});
+
 describe("textoDevolucion", () => {
   const base = {
     comercio: "Mercería La Aguja",

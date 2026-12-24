@@ -301,6 +301,22 @@ export const cobrarRetenida = (comercio: number, orden: string) => sobreOrden(co
 export const soltarRetenida = (comercio: number, orden: string) => sobreOrden(comercio, orden, "cancel");
 export const devolverOrden = (comercio: number, orden: string) => sobreOrden(comercio, orden, "refund");
 
+// Devuelve una parte de lo pagado. Con la misma clave, repetirlo no devuelve dos veces.
+export type Reembolso = { id: string; amount?: string; status?: string };
+type OrdenConReembolsos = { transactions?: { payments?: { id: string }[]; refunds?: Reembolso[] } };
+const hechos = (o: OrdenConReembolsos) => (o.transactions?.refunds ?? []).filter((r) => r.status === "processed");
+export async function reembolsosDe(comercioId: number, orden: string) {
+  const cu = await cuentaDe(comercioId);
+  if (!cu) throw new Error("El comercio no tiene Mercado Pago conectado");
+  const o = await llamar<OrdenConReembolsos>("GET", `/v1/orders/${encodeURIComponent(orden)}`, cu.token);
+  return { pago: o.transactions?.payments?.[0]?.id ?? null, reembolsos: hechos(o) };
+}
+export async function devolverParteOrden(comercioId: number, orden: string, pago: string, monto: number, clave: string) {
+  const cu = await cuentaDe(comercioId);
+  if (!cu) throw new Error("El comercio no tiene Mercado Pago conectado");
+  return hechos(await llamar<OrdenConReembolsos>("POST", `/v1/orders/${encodeURIComponent(orden)}/refund`, cu.token, { transactions: [{ id: pago, amount: monto.toFixed(2) }] }, clave));
+}
+
 export async function leerRetenida(comercioId: number, orden: string) {
   const cu = await cuentaDe(comercioId);
   if (!cu) throw new Error("El comercio no tiene Mercado Pago conectado");

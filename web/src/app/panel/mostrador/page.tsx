@@ -41,7 +41,7 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
   const hoy = fechaAR(ahora);
   // Las ventas de los últimos 7 días: las de hoy se listan y todas sirven para buscar una devolución.
   const hace7 = new Date(new Date(`${hoy}T00:00:00-03:00`).getTime() - 6 * 86_400_000).toISOString();
-  const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }, { data: conexionMP }, { data: cobrosMP }, { data: cobrosConVenta }, { data: listas }, { data: fijos }, { data: promos }, { data: promoItems }, { data: turno }, { data: recetas }, { data: recetaItems }] = await Promise.all([
+  const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }, { data: conexionMP }, { data: cobrosMP }, { data: cobrosConVenta }, { data: partesMP }, { data: listas }, { data: fijos }, { data: promos }, { data: promoItems }, { data: turno }, { data: recetas }, { data: recetaItems }] = await Promise.all([
     paginado((d, h) => supabase
       .from("productos")
       .select("id, nombre, precio, stock, stock_minimo, unidad, modo, codigo, marca, grupo, medida, material, color, ubicacion, activo")
@@ -64,6 +64,8 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
     supabase.from("mp_cobros").select("id, monto, creado_en, medio, detalle").eq("comercio_id", a.comercio.id).eq("estado", "pagado").is("venta_id", null).gte("creado_en", hace7).order("creado_en").limit(20),
     // Los que ya son una venta: al anularla hay que devolver la plata.
     supabase.from("mp_cobros").select("id, monto, venta_id, detalle").eq("comercio_id", a.comercio.id).eq("estado", "pagado").not("venta_id", "is", null).gte("creado_en", hace7).order("creado_en", { ascending: false }).limit(600),
+    // Devoluciones de productos que Mercado Pago todavía no pudo pagar.
+    supabase.from("devoluciones").select("id, mp_monto, venta:ventas(numero)").eq("comercio_id", a.comercio.id).eq("mp_estado", "pendiente").order("id").limit(50),
     // Listas de precios (supabase/54_listas_de_precios.sql) y sus precios fijos.
     usa(a, "listas") ? supabase.from("listas_precios").select("id, nombre, ajuste, redondeo").eq("comercio_id", a.comercio.id).order("creada_en") : nada,
     !usa(a, "listas") ? nada : paginado((d, h) => supabase.from("lista_precios_items").select("lista_id, producto_id, precio").eq("comercio_id", a.comercio.id).order("lista_id").order("producto_id").range(d, h)),
@@ -94,6 +96,7 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
   }
   const cobrosSinVenta = (cobrosMP ?? []).map((c): CobroSinVenta => ({ id: c.id, monto: Number(c.monto), creado: c.creado_en, medio: medioDeVenta(c.medio), detalle: c.detalle as unknown as DetalleCobro }));
   const cobroDe = new Map((cobrosConVenta ?? []).map((c) => [c.venta_id!, c]));
+  const partes = (partesMP ?? []).map((d): CobroSinDevolver => ({ id: d.id, monto: Number(d.mp_monto), venta: d.venta?.numero ?? 0, parte: true }));
   const sinDevolver = (ventas ?? []).flatMap((v): CobroSinDevolver[] => {
     const c = v.anulada_en ? cobroDe.get(v.id) : null;
     return c && !devueltaAparte(c.detalle) ? [{ id: c.id, monto: Number(c.monto), venta: v.numero }] : [];
@@ -137,7 +140,7 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
           conMP={!!conexionMP?.length}
           conFactura={!!configARCA()}
           cobrosSinVenta={cobrosSinVenta}
-          sinDevolver={sinDevolver}
+          sinDevolver={[...sinDevolver, ...partes]}
           conFiado={conFiado}
           conClientes={conClientes}
           conTicket={usa(a, "ticket")}

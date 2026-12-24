@@ -35,14 +35,15 @@ export default async function PaginaComprobante({ params, searchParams }: { para
   const supabase = await supabaseServidor();
   const { data: v } = await supabase
     .from("ventas")
-    .select("id, numero, total, descuento, absorbido, medio_pago, creada_en, anulada_en, cliente:clientes(nombre, telefono), venta_items(id, producto_id, nombre, cantidad, unidad, precio_unitario, descuento, promo), devoluciones(id, total, medio_pago, motivo, creada_en, devolucion_items(id, venta_item_id, nombre, cantidad, unidad, precio_unitario, al_stock))")
+    .select("id, numero, total, descuento, absorbido, medio_pago, creada_en, anulada_en, cliente:clientes(nombre, telefono), venta_items(id, producto_id, nombre, cantidad, unidad, precio_unitario, descuento, promo), devoluciones(id, total, medio_pago, motivo, creada_en, mp_estado, devolucion_items(id, venta_item_id, nombre, cantidad, unidad, precio_unitario, al_stock))")
     .eq("comercio_id", a.comercio.id)
     .eq("numero", numero)
     .maybeSingle();
   if (!v) notFound();
-  const [{ data: facturas }, { data: datosARCA }] = await Promise.all([
+  const [{ data: facturas }, { data: datosARCA }, { data: cobrosMP }] = await Promise.all([
     supabase.from("facturas").select("id, tipo, punto_venta, numero, estado, total, error, devolucion_id").eq("venta_id", v.id).order("id"),
     supabase.from("arca_datos").select("probada_en, entorno").eq("comercio_id", a.comercio.id).maybeSingle(),
+    supabase.from("mp_cobros").select("id").eq("venta_id", v.id).eq("estado", "pagado").limit(1),
   ]);
   const conf = configARCA();
   const arcaLista = !!conf && !!datosARCA?.probada_en && datosARCA.entorno === conf.entorno;
@@ -181,7 +182,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
             {devoluciones.map((d) => (
               <div key={d.id} className="mt-1.5 text-xs">
                 <p className="text-marino/60">
-                  {fechaCorta(d.creada_en)} · {d.medio_pago === "cuenta" ? "a la cuenta del cliente" : `en ${nombreMedio(d.medio_pago).toLowerCase()}`}
+                  {fechaCorta(d.creada_en)} · {d.medio_pago === "cuenta" ? "a la cuenta del cliente" : d.mp_estado === "devuelta" ? "por Mercado Pago" : d.mp_estado === "pendiente" ? "por Mercado Pago (falta que salga la plata)" : d.mp_estado === "aparte" ? "por otro medio" : `en ${nombreMedio(d.medio_pago).toLowerCase()}`}
                 </p>
                 {d.devolucion_items.map((i) => (
                   <div key={i.id} className="flex justify-between gap-2">
@@ -198,6 +199,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
                       numero: v.numero,
                       fecha: new Date(d.creada_en).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "numeric" }),
                       medio: d.medio_pago,
+                      mp: d.mp_estado,
                       nombreMedio: nombreMedio(d.medio_pago),
                       items: d.devolucion_items,
                       total: d.total,
@@ -238,7 +240,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
       {puedeDevolver ? (
         <div className="mt-4 print:hidden">
           <Devolver
-            venta={{ id: v.id, medio_pago: v.medio_pago, cliente: v.cliente?.nombre ?? null, cobrado: Math.max(0, Number(v.total) - absorbido - devuelto) }}
+            venta={{ id: v.id, medio_pago: v.medio_pago, cliente: v.cliente?.nombre ?? null, cobrado: Math.max(0, Number(v.total) - absorbido - devuelto), mp: !!cobrosMP?.length }}
             items={items.map((i) => ({ id: i.id, nombre: i.nombre, cantidad: i.cantidad, unidad: i.unidad, quedan: quedan.get(i.id) ?? 0, precio_unitario: Number(i.precio_unitario), producto: i.producto_id != null }))}
             abierto={devolver === "1"}
           />

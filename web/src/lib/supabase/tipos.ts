@@ -230,9 +230,9 @@ export type Database = {
         Relationships: [{ foreignKeyName: "venta_items_venta_id_fkey"; columns: ["venta_id"]; isOneToOne: false; referencedRelation: "ventas"; referencedColumns: ["id"] }]
       }
       devoluciones: {
-        Row: { id: number; comercio_id: number; venta_id: number; total: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro" | "cuenta"; motivo: string | null; autor_id: string | null; creada_en: string }
+        Row: { id: number; comercio_id: number; venta_id: number; total: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro" | "cuenta"; motivo: string | null; autor_id: string | null; creada_en: string; mp_estado: "pendiente" | "devuelta" | "aparte" | null; mp_monto: number | null; mp_reembolso: string | null }
         Insert: never
-        Update: never
+        Update: { mp_estado?: "devuelta" | "aparte"; mp_reembolso?: string | null }
         Relationships: [{ foreignKeyName: "devoluciones_venta_id_fkey"; columns: ["venta_id"]; isOneToOne: false; referencedRelation: "ventas"; referencedColumns: ["id"] }]
       }
       devolucion_items: {

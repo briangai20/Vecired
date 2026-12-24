@@ -4,13 +4,15 @@ import { refresh } from "next/cache";
 import type { CobroDeEncargo, ItemVenta } from "@/app/(sitio)/comerciante/acciones";
 import { accesoPanel, puede } from "@/lib/panel/acceso";
 import { cancelarOrden, comercioParaMP, crearOrdenQR, desconectar, ErrorMP, mpListo } from "@/lib/mercadopago/api";
-import { actualizarCobro, anotarDevueltaAparte, devolverCobro } from "@/lib/mercadopago/cobros";
+import { actualizarCobro, anotarDevueltaAparte, devolverCobro, devolverParte } from "@/lib/mercadopago/cobros";
 import { medioDeVenta, nuevaReferencia, type EstadoCobro } from "@/lib/mercadopago/piezas";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/tipos";
 
 // Lo que se está vendiendo, para registrar la venta cuando se paga.
 export type DetalleCobro = { items: ItemVenta[]; cliente: number | null; absorbido?: number; lista?: number | null; encargo?: CobroDeEncargo | null };
+
+const NO_DEVOLVIO = "Mercado Pago todavía no pudo devolver la plata. Fijate que haya saldo en la cuenta del comercio y probá de nuevo, o devolvela desde la app de Mercado Pago.";
 
 async function vendedor(comercioId: number) {
   const r = await accesoPanel();
@@ -96,7 +98,20 @@ export async function resolverDevolucion(comercioId: number, id: number, como: "
   const { data: v } = await db.from("ventas").select("anulada_en").eq("id", c.venta_id).maybeSingle();
   if (!v?.anulada_en) return { error: "Esa venta no está anulada." };
   if (como === "aparte") await anotarDevueltaAparte(id);
-  else if (!(await devolverCobro(id))) return { error: "Mercado Pago todavía no pudo devolver la plata. Fijate que haya saldo en la cuenta del comercio y probá de nuevo, o devolvela desde la app de Mercado Pago." };
+  else if (!(await devolverCobro(id))) return { error: NO_DEVOLVIO };
+  refresh();
+  return {};
+}
+
+// Lo mismo para la devolución de productos sueltos.
+export async function resolverParte(comercioId: number, id: number, como: "mp" | "aparte"): Promise<{ error?: string }> {
+  const r = await accesoPanel();
+  if ("falta" in r || r.acceso.comercio.id !== comercioId || !puede(r.acceso, "productos")) return { error: "Lo tiene que resolver el dueño o un encargado." };
+  const db = supabaseAdmin()!;
+  const { data: d } = await db.from("devoluciones").select("comercio_id").eq("id", id).maybeSingle();
+  if (d?.comercio_id !== comercioId) return { error: "No encontramos esa devolución." };
+  if (como === "aparte") await db.from("devoluciones").update({ mp_estado: "aparte" }).eq("id", id).eq("mp_estado", "pendiente");
+  else if (!(await devolverParte(id))) return { error: NO_DEVOLVIO };
   refresh();
   return {};
 }

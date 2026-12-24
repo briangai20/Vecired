@@ -13,12 +13,12 @@ type Item = { id: number; nombre: string; cantidad: number; unidad: string; qued
 
 // Devolver productos de una venta: cuáles y cuántos, si vuelven al stock y cómo
 // se devuelve la plata. Se abre desde el comprobante (o con ?devolver=1 desde el mostrador).
-export function Devolver({ venta, items, abierto }: { venta: { id: number; medio_pago: string; cliente: string | null; cobrado: number }; items: Item[]; abierto: boolean }) {
+export function Devolver({ venta, items, abierto }: { venta: { id: number; medio_pago: string; cliente: string | null; cobrado: number; mp?: boolean }; items: Item[]; abierto: boolean }) {
   const [ver, setVer] = useState(abierto);
   const [cant, setCant] = useState<Record<number, number>>({});
   // Lo devuelto vuelve al stock salvo que se destilde (vino fallado, roto…).
   const [sinStock, setSinStock] = useState<Record<number, boolean>>({});
-  const medios = mediosDevolucion({ medio_pago: venta.medio_pago, cliente: !!venta.cliente });
+  const medios = mediosDevolucion({ medio_pago: venta.medio_pago, cliente: !!venta.cliente, mp: venta.mp });
   const [medio, setMedio] = useState(medios[0]);
   const [motivo, setMotivo] = useState("");
   const [msj, setMsj] = useState<{ error?: string; ok?: string }>({});
@@ -31,7 +31,7 @@ export function Devolver({ venta, items, abierto }: { venta: { id: number; medio
   const elegidos = items.map((i) => ({ cantidad: Math.min(cant[i.id] ?? 0, i.quedan), unidad: i.unidad })).filter((i) => i.cantidad > 0);
   const unidades = elegidos.length;
   const poner = (id: number, n: number, max: number) => setCant((c) => ({ ...c, [id]: Math.max(0, Math.min(max, n)) }));
-  const nombre = (m: string) => (m === "cuenta" ? `A la cuenta de ${venta.cliente ?? "el cliente"}` : (MEDIOS.find((x) => x.v === m)?.t ?? m));
+  const nombre = (m: string) => (venta.mp && m === venta.medio_pago ? "Mercado Pago" : m === "cuenta" ? `A la cuenta de ${venta.cliente ?? "el cliente"}` : (MEDIOS.find((x) => x.v === m)?.t ?? m));
 
   function enviar() {
     setMsj({});
@@ -129,6 +129,7 @@ export function Devolver({ venta, items, abierto }: { venta: { id: number; medio
             ))}
           </div>
         )}
+        {venta.mp && medio === venta.medio_pago ? <p className="mt-1 text-xs text-marino/60">Pagó con Mercado Pago: la plata le vuelve sola al medio con que pagó.</p> : null}
         {medio === "cuenta" && venta.medio_pago !== "fiado" ? <p className="mt-1 text-xs text-marino/60">Le queda a favor para su próxima compra.</p> : null}
       </fieldset>
 
@@ -150,7 +151,7 @@ export function Devolver({ venta, items, abierto }: { venta: { id: number; medio
               Le devolvés <b className="text-lg">{plataExacta(total)}</b>
               <span className="block text-xs text-marino/60">
                 {sumarCantidades(elegidos)}
-                {medio === "cuenta" ? " · a su cuenta" : ` · en ${nombre(medio).toLowerCase()}`}
+                {medio === "cuenta" ? " · a su cuenta" : venta.mp && medio === venta.medio_pago ? " · por Mercado Pago" : ` · en ${nombre(medio).toLowerCase()}`}
               </span>
             </>
           ) : (
@@ -162,7 +163,7 @@ export function Devolver({ venta, items, abierto }: { venta: { id: number; medio
             Cancelar
           </button>
           <button type="button" onClick={enviar} disabled={!unidades || enviando} className="boton rounded-xl px-4 py-2.5 font-semibold disabled:opacity-50">
-            {enviando ? "Anotando…" : "Anotar devolución"}
+            {venta.mp && medio === venta.medio_pago ? (enviando ? "Devolviendo…" : "Devolver") : enviando ? "Anotando…" : "Anotar devolución"}
           </button>
         </span>
       </div>

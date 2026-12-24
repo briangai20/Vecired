@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { devolverParte } from "@/lib/mercadopago/cobros";
 import { plataExacta } from "@/lib/formato";
 import { accesoPanel, puede, usa } from "@/lib/panel/acceso";
 import { mensajeCodigo } from "@/lib/panel/codigos";
@@ -461,8 +462,18 @@ export async function devolverVenta(d: { venta: number; items: ItemDevolucion[];
   if (!Number.isInteger(d.venta) || !items.length) return { error: "Elegí qué productos te devuelven." };
   const { data, error } = await supabase.rpc("devolver_venta", { p_venta: d.venta, p_items: items, p_medio: d.medio, p_motivo: d.motivo.trim().slice(0, 200) || null });
   if (error) return { error: motivo(error, "registrar la devolución") };
-  refresh();
   const total = Number(data?.[0]?.total ?? 0);
+  // Se cobró con Mercado Pago y vuelve por el mismo medio: se devuelve ahí.
+  const idDev = data?.[0]?.devolucion_id;
+  const { data: dev } = idDev ? await supabase.from("devoluciones").select("mp_estado, mp_monto").eq("id", idDev).maybeSingle() : { data: null };
+  if (idDev && dev?.mp_estado === "pendiente") {
+    const hecha = await devolverParte(idDev);
+    refresh();
+    return hecha
+      ? { ok: `Listo: Mercado Pago le devolvió ${plataExacta(Number(dev.mp_monto))} al cliente.` }
+      : { error: "La devolución quedó anotada, pero Mercado Pago no pudo devolver la plata. Podés reintentar desde Venta de mostrador, arriba de todo." };
+  }
+  refresh();
   return { ok: total ? `Listo: anotamos la devolución de ${plataExacta(total)}.` : "Listo: anotamos la devolución." };
 }
 

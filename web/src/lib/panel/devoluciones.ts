@@ -27,8 +27,10 @@ export function totalADevolver(items: ItemVendido[], elegidos: Record<number, nu
 
 // Cómo se devuelve la plata. Lo fiado vuelve siempre a la cuenta del cliente;
 // si la venta no tiene cliente, no se puede mandar a la cuenta.
-export function mediosDevolucion(venta: { medio_pago: string; cliente: boolean }) {
+// Cobrada con Mercado Pago, el primero es por ahí mismo: sobran tarjeta y QR.
+export function mediosDevolucion(venta: { medio_pago: string; cliente: boolean; mp?: boolean }) {
   if (venta.medio_pago === "fiado") return ["cuenta"];
+  if (venta.mp) return [venta.medio_pago, "efectivo", "transferencia", ...(venta.cliente ? ["cuenta"] : [])];
   const caja = ["efectivo", "transferencia", "debito", "credito", "qr"];
   const primero = caja.includes(venta.medio_pago) ? [venta.medio_pago] : [];
   return [...primero, ...caja.filter((m) => m !== venta.medio_pago), ...(venta.cliente ? ["cuenta"] : [])];
@@ -42,6 +44,7 @@ export function textoDevolucion(d: {
   fecha: string;
   medio: string;
   nombreMedio: string;
+  mp?: "pendiente" | "devuelta" | "aparte" | null; // si es por Mercado Pago, cómo va
   items: { nombre: string; cantidad: number; precio_unitario: number | string; unidad?: string }[];
   total: number | string;
   motivo?: string | null;
@@ -53,7 +56,7 @@ export function textoDevolucion(d: {
     ...d.items.map((i) => `• ${cantidadDe(i.cantidad, i.unidad, i.nombre)}: ${plataExacta(i.cantidad * Number(i.precio_unitario))}`),
     "",
     `Total devuelto: *${plataExacta(Number(d.total))}*`,
-    d.medio === "cuenta" ? "Se descontó de tu cuenta." : `Te lo devolvimos en ${d.nombreMedio.toLowerCase()}.`,
+    d.medio === "cuenta" ? "Se descontó de tu cuenta." : d.mp === "devuelta" ? "Te lo devolvimos por Mercado Pago, al medio con que pagaste." : d.mp === "pendiente" ? "Te lo vamos a devolver por Mercado Pago." : d.mp === "aparte" ? "Ya te lo devolvimos." : `Te lo devolvimos en ${d.nombreMedio.toLowerCase()}.`,
     ...(d.motivo ? [`Motivo: ${d.motivo}`] : []),
     "",
     "¡Gracias!",
