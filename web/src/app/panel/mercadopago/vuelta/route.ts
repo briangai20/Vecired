@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { accesoPanel } from "@/lib/panel/acceso";
-import { canjearCodigo, comercioParaMP, ErrorMP, guardarConexion, mpListo } from "@/lib/mercadopago/api";
+import { canjearCodigo, comercioParaMP, cuentaPermitida, ErrorMP, guardarConexion, mpListo } from "@/lib/mercadopago/api";
 
 // Vuelta desde Mercado Pago después de que el dueño autorizó (o no) a VeciRed.
 export async function GET(req: Request) {
@@ -29,6 +29,7 @@ export async function GET(req: Request) {
 
   try {
     const t = await canjearCodigo(codigo, datos.verificador);
+    if (!(await cuentaPermitida(t.access_token))) return error("Esa no es una cuenta de prueba, así que no se conectó. Entrá con el Vendedor de prueba.");
     await guardarConexion(await comercioParaMP(r.acceso.comercio), t, r.acceso.usuario.id);
   } catch (e) {
     console.error("[mercadopago] no se pudo conectar", e instanceof ErrorMP ? e.datos : e);

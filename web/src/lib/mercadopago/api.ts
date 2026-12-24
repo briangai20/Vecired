@@ -77,7 +77,7 @@ export function urlAutorizacion(estado: string, desafio: string) {
   const c = configMP();
   if (!c) throw new Error("Falta configurar Mercado Pago");
   const p = new URLSearchParams({ client_id: c.clientId, response_type: "code", platform_id: "mp", state: estado, redirect_uri: c.vuelta, code_challenge: desafio, code_challenge_method: "S256" });
-  return `https://auth.mercadopago.com/authorization?${p}`;
+  return `https://auth.mercadopago.com.ar/authorization?${p}`;
 }
 
 type RespuestaToken = { access_token: string; refresh_token?: string; expires_in: number; user_id: number; public_key?: string };
@@ -92,6 +92,14 @@ export async function canjearCodigo(codigo: string, verificador: string) {
     redirect_uri: c.vuelta,
     code_verifier: verificador,
   });
+}
+
+// Con claves de prueba (MP_PRUEBA=1) solo se conectan cuentas de prueba: que
+// probando en la compu no se enganche una cuenta con plata de verdad.
+export async function cuentaPermitida(token: string) {
+  if (!enPrueba()) return true;
+  const yo = await llamar<{ tags?: string[] }>("GET", "/users/me", token);
+  return !!yo.tags?.includes("test_user");
 }
 
 // Guarda la conexión (cifrada) y prepara la sucursal y la caja donde se generan los QR.
