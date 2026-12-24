@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { GRUPOS, type Seccion } from "@/lib/panel/secciones";
+import { GRUPOS, SECCIONES, type Seccion } from "@/lib/panel/secciones";
 import { IconoPanel } from "./iconos";
 
 export type SeccionMenu = Seccion & { disponible: "ok" | "sin-permiso" | "apagada" | "fuera-del-plan"; aviso?: number };
 
-const activaEn = (ruta: string, s: Seccion) => (s.href === "/panel" ? ruta === "/panel" : ruta.startsWith(s.href.split("?")[0]));
+const enSeccion = (ruta: string, s: Seccion) => (s.href === "/panel" ? ruta === "/panel" : ruta.startsWith(s.href.split("?")[0]));
+// También queda marcada si se está en una de sus partes (Contar stock marca Productos y stock).
+const activaEn = (ruta: string, s: Seccion) => enSeccion(ruta, s) || SECCIONES.some((x) => x.dentroDe === s.id && enSeccion(ruta, x));
 
 // La sección tocada se marca al instante, sin esperar a que llegue la página.
 // Cuando la página cambia (por este menú o por otro, como la barra de abajo),
@@ -29,7 +31,7 @@ function useTocada(ruta: string) {
 export function MenuPanel({ secciones, forma }: { secciones: SeccionMenu[]; forma: "lateral" | "pestanas" }) {
   const ruta = usePathname();
   const { activa, tocar } = useTocada(ruta);
-  const visibles = secciones.filter((s) => s.disponible !== "sin-permiso" && s.disponible !== "apagada");
+  const visibles = secciones.filter((s) => !s.dentroDe && s.disponible !== "sin-permiso" && s.disponible !== "apagada");
   // Celular: la pestaña de la página en la que se está queda a la vista.
   const fila = useRef<HTMLElement>(null);
   useEffect(() => {

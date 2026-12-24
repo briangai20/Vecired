@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { plata } from "@/lib/formato";
+import { PartesSeccion } from "@/components/panel/partes-seccion";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
 import { hoyAR } from "@/lib/panel/gestion";
 import { resumenPerdidas, TIPOS_PERDIDA, valorPerdida, variacion, type Perdida } from "@/lib/panel/perdidas";
@@ -59,6 +60,7 @@ export default async function PaginaPerdidas() {
 
   return (
     <>
+      <PartesSeccion acceso={a} actual="perdidas" />
       <Encabezado titulo="Roturas y pérdidas" detalle="Anotá lo que se rompe, se pierde, falta, se vence o se usa en el local, y mirá cuánta plata se pierde por mes." />
       <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
         <AnotarPerdida

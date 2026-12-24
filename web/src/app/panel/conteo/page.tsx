@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Conteo } from "@/components/gestion/conteo";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
+import { PartesSeccion } from "@/components/panel/partes-seccion";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
 import { propuestosHoy } from "@/lib/panel/conteo-diario-datos";
 import { SECCIONES } from "@/lib/panel/secciones";
@@ -25,6 +26,7 @@ export default async function PaginaConteo() {
   ]);
   return (
     <>
+      <PartesSeccion acceso={a} actual="conteo" />
       <Encabezado
         titulo="Contar stock"
         detalle="Contá unos pocos productos por día (te decimos cuáles) o todo el local. Pasá los códigos con la cámara o el lector: cada lectura suma uno. Al terminar, ves las diferencias y las aplicás de una vez."

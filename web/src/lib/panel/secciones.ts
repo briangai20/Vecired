@@ -35,6 +35,8 @@ export type Seccion = {
   href: string;
   permiso?: Permiso;
   funcion?: Funcion;
+  // Se entra desde otra sección (sus partes se eligen ahí adentro) y no va en el menú.
+  dentroDe?: string;
   // "nuevo": ya está en el panel nuevo · "actual": abre el panel de siempre
   // (todavía no se mudó) · "pronto": se está armando.
   estado: "nuevo" | "actual" | "pronto";
@@ -51,13 +53,13 @@ export const SECCIONES: Seccion[] = [
   { id: "preguntas", nombre: "Preguntas", icono: "preguntas", grupo: "Vender", href: "/panel/preguntas", permiso: "vender", estado: "nuevo" },
   { id: "resenas", nombre: "Reseñas", icono: "resenas", grupo: "Vender", href: "/panel/resenas", permiso: "vender", estado: "nuevo" },
   { id: "productos", nombre: "Productos y stock", corto: "Productos", icono: "caja", grupo: "Mercadería", href: "/panel/productos", permiso: "productos", estado: "nuevo" },
-  { id: "historial", nombre: "Historial de stock", corto: "Historial", icono: "historial", grupo: "Mercadería", href: "/panel/historial", permiso: "productos", funcion: "stock", estado: "nuevo" },
-  { id: "conteo", nombre: "Contar stock", corto: "Contar", icono: "tilde", grupo: "Mercadería", href: "/panel/conteo", permiso: "productos", funcion: "stock", estado: "nuevo" },
-  { id: "perdidas", nombre: "Roturas y pérdidas", corto: "Pérdidas", icono: "alerta", grupo: "Mercadería", href: "/panel/perdidas", permiso: "productos", funcion: "stock", estado: "nuevo" },
+  { id: "historial", nombre: "Historial de stock", corto: "Historial", icono: "historial", grupo: "Mercadería", href: "/panel/historial", dentroDe: "productos", permiso: "productos", funcion: "stock", estado: "nuevo" },
+  { id: "conteo", nombre: "Contar stock", corto: "Contar", icono: "tilde", grupo: "Mercadería", href: "/panel/conteo", dentroDe: "productos", permiso: "productos", funcion: "stock", estado: "nuevo" },
+  { id: "perdidas", nombre: "Roturas y pérdidas", corto: "Pérdidas", icono: "alerta", grupo: "Mercadería", href: "/panel/perdidas", dentroDe: "productos", permiso: "productos", funcion: "stock", estado: "nuevo" },
   { id: "recetas", nombre: "Recetas", icono: "caja", grupo: "Mercadería", href: "/panel/recetas", permiso: "productos", funcion: "gestion", estado: "nuevo" },
   { id: "pases", nombre: "Pases entre sucursales", corto: "Pases", icono: "camion", grupo: "Mercadería", href: "/panel/pases", permiso: "vender", funcion: "gestion", estado: "nuevo" },
   { id: "listas", nombre: "Listas de precios", corto: "Listas", icono: "plata", grupo: "Mercadería", href: "/panel/listas", permiso: "productos", funcion: "gestion", estado: "nuevo" },
-  { id: "promos", nombre: "Promos del mostrador", corto: "Promos", icono: "ofertas", grupo: "Mercadería", href: "/panel/promos", permiso: "productos", funcion: "gestion", estado: "nuevo" },
+  { id: "promos", nombre: "Promos del mostrador", corto: "Promos", icono: "ofertas", grupo: "Mercadería", href: "/panel/promos", dentroDe: "ofertas", permiso: "productos", funcion: "gestion", estado: "nuevo" },
   { id: "ofertas", nombre: "Ofertas", icono: "ofertas", grupo: "Mercadería", href: "/panel/ofertas", permiso: "productos", estado: "nuevo" },
   { id: "reponer", nombre: "Qué reponer", corto: "Reponer", icono: "alerta", grupo: "Mercadería", href: "/panel/reponer", permiso: "productos", funcion: "stock", estado: "nuevo" },
   { id: "vencimientos", nombre: "Vencimientos", icono: "calendario", grupo: "Mercadería", href: "/panel/vencimientos", permiso: "productos", funcion: "stock", estado: "nuevo" },
@@ -75,5 +77,12 @@ export const SECCIONES: Seccion[] = [
   { id: "equipo", nombre: "Equipo", icono: "gente", grupo: "Cuenta", href: "/panel/equipo", permiso: "equipo", funcion: "equipo", estado: "nuevo" },
   { id: "plan", nombre: "Plan", icono: "estrella", grupo: "Cuenta", href: "/panel/plan", permiso: "plan", estado: "nuevo" },
 ];
+
+// La sección del menú y las que van adentro, en el orden en que se muestran.
+const ORDEN_PARTES = ["productos", "conteo", "perdidas", "historial", "promos", "ofertas"];
+export function seccionConPartes(id: string) {
+  const madre = SECCIONES.find((s) => s.id === id)?.dentroDe ?? id;
+  return SECCIONES.filter((s) => s.id === madre || s.dentroDe === madre).sort((a, b) => ORDEN_PARTES.indexOf(a.id) - ORDEN_PARTES.indexOf(b.id));
+}
 
 export const GRUPOS = ["Vender", "Mercadería", "Números", "Cuenta"] as const;

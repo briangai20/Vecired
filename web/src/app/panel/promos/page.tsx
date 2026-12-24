@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
+import { PartesSeccion } from "@/components/panel/partes-seccion";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
 import type { Promo } from "@/lib/panel/promos-mostrador";
 import { SECCIONES } from "@/lib/panel/secciones";
@@ -26,6 +27,7 @@ export default async function PaginaPromos() {
 
   return (
     <>
+      <PartesSeccion acceso={a} actual="promos" />
       <Encabezado
         titulo="Promos del mostrador"
         detalle="2x1, la 2da al 50 %, combos o un descuento por pagar en efectivo o ciertos días. Se aplican solas al cobrar en el mostrador, y si hay varias para un producto, se usa la que más le conviene al cliente."
