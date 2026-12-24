@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { avisarParaRevisar, avisarReserva, type Evento } from "@/lib/avisos";
 import { usuarioActual } from "@/lib/sesion";
+import { anotarDevueltaAparte, devolverCobro } from "@/lib/mercadopago/cobros";
 import { cobrarReserva, soltarDeReservas } from "@/lib/mercadopago/reservas";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -927,11 +928,20 @@ export async function ventaYaRegistrada(comercioId: number, p: { total: number; 
   return (data ?? []).some((v) => firma(v.venta_items.map((i) => ({ producto: i.producto_id, nombre: i.producto_id ? null : i.nombre, cantidad: Number(i.cantidad) }))) === buscada);
 }
 
-// Anula una venta (queda registrada como anulada) y devuelve el stock.
-export async function anularVenta(ventaId: number): Promise<{ error?: string }> {
+// Anula una venta (queda registrada como anulada) y devuelve el stock. Si se
+// cobró con el QR de Mercado Pago, también devuelve la plata ("mp") o anota que
+// se la dan por otro lado ("aparte"). Primero se anula: la base controla el permiso.
+export async function anularVenta(ventaId: number, plata: "mp" | "aparte" = "aparte"): Promise<{ error?: string; devuelta?: boolean }> {
   const supabase = await comerciante();
   const { error } = await supabase.rpc("anular_venta", { p_venta: ventaId });
   if (error) return { error: explicarError(error, "la anulación") };
+  const db = supabaseAdmin();
+  const { data: cobro } = db ? await db.from("mp_cobros").select("id").eq("venta_id", ventaId).eq("estado", "pagado").maybeSingle() : { data: null };
+  let devuelta: boolean | undefined;
+  if (cobro) {
+    if (plata === "mp") devuelta = await devolverCobro(cobro.id);
+    else await anotarDevueltaAparte(cobro.id);
+  }
   refresh();
-  return {};
+  return { devuelta };
 }

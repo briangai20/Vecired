@@ -22,7 +22,7 @@ import { BotonLector, type RespuestaLector } from "./lector-codigo";
 import { abrirCajonSinVenta } from "./cajon";
 import { VentasPendientes } from "./pendientes";
 import { CobroQR } from "./cobro-qr";
-import { crearCobroQR, type DetalleCobro } from "@/app/panel/mercadopago/acciones";
+import { crearCobroQR, resolverDevolucion, type DetalleCobro } from "@/app/panel/mercadopago/acciones";
 import { precioEnLista, textoAjuste, type ListaPrecios } from "@/lib/panel/listas";
 import { aplicarPromos, hoyEnArgentina, type Promo } from "@/lib/panel/promos-mostrador";
 import { alCobrar, escucharImpresora, esDirecta, impresoraServidor, imprimirTicket, leerImpresora } from "@/lib/panel/impresora";
@@ -67,10 +67,14 @@ export type VentaHoy = {
   vendedor?: string | null; // solo se lo pasan al dueño
   absorbido?: number;
   devuelto?: number;
+  cobroMP?: number; // lo que pagó con el QR de Mercado Pago (se puede devolver al anular)
 };
 // Un cobro de Mercado Pago que se pagó pero no quedó registrado como venta
 // (por ejemplo, se cerró la pantalla mientras esperaba).
 export type CobroSinVenta = { id: number; monto: number; creado: string; medio: MedioPago; detalle: DetalleCobro };
+
+// Un cobro de Mercado Pago de una venta anulada: falta devolverle la plata al cliente.
+export type CobroSinDevolver = { id: number; monto: number; venta: number };
 
 export type ClienteMostrador = { id: number; nombre: string; saldo: number; limite: number | null; telefono?: string | null; lista?: number | null };
 type Ultima = { numero: number; total: number; absorbido: number; medio: MedioPago; lineas: { nombre: string; cantidad: number; unidad?: string; importe: number }[]; cliente: { nombre: string; telefono?: string | null } | null; ticket: DatosTicket };
@@ -106,6 +110,7 @@ export function Mostrador({
   conMP = false,
   conFactura = false,
   cobrosSinVenta = [],
+  sinDevolver = [],
   listas = [],
   promos = [],
   redondeo = 0,
@@ -131,6 +136,7 @@ export function Mostrador({
   conMP?: boolean; // tiene Mercado Pago conectado: "QR" muestra el QR con el monto
   conFactura?: boolean; // VeciRed tiene la factura de ARCA habilitada: ofrece "Hacer factura"
   cobrosSinVenta?: CobroSinVenta[];
+  sinDevolver?: CobroSinDevolver[];
   listas?: ListaPrecios[]; // listas de precios (mayorista, etc.)
   balanza?: FormatoBalanza[]; // cómo son las etiquetas de su balanza (vacío: no usa)
   redondeo?: number; // de a cuánto baja el total en efectivo (0: no redondea)
@@ -186,6 +192,7 @@ export function Mostrador({
   const [qr, setQr] = useState<{ id: number; texto: string; monto: number } | null>(null);
   const [cobrosHechos, setCobrosHechos] = useState<number[]>([]);
   const [anulando, setAnulando] = useState<VentaHoy | null>(null);
+  const [devolverMP, setDevolverMP] = useState(true); // al anular una cobrada con QR
   const [libre, setLibre] = useState<{ nombre: string; precio: string } | null>(null);
   // Un código de barras leído que ningún producto tiene.
   const [codigoNuevo, setCodigoNuevo] = useState<{ codigo: string; etiqueta?: LecturaEtiqueta } | null>(null);
@@ -572,10 +579,23 @@ export function Mostrador({
     if (!anulando) return;
     const v = anulando;
     empezar(async () => {
-      const r = await conCodigo(() => anularVenta(v.id));
+      const r: Awaited<ReturnType<typeof anularVenta>> = await conCodigo(() => anularVenta(v.id, v.cobroMP && devolverMP ? "mp" : "aparte")).catch(() => ({ error: "Se cortó la conexión. Recargá la página para ver si la venta quedó anulada." }));
       setAnulando(null);
       setUltima(null);
-      setAviso(r.error ? { tono: "mal", texto: r.error } : { tono: "bien", texto: `Venta N.º ${String(v.numero).padStart(5, "0")} anulada. El stock volvió.` });
+      if (r.error) return setAviso({ tono: "mal", texto: r.error });
+      const hecho = `Venta N.º ${String(v.numero).padStart(5, "0")} anulada. El stock volvió`;
+      if (r.devuelta === false) return setAviso({ tono: "mal", texto: `${hecho}, pero Mercado Pago no pudo devolver la plata. Quedó arriba para reintentar.` });
+      setAviso({ tono: "bien", texto: r.devuelta ? `${hecho} y Mercado Pago le devolvió ${plataExacta(v.cobroMP ?? v.total)} al cliente.` : `${hecho}.` });
+    });
+  }
+
+  // Venta anulada con la plata sin devolver: reintentar, o avisar que ya se la dieron.
+  function resolverPlata(c: CobroSinDevolver, como: "mp" | "aparte") {
+    setAviso(null);
+    empezar(async () => {
+      const r = await resolverDevolucion(comercioId, c.id, como).catch(() => ({ error: "Sin conexión. Probá de nuevo." }));
+      if (r.error) return setAviso({ tono: "mal", texto: r.error });
+      setAviso({ tono: "bien", texto: como === "mp" ? `Mercado Pago le devolvió ${plataExacta(c.monto)} al cliente.` : "Anotado: la plata ya se devolvió por otro medio." });
     });
   }
 
@@ -631,6 +651,32 @@ export function Mostrador({
                   </button>
                 </li>
               ))}
+          </ul>
+        </div>
+      ) : null}
+      {sinDevolver.length ? (
+        <div role="alert" className="rounded-xl border-l-4 border-[#b42318] bg-[#b42318]/10 px-3 py-2 text-sm xl:col-span-full">
+          <p className="font-bold">Ventas anuladas: falta devolver la plata</p>
+          <ul className="mt-1 space-y-2">
+            {sinDevolver.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <b>{plataExacta(c.monto)}</b> · venta N.º {String(c.venta).padStart(5, "0")}, pagada con Mercado Pago
+                </span>
+                {puedeAnular ? (
+                  <span className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => resolverPlata(c, "mp")} disabled={cobrando} className="boton rounded-xl px-3 py-1.5 text-xs font-bold disabled:opacity-60">
+                      {cobrando ? "Un momento…" : "Devolver ahora"}
+                    </button>
+                    <button type="button" onClick={() => resolverPlata(c, "aparte")} disabled={cobrando} className="rounded-xl border border-(--t-borde) px-3 py-1.5 text-xs font-medium disabled:opacity-60">
+                      Ya se la devolví
+                    </button>
+                  </span>
+                ) : (
+                  <span className="text-xs">Avisale al dueño o al encargado.</span>
+                )}
+              </li>
+            ))}
           </ul>
         </div>
       ) : null}
@@ -1255,7 +1301,10 @@ export function Mostrador({
                           {v.devuelto ? null : (
                             <button
                               type="button"
-                              onClick={() => setAnulando(v)}
+                              onClick={() => {
+                                setDevolverMP(true);
+                                setAnulando(v);
+                              }}
                               title={puedeAnular ? undefined : "Pide el código del dueño o del encargado"}
                               className="text-(--t-suave) underline hover:text-(--t-texto)"
                             >
@@ -1320,12 +1369,23 @@ export function Mostrador({
             <p className="mt-2 text-sm text-marino/80">
               {plataExacta(anulando.total)} · {anulando.detalle}. Los productos vuelven al stock{anulando.medio === "fiado" ? " y se descuenta de la cuenta del cliente" : ""}. La venta queda en el historial como anulada.
             </p>
+            {anulando.cobroMP ? (
+              <>
+                <label className="mt-3 flex items-start gap-2 rounded-xl border border-marino/15 p-3 text-sm">
+                  <input type="checkbox" checked={devolverMP} onChange={(e) => setDevolverMP(e.target.checked)} disabled={cobrando} className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    <b>Devolverle {plataExacta(anulando.cobroMP)} por Mercado Pago</b>. Le vuelve al medio con que pagó.
+                  </span>
+                </label>
+                {devolverMP ? null : <p className="mt-2 text-xs text-marino/70">La plata se la devolvés vos. Si se la das en efectivo, anotá el retiro en la caja.</p>}
+              </>
+            ) : null}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={() => setAnulando(null)} className="rounded-xl border border-marino/25 px-4 py-2 text-sm font-medium hover:bg-marino/5">
                 No
               </button>
               <button type="button" onClick={confirmarAnular} disabled={cobrando} className="rounded-xl bg-[#c92a2a] px-4 py-2 text-sm font-semibold text-white hover:bg-[#a61e1e]">
-                {cobrando ? "Anulando…" : "Sí, anular"}
+                {cobrando ? (anulando.cobroMP && devolverMP ? "Devolviendo…" : "Anulando…") : anulando.cobroMP && devolverMP ? "Anular y devolver" : "Sí, anular"}
               </button>
             </div>
           </div>

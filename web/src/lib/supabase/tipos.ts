@@ -510,7 +510,7 @@ export type Database = {
       mp_cobros: {
         Row: { id: number; comercio_id: number; referencia: string; orden_id: string | null; tipo: "qr" | "point" | "online"; monto: number; estado: "creado" | "pagado" | "cancelado" | "vencido" | "rechazado" | "devuelto"; detalle: Json; venta_id: number | null; tomado_en: string | null; pago_id: string | null; medio: string | null; autor_id: string | null; creado_en: string; pagado_en: string | null }
         Insert: { comercio_id: number; referencia: string; orden_id?: string | null; tipo?: "qr" | "point" | "online"; monto: number; estado?: "creado" | "pagado" | "cancelado" | "vencido" | "rechazado" | "devuelto"; detalle?: Json; venta_id?: number | null; pago_id?: string | null; medio?: string | null; autor_id?: string | null; pagado_en?: string | null }
-        Update: { orden_id?: string | null; estado?: "creado" | "pagado" | "cancelado" | "vencido" | "rechazado" | "devuelto"; venta_id?: number | null; tomado_en?: string | null; pago_id?: string | null; medio?: string | null; pagado_en?: string | null }
+        Update: { orden_id?: string | null; estado?: "creado" | "pagado" | "cancelado" | "vencido" | "rechazado" | "devuelto"; detalle?: Json; venta_id?: number | null; tomado_en?: string | null; pago_id?: string | null; medio?: string | null; pagado_en?: string | null }
         Relationships: []
       }
       pagos_reserva: {

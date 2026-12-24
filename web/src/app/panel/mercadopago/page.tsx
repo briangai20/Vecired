@@ -4,6 +4,7 @@ import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { mpListo } from "@/lib/mercadopago/api";
+import { devueltaAparte } from "@/lib/mercadopago/piezas";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { BotonDesconectar } from "./desconectar";
 
@@ -24,8 +25,11 @@ export default async function PaginaMercadoPago({ searchParams }: { searchParams
   const supabase = await supabaseServidor();
   const [{ data: conexion }, { data: cobros }] = await Promise.all([
     supabase.rpc("mp_conexion", { p_comercio: a.comercio.id }),
-    supabase.from("mp_cobros").select("id, monto, estado, medio, creado_en, venta_id").eq("comercio_id", a.comercio.id).order("creado_en", { ascending: false }).limit(15),
+    supabase.from("mp_cobros").select("id, monto, estado, medio, creado_en, venta_id, detalle").eq("comercio_id", a.comercio.id).order("creado_en", { ascending: false }).limit(15),
   ]);
+  const deVentas = (cobros ?? []).flatMap((x) => (x.estado === "pagado" && x.venta_id ? [x.venta_id] : []));
+  const { data: anuladas } = deVentas.length ? await supabase.from("ventas").select("id").in("id", deVentas).not("anulada_en", "is", null) : { data: [] };
+  const anulada = new Set((anuladas ?? []).map((v) => v.id));
   const c = conexion?.[0];
   const habilitado = mpListo();
 
@@ -79,6 +83,7 @@ export default async function PaginaMercadoPago({ searchParams }: { searchParams
             <li>El QR se puede pagar con la app de Mercado Pago o con la de muchos bancos y billeteras.</li>
             <li>Si paga con débito o crédito, la venta queda con ese medio; si no, como QR.</li>
             <li>Mercado Pago te cobra su comisión de siempre por cada cobro. VeciRed no cobra nada extra.</li>
+            <li>Si anulás una venta cobrada con QR, podés devolverle la plata al cliente ahí mismo.</li>
             <li>El QR vence a los 15 minutos si nadie lo paga.</li>
           </ul>
         </section>
@@ -97,6 +102,7 @@ export default async function PaginaMercadoPago({ searchParams }: { searchParams
                 <span className={x.estado === "pagado" ? "font-semibold text-[#15803d]" : "text-marino/60"}>
                   {ESTADOS[x.estado] ?? x.estado}
                   {x.estado === "pagado" && !x.venta_id ? " · falta registrar la venta" : ""}
+                  {x.venta_id && anulada.has(x.venta_id) ? (devueltaAparte(x.detalle) ? " · venta anulada, devuelto por otro medio" : " · venta anulada, falta devolver la plata") : ""}
                 </span>
               </li>
             ))}

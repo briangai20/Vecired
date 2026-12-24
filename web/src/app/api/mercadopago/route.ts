@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   const { data: cobro } = await db.from("mp_cobros").select("id").eq("orden_id", dataId).maybeSingle();
   if (cobro) {
     try {
-      await actualizarCobro(cobro.id);
+      await actualizarCobro(cobro.id, { devoluciones: true });
     } catch (e) {
       console.error("[mercadopago] aviso: no se pudo leer la orden", dataId, e);
       // Que Mercado Pago lo reintente más tarde.

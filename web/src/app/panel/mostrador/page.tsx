@@ -1,9 +1,9 @@
 import { configARCA } from "@/lib/arca/api";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Mostrador, type CobroSinVenta, type PedidoMostrador, type VentaHoy } from "@/components/gestion/mostrador";
+import { Mostrador, type CobroSinDevolver, type CobroSinVenta, type PedidoMostrador, type VentaHoy } from "@/components/gestion/mostrador";
 import type { DetalleCobro } from "@/app/panel/mercadopago/acciones";
-import { medioDeVenta } from "@/lib/mercadopago/piezas";
+import { devueltaAparte, medioDeVenta } from "@/lib/mercadopago/piezas";
 import { PanelTurno } from "@/components/gestion/turno";
 import type { EstadoTurno } from "@/lib/panel/turnos";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
@@ -41,7 +41,7 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
   const hoy = fechaAR(ahora);
   // Las ventas de los últimos 7 días: las de hoy se listan y todas sirven para buscar una devolución.
   const hace7 = new Date(new Date(`${hoy}T00:00:00-03:00`).getTime() - 6 * 86_400_000).toISOString();
-  const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }, { data: conexionMP }, { data: cobrosMP }, { data: listas }, { data: fijos }, { data: promos }, { data: promoItems }, { data: turno }, { data: recetas }, { data: recetaItems }] = await Promise.all([
+  const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }, { data: conexionMP }, { data: cobrosMP }, { data: cobrosConVenta }, { data: listas }, { data: fijos }, { data: promos }, { data: promoItems }, { data: turno }, { data: recetas }, { data: recetaItems }] = await Promise.all([
     paginado((d, h) => supabase
       .from("productos")
       .select("id, nombre, precio, stock, stock_minimo, unidad, modo, codigo, marca, grupo, medida, material, color, ubicacion, activo")
@@ -62,6 +62,8 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
     // Mercado Pago: si está conectado y si quedó algún cobro pagado sin venta.
     supabase.rpc("mp_conexion", { p_comercio: a.comercio.id }),
     supabase.from("mp_cobros").select("id, monto, creado_en, medio, detalle").eq("comercio_id", a.comercio.id).eq("estado", "pagado").is("venta_id", null).gte("creado_en", hace7).order("creado_en").limit(20),
+    // Los que ya son una venta: al anularla hay que devolver la plata.
+    supabase.from("mp_cobros").select("id, monto, venta_id, detalle").eq("comercio_id", a.comercio.id).eq("estado", "pagado").not("venta_id", "is", null).gte("creado_en", hace7).order("creado_en", { ascending: false }).limit(600),
     // Listas de precios (supabase/54_listas_de_precios.sql) y sus precios fijos.
     usa(a, "listas") ? supabase.from("listas_precios").select("id, nombre, ajuste, redondeo").eq("comercio_id", a.comercio.id).order("creada_en") : nada,
     !usa(a, "listas") ? nada : paginado((d, h) => supabase.from("lista_precios_items").select("lista_id, producto_id, precio").eq("comercio_id", a.comercio.id).order("lista_id").order("producto_id").range(d, h)),
@@ -91,6 +93,11 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
     conocidos.set(clave, ya ? { ...ya, telefono: ya.telefono ?? c.telefono, direccion: ya.direccion ?? c.direccion } : c);
   }
   const cobrosSinVenta = (cobrosMP ?? []).map((c): CobroSinVenta => ({ id: c.id, monto: Number(c.monto), creado: c.creado_en, medio: medioDeVenta(c.medio), detalle: c.detalle as unknown as DetalleCobro }));
+  const cobroDe = new Map((cobrosConVenta ?? []).map((c) => [c.venta_id!, c]));
+  const sinDevolver = (ventas ?? []).flatMap((v): CobroSinDevolver[] => {
+    const c = v.anulada_en ? cobroDe.get(v.id) : null;
+    return c && !devueltaAparte(c.detalle) ? [{ id: c.id, monto: Number(c.monto), venta: v.numero }] : [];
+  });
   const nombreDe = new Map((personas ?? []).map((p) => [p.usuario_id, p.nombre]));
   const saldo = new Map((saldos ?? []).map((s) => [s.cliente_id, Number(s.saldo)]));
   const insumos = new Map((productos ?? []).map((p) => [p.id, { nombre: p.nombre, stock: p.stock, exacto: p.modo === "exacto" }]));
@@ -130,6 +137,7 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
           conMP={!!conexionMP?.length}
           conFactura={!!configARCA()}
           cobrosSinVenta={cobrosSinVenta}
+          sinDevolver={sinDevolver}
           conFiado={conFiado}
           conClientes={conClientes}
           conTicket={usa(a, "ticket")}
@@ -192,6 +200,7 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
               hoy: fechaAR(new Date(v.creada_en)) === hoy,
               absorbido: Number(v.absorbido) || 0,
               devuelto: (v.devoluciones ?? []).reduce((t, d) => t + Number(d.total), 0),
+              cobroMP: cobroDe.has(v.id) ? Number(cobroDe.get(v.id)!.monto) : undefined,
               vendedor: esDueno && v.autor_id ? (nombreDe.get(v.autor_id) ?? "Otra cuenta") : null,
               detalle: (v.venta_items ?? []).map((i) => cantidadDe(i.cantidad, i.unidad, i.nombre)).join(", "),
             }),

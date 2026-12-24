@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import type { CobroDeEncargo, ItemVenta } from "@/app/(sitio)/comerciante/acciones";
 import { accesoPanel, puede } from "@/lib/panel/acceso";
 import { cancelarOrden, comercioParaMP, crearOrdenQR, desconectar, ErrorMP, mpListo } from "@/lib/mercadopago/api";
-import { actualizarCobro } from "@/lib/mercadopago/cobros";
+import { actualizarCobro, anotarDevueltaAparte, devolverCobro } from "@/lib/mercadopago/cobros";
 import { medioDeVenta, nuevaReferencia, type EstadoCobro } from "@/lib/mercadopago/piezas";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/tipos";
@@ -82,6 +82,22 @@ export async function cancelarCobro(comercioId: number, id: number): Promise<{ p
     }
   }
   await db.from("mp_cobros").update({ estado: "cancelado" }).eq("id", id).eq("estado", "creado");
+  return {};
+}
+
+// La venta se anuló pero la plata no volvió: reintenta devolverla, o anota que
+// el comercio ya se la dio por otro lado.
+export async function resolverDevolucion(comercioId: number, id: number, como: "mp" | "aparte"): Promise<{ error?: string }> {
+  const r = await accesoPanel();
+  if ("falta" in r || r.acceso.comercio.id !== comercioId || !puede(r.acceso, "productos")) return { error: "Lo tiene que resolver el dueño o un encargado." };
+  const db = supabaseAdmin()!;
+  const { data: c } = await db.from("mp_cobros").select("comercio_id, venta_id").eq("id", id).maybeSingle();
+  if (c?.comercio_id !== comercioId || !c.venta_id) return { error: "No encontramos ese cobro." };
+  const { data: v } = await db.from("ventas").select("anulada_en").eq("id", c.venta_id).maybeSingle();
+  if (!v?.anulada_en) return { error: "Esa venta no está anulada." };
+  if (como === "aparte") await anotarDevueltaAparte(id);
+  else if (!(await devolverCobro(id))) return { error: "Mercado Pago todavía no pudo devolver la plata. Fijate que haya saldo en la cuenta del comercio y probá de nuevo, o devolvela desde la app de Mercado Pago." };
+  refresh();
   return {};
 }
 

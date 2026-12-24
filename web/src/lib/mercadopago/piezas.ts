@@ -139,6 +139,9 @@ export function medioDeVenta(tipo: string | null | undefined): "debito" | "credi
   return "qr"; // dinero en cuenta, billeteras y apps de bancos
 }
 
+// La venta se anuló y el comercio le dio la plata al cliente por otro lado.
+export const devueltaAparte = (detalle: unknown) => (detalle as { devuelta_aparte?: boolean } | null)?.devuelta_aparte === true;
+
 // Una referencia única y válida para Mercado Pago (letras, números, - y _; hasta 64).
 export const nuevaReferencia = (comercioId: number) => `vr-${comercioId}-${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`;
 
