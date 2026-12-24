@@ -13,7 +13,8 @@ import { sumarCantidades, textoCantidad } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Ganancia por producto" };
 
-const LAPSOS = [30, 90] as const;
+const LAPSOS = ["30", "90", "todo"] as const;
+type Lapso = (typeof LAPSOS)[number];
 const POR_PAGINA = 50;
 const DIA = 86_400_000;
 
@@ -31,21 +32,26 @@ export default async function PaginaGanancia({ searchParams }: { searchParams: P
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
 
   const q = await searchParams;
-  const lapso = LAPSOS.find((d) => String(d) === q.lapso) ?? 30;
+  const lapso = LAPSOS.find((d) => d === q.lapso) ?? "30";
   const orden: Orden = q.orden && q.orden in ORDENES ? (q.orden as Orden) : "ganancia";
   const todos = q.todos === "1";
-  const enlace = (x: { lapso?: number; orden?: Orden; todos?: boolean }) =>
-    `/panel/ganancia?${new URLSearchParams({ lapso: String(x.lapso ?? lapso), orden: x.orden ?? orden, ...((x.todos ?? todos) ? { todos: "1" } : {}) })}`;
+  const enlace = (x: { lapso?: Lapso; orden?: Orden; todos?: boolean }) =>
+    `/panel/ganancia?${new URLSearchParams({ lapso: x.lapso ?? lapso, orden: x.orden ?? orden, ...((x.todos ?? todos) ? { todos: "1" } : {}) })}`;
 
   const supabase = await supabaseServidor();
   const comercio = a.comercio.id;
-  const desde = new Date(new Date().getTime() - lapso * DIA).toISOString();
-  const [ventas, retiradas, costos, { data: productos }] = await Promise.all([
+  const ahora = new Date().getTime();
+  const desde = lapso === "todo" ? "2000-01-01T00:00:00Z" : new Date(ahora - Number(lapso) * DIA).toISOString();
+  const [ventas, retiradas, costos, { data: productos }, { data: primera }] = await Promise.all([
     resumenVentas(supabase, comercio, desde),
     reservasRetiradas(supabase, comercio, desde),
     ultimosCostos(supabase, comercio),
     paginado((d, h) => supabase.from("productos").select("id, nombre, medida, color, precio, stock, unidad, modo").eq("comercio_id", comercio).eq("activo", true).order("id").range(d, h)),
+    lapso === "todo" ? supabase.from("ventas").select("creada_en").eq("comercio_id", comercio).is("anulada_en", null).order("creada_en").limit(1).maybeSingle() : Promise.resolve({ data: null }),
   ]);
+  // "Siempre": los días desde lo primero que se vendió, para saber a qué ritmo sale cada producto.
+  const inicio = Math.min(ahora, ...[primera?.creada_en, ...retiradas.map((x) => x.en)].filter((x) => x != null).map((x) => new Date(x).getTime()));
+  const dias = lapso === "todo" ? Math.max(1, Math.ceil((ahora - inicio) / DIA)) : Number(lapso);
   const filas = gananciaPorProducto(
     (productos ?? []).map((p) => ({
       id: p.id,
@@ -57,7 +63,7 @@ export default async function PaginaGanancia({ searchParams }: { searchParams: P
       exacto: p.modo === "exacto",
     })),
     [...ventas.productos, ...retiradas],
-    lapso,
+    dias,
   );
   const res = resumenGanancia(filas);
   const lista = ordenar(filas, orden).filter((f) => todos || f.unidades > 0 || (f.stock ?? 0) > 0);
@@ -77,7 +83,7 @@ export default async function PaginaGanancia({ searchParams }: { searchParams: P
             aria-current={d === lapso ? "true" : undefined}
             className={`rounded-full border px-3 py-1 ${d === lapso ? "border-marino bg-marino font-semibold text-white" : "border-(--t-borde) hover:bg-(--t-capa-2)"}`}
           >
-            Últimos {d} días
+            {d === "todo" ? "Siempre" : `Últimos ${d} días`}
           </Link>
         ))}
       </div>

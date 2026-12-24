@@ -6,7 +6,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 import { todas } from "@/lib/supabase/todas";
 import type { Enum } from "@/lib/supabase/tipos";
 
-const PERIODOS = { "7": "7 días", "30": "30 días", "90": "3 meses", "365": "1 año", todo: "Desde siempre" } as const;
+const PERIODOS = { "7": "7 días", "30": "30 días", "90": "3 meses", "365": "1 año", todo: "Siempre" } as const;
 export type Periodo = keyof typeof PERIODOS;
 
 const DIA = 86_400_000;

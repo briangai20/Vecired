@@ -13,7 +13,7 @@ const BOTONES: [Periodo, string][] = [
   ["30", "30 días"],
   ["90", "90 días"],
   ["365", "1 año"],
-  ["todo", "Desde siempre"],
+  ["todo", "Siempre"],
 ];
 
 // Lo que dejan las ventas del local: ganancia (con el último costo de compra
