@@ -182,7 +182,8 @@ export default async function PaginaGanancia({ searchParams }: { searchParams: P
                   <th className="pb-1 text-right font-normal">Unid.</th>
                   <th className="pb-1 text-right font-normal">Vendido</th>
                   <th className="pb-1 text-right font-normal">Ganancia</th>
-                  <th className="pb-1 text-right font-normal">Margen</th>
+                  <th className="pb-1 pl-3 text-right font-normal">Margen de lo vendido</th>
+                  <th className="pb-1 pl-3 text-right font-normal">Margen hoy</th>
                   <th className="pb-1 text-right font-normal">Alcanza</th>
                   <th className="pb-1 text-right font-normal">En stock</th>
                 </tr>
@@ -197,7 +198,8 @@ export default async function PaginaGanancia({ searchParams }: { searchParams: P
                     <td className="py-1.5 text-right whitespace-nowrap">{textoCantidad(f.unidades, f.unidad)}</td>
                     <td className="py-1.5 text-right">{plata(f.vendido)}</td>
                     <td className={`py-1.5 text-right font-semibold ${color(f.margen)}`}>{f.ganancia == null ? (f.unidades ? "sin costo" : "—") : plata(f.ganancia)}</td>
-                    <td className={`py-1.5 text-right ${color(f.margenHoy ?? f.margen)}`}>{porcentaje(f.margenHoy ?? f.margen)}</td>
+                    <td className={`py-1.5 text-right ${color(f.margen)}`}>{porcentaje(f.margen)}</td>
+                    <td className={`py-1.5 text-right ${color(f.margenHoy)}`}>{porcentaje(f.margenHoy)}</td>
                     <td className="py-1.5 text-right text-(--t-suave)">{textoDias(f)}</td>
                     <td className="py-1.5 text-right">{f.enStock == null ? "—" : plata(f.enStock)}</td>
                   </tr>
@@ -216,9 +218,14 @@ export default async function PaginaGanancia({ searchParams }: { searchParams: P
                   </div>
                   <p className="mt-0.5 text-xs text-(--t-suave)">
                     {sumarCantidades([{ cantidad: f.unidades, unidad: f.unidad }])} · {plata(f.vendido)}
-                    {(f.margenHoy ?? f.margen) != null ? (
+                    {f.margen != null ? (
                       <>
-                        {" "}· margen <span className={color(f.margenHoy ?? f.margen)}>{porcentaje(f.margenHoy ?? f.margen)}</span>
+                        {" "}· margen de lo vendido <span className={color(f.margen)}>{porcentaje(f.margen)}</span>
+                      </>
+                    ) : null}
+                    {f.margenHoy != null ? (
+                      <>
+                        {" "}· margen hoy <span className={color(f.margenHoy)}>{porcentaje(f.margenHoy)}</span>
                       </>
                     ) : null}
                     {f.diasStock != null ? ` · alcanza ${textoDias(f)}` : f.unidades === 0 && (f.stock ?? 0) > 0 ? " · no se vendió" : ""}
@@ -237,7 +244,7 @@ export default async function PaginaGanancia({ searchParams }: { searchParams: P
           <p className="mt-3 text-sm text-(--t-suave)">Todavía no hay ventas ni stock para mostrar.</p>
         )}
         <p className="mt-3 text-[11px] text-(--t-tenue)">
-          La ganancia usa el último costo que cargaste en Compras. El margen es con el precio y el costo de hoy (si no hay precio, el de lo vendido). “Alcanza” es para cuántos días hay stock al ritmo de venta del período.
+          La ganancia usa el último costo que cargaste en Compras. “Margen de lo vendido” es con lo que cobraste en el período; “Margen hoy”, con el precio que tenés cargado ahora. Si son distintos, cambió el precio o cobraste otro. “Alcanza” es para cuántos días hay stock al ritmo de venta del período.
         </p>
       </section>
     </>
