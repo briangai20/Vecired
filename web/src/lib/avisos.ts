@@ -1,7 +1,8 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase/admin";
 import { plata, totalReserva } from "./formato";
-import { esc, mailInvitacion, plantilla } from "./plantilla-mail";
+import { MAIL_CONTACTO } from "./legal";
+import { esc, mailInvitacion, plantilla, textoSimple } from "./plantilla-mail";
 
 // Avisos por mail con Resend. Necesitan dos variables SOLO de servidor
 // (nunca con NEXT_PUBLIC_):
@@ -41,7 +42,7 @@ async function enviar(para: string, asunto: string, html: string) {
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${clave}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: process.env.MAIL_REMITENTE || "VeciRed <onboarding@resend.dev>", to: [para], subject: asunto, html }),
+    body: JSON.stringify({ from: process.env.MAIL_REMITENTE || "VeciRed <onboarding@resend.dev>", to: [para], reply_to: MAIL_CONTACTO, subject: asunto, html, text: textoSimple(html) }),
   });
   if (!r.ok) console.error(`[avisos] Resend respondió ${r.status}: ${await r.text()}`);
 }
@@ -95,7 +96,7 @@ export async function avisarReserva(reservaId: number, evento: Evento) {
 
     const { data: cod } = evento === "aceptada" ? await db.from("reserva_codigos").select("codigo").eq("reserva_id", r.id).maybeSingle() : { data: null };
     const codigo = cod?.codigo
-      ? `<p style="margin:16px 0 4px">Tu código de retiro:</p><p style="font-size:32px;font-weight:900;letter-spacing:8px;margin:0;color:#FF6B2C">${esc(cod.codigo)}</p><p style="font-size:12px;margin-top:4px">Mostráselo al comercio cuando retires. No lo compartas con nadie más.</p>`
+      ? `<p style="margin:16px 0 4px">Tu código de retiro:</p><p style="font-size:32px;font-weight:900;letter-spacing:8px;margin:0">${esc(cod.codigo)}</p><p style="font-size:12px;margin-top:4px">Mostráselo al comercio cuando retires. No lo compartas con nadie más.</p>`
       : "";
     const cuando = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Buenos_Aires", dateStyle: "short", timeStyle: "short" }).format(new Date(r.actualizada_en));
 

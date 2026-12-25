@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esc, mailInvitacion, mensajeInvitacion } from "./plantilla-mail";
+import { esc, mailInvitacion, mensajeInvitacion, plantilla, textoSimple } from "./plantilla-mail";
 
 const base = { sitio: "https://vecired.com.ar", email: "ana@gmail.com", comercio: "Mercería La Aguja", quien: "Brian", rol: "encargado" as const, permisos: [], yaTieneCuenta: false };
 
@@ -7,6 +7,12 @@ it("la invitación por WhatsApp dice con qué mail entrar y a dónde", () => {
   expect(mensajeInvitacion(base)).toContain("con este mismo mail (ana@gmail.com)");
   expect(mensajeInvitacion(base)).toContain("https://vecired.com.ar/ingresar?modo=crear&siguiente=/panel");
   expect(mensajeInvitacion({ ...base, yaTieneCuenta: true })).not.toContain("ana@gmail.com");
+});
+
+it("el texto simple dice lo mismo que el diseño, con el enlace a la vista y sin etiquetas", () => {
+  const html = plantilla(esc('Nueva reserva: Tornillo 1/4" & tuerca'), "<p>Ana reservó <b>2</b>.</p><p>Uno<br>Dos</p>", { texto: "Abrir mi panel", url: "https://vecired.com.ar/panel?a=1&b=2" });
+  expect(textoSimple(html)).toBe('VeciRed\n\nNueva reserva: Tornillo 1/4" & tuerca\n\nAna reservó 2.\n\nUno\nDos\n\nAbrir mi panel: https://vecired.com.ar/panel?a=1&b=2');
+  expect(textoSimple(plantilla(esc("<b>x</b>"), "", { texto: "Ir", url: "u" }))).toContain("<b>x</b>");
 });
 
 describe("mailInvitacion", () => {
