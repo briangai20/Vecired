@@ -14,6 +14,7 @@ import { aEncargo, COLUMNAS_ENCARGO } from "@/lib/panel/encargos-datos";
 import type { Conocido } from "@/components/gestion/form-encargo";
 import { aPresupuesto, COLUMNAS_PRESUPUESTO } from "@/lib/panel/presupuestos-datos";
 import { alcanzaPara } from "@/lib/panel/recetas";
+import { masVendidos } from "@/lib/panel/mas-vendidos";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
@@ -44,8 +45,9 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
   const ahora = new Date();
   const hoy = fechaAR(ahora);
   // Las ventas de los últimos 7 días: las de hoy se listan y todas sirven para buscar una devolución.
-  const hace7 = new Date(new Date(`${hoy}T00:00:00-03:00`).getTime() - 6 * 86_400_000).toISOString();
-  const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }, { data: conexionMP }, { data: cobrosMP }, { data: cobrosConVenta }, { data: partesMP }, { data: listas }, { data: fijos }, { data: promos }, { data: promoItems }, { data: turno }, { data: recetas }, { data: recetaItems }] = await Promise.all([
+  const inicioHoy = new Date(`${hoy}T00:00:00-03:00`).getTime();
+  const hace7 = new Date(inicioHoy - 6 * 86_400_000).toISOString();
+  const [{ data: productos }, { data: ventas }, { data: clientes }, { data: saldos }, { data: personas }, { data: conexionMP }, { data: cobrosMP }, { data: cobrosConVenta }, { data: partesMP }, { data: listas }, { data: fijos }, { data: promos }, { data: promoItems }, { data: turno }, { data: recetas }, { data: recetaItems }, { data: ventasDelMes }] = await Promise.all([
     paginado((d, h) => supabase
       .from("productos")
       .select("id, nombre, precio, stock, stock_minimo, unidad, modo, codigo, marca, grupo, medida, material, color, ubicacion, activo")
@@ -81,6 +83,18 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
     // Recetas de lo que se arma al vender: para cuántos alcanzan los ingredientes.
     usa(a, "recetas") ? paginado((d, h) => supabase.from("recetas").select("producto_id, rinde").eq("comercio_id", a.comercio.id).eq("forma", "venta").order("producto_id").range(d, h)) : nada,
     usa(a, "recetas") ? paginado((d, h) => supabase.from("receta_items").select("producto_id, insumo_id, cantidad").eq("comercio_id", a.comercio.id).order("producto_id").order("insumo_id").range(d, h)) : nada,
+    // Lo más vendido: el último mes hasta ayer, así los botones no cambian de lugar durante el día.
+    usa(a, "mas_vendidos")
+      ? supabase
+          .from("ventas")
+          .select("venta_items(producto_id)")
+          .eq("comercio_id", a.comercio.id)
+          .is("anulada_en", null)
+          .gte("creada_en", new Date(inicioHoy - 30 * 86_400_000).toISOString())
+          .lt("creada_en", new Date(inicioHoy).toISOString())
+          .order("creada_en", { ascending: false })
+          .limit(1000)
+      : nada,
   ]);
   const [abiertos, viejos, presuLeido] = await Promise.all([encargosAbiertos, encargosViejos, presuPedido]);
   const elPresu = presuLeido?.data ? aPresupuesto(presuLeido.data) : null;
@@ -154,6 +168,7 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
           conClientes={conClientes}
           conTicket={usa(a, "ticket")}
           verVendedor={esDueno}
+          masVendidos={masVendidos(ventasDelMes ?? [], new Set((productos ?? []).map((p) => p.id)))}
           redondeo={a.redondeo}
           balanza={a.balanza}
           clientes={(clientes ?? []).map((c) => ({ id: c.id, nombre: c.nombre, limite: c.limite == null ? null : Number(c.limite), saldo: saldo.get(c.id) ?? 0, telefono: c.telefono, lista: c.lista_id }))}

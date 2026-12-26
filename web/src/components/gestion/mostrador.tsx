@@ -131,6 +131,7 @@ function MostradorAdentro({
   sinDevolver = [],
   listas = [],
   promos = [],
+  masVendidos = [],
   redondeo = 0,
   balanza = [],
   pedidoInicial = null,
@@ -167,6 +168,7 @@ function MostradorAdentro({
   conPresupuestos?: boolean; // el comercio usa "Presupuestos"
   conocidos?: Conocido[]; // datos de pedidos anteriores
   prometido?: Record<number, number>; // cuánto de cada producto está en pedidos sin cobrar
+  masVendidos?: number[]; // ids de lo que más se vende (vacío: no usa la función)
   promos?: Promo[]; // promos activas (2x1, combos, descuentos): las aplica la base al registrar
 }) {
   const [busca, setBusca] = useState("");
@@ -280,6 +282,14 @@ function MostradorAdentro({
     return buscarCorrigiendo(orden, (p) => `${p.texto} ${Object.values(datos.get(p.id) ?? {}).join(" ")}`, busca);
   }, [busca, filtros, productos, datos]);
   const enLista = filtrados.slice(0, cuantos);
+  // Los botones de lo más vendido: mientras no se esté buscando ni filtrando.
+  const frecuentes =
+    busca.trim() || filtrosUsados
+      ? []
+      : masVendidos.flatMap((id) => {
+          const p = productos.find((x) => x.id === id);
+          return p ? [p] : [];
+        });
   const filtrar = <K extends keyof Filtros>(k: K, v: Filtros[K]) => {
     setFiltros((x) => ({ ...x, [k]: v }));
     setCuantos(POR_TANDA);
@@ -916,6 +926,36 @@ function MostradorAdentro({
                 Sin datos de {faltanDatos.join(", ").replace(/, ([^,]*)$/, " ni $1")}: cargalos en la ficha de cada producto (o en la planilla) y aparecen acá. La medida, el talle y el color también se leen del nombre, por ejemplo «Remera negra talle M» o «Comedero 19 x 7 cm».
               </p>
             ) : null}
+          </div>
+        ) : null}
+
+        {frecuentes.length ? (
+          <div role="group" aria-label="Lo que más vendés" className="mt-3">
+            <p className="mb-1.5 text-xs text-(--t-suave)">⚡ Lo que más vendés</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {frecuentes.map((p, i) => {
+                const lleva = enVenta(p.id);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => agregar(p)}
+                    title={p.nombre}
+                    // En el celular van seis, para no empujar tanto la lista.
+                    className={`flex min-w-0 flex-col justify-between gap-1 rounded-xl border px-3 py-2 text-left text-marino transition active:bg-naranja/15 ${i >= 6 ? "max-sm:hidden" : ""} ${lleva ? "border-naranja-vivo bg-naranja/10" : "border-marino/20 bg-white hover:bg-naranja/8"}`}
+                  >
+                    <span className="line-clamp-2 text-xs font-semibold break-words">{p.nombre}</span>
+                    <span className="flex items-center justify-between gap-2 text-sm font-black whitespace-nowrap">
+                      <span>
+                        {plata(p.precio == null ? null : precioDe(p))}
+                        {p.precio != null && vaSuelto(p.unidad) ? <span className="text-[11px] font-semibold text-marino/60">{porUnidad(p.unidad)}</span> : null}
+                      </span>
+                      {lleva ? <span className="rounded-md bg-naranja-vivo px-1.5 text-xs text-white">{textoCantidad(lleva, p.unidad)}</span> : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         ) : null}
 
