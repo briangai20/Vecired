@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { CampoAclaracion } from "@/components/campo-aclaracion";
 import { avisarNavegacion } from "@/components/barra-carga";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -54,6 +55,7 @@ function Pedido({ grupo, datos }: { grupo: CarritoComercio; datos: DatosComercio
   const router = useRouter();
   const [ya, setYa] = useState(false);
   const [retiro, setRetiro] = useState("");
+  const [nota, setNota] = useState("");
   const [error, setError] = useState("");
   const [enviando, empezar] = useTransition();
   const { comercio, items } = grupo;
@@ -74,6 +76,7 @@ function Pedido({ grupo, datos }: { grupo: CarritoComercio; datos: DatosComercio
         items.map((i) => ({ producto: i.id, cantidad: i.cantidad })),
         elegido,
         ya && puedeYa,
+        nota,
       );
       if (r.ingresar) {
         router.push(`/ingresar?siguiente=${encodeURIComponent("/carrito")}`);
@@ -184,6 +187,7 @@ function Pedido({ grupo, datos }: { grupo: CarritoComercio; datos: DatosComercio
           {!(ya && puedeYa) ? (
             <p className="text-xs text-white/75">El comercio confirma cada producto. Lo que acepte lo retirás todo junto con un solo código.</p>
           ) : null}
+          <CampoAclaracion valor={nota} alCambiar={setNota} />
           <button
             type="button"
             onClick={reservar}

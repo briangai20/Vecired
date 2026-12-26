@@ -103,7 +103,7 @@ export async function avisarReserva(reservaId: number, evento: Evento) {
     const mensajes: Record<Evento, [string, string, { texto: string; url: string }]> = {
       nueva: [
         `Nueva reserva: ${r.producto_nombre}`,
-        `<p>${cliente} reservó <b>${producto}</b> (${total}) para retirar <b>${esc(r.retiro)}</b>.</p><p>Tenés <b>2 horas de tu horario de atención</b> para aceptarla, rechazarla u ofrecer otra cosa (si llegó con el local cerrado, empiezan a contar cuando abrís). Si no, vence sola.</p>`,
+        `<p>${cliente} reservó <b>${producto}</b> (${total}) para retirar <b>${esc(r.retiro)}</b>.</p>${r.nota ? `<p>Aclaración del cliente: “${esc(r.nota)}”</p>` : ""}<p>Tenés <b>2 horas de tu horario de atención</b> para aceptarla, rechazarla u ofrecer otra cosa (si llegó con el local cerrado, empiezan a contar cuando abrís). Si no, vence sola.</p>`,
         panel,
       ],
       cancelada: [`${r.comprador?.nombre || "El cliente"} canceló una reserva`, `<p>${cliente} canceló <b>${producto}</b>. Si ya la habías aceptado, el stock volvió a tu catálogo.</p>`, panel],

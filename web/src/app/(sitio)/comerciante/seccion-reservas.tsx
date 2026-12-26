@@ -10,6 +10,7 @@ import type { Enum } from "@/lib/supabase/tipos";
 import { enlaceWhatsapp } from "@/lib/whatsapp";
 import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import { cambiarReserva, marcarNoVino, ofrecerAlternativas } from "./acciones";
+import { HistorialReservas } from "./historial-reservas";
 import { CancelarReprogramada } from "./cancelar-reprogramada";
 import { BotonesReserva, ConfirmarRetiro, EstadoReserva, ReservaEnVivo, SiEstado } from "./reserva-en-vivo";
 import { SelectorProductos } from "./selector-productos";
@@ -33,13 +34,15 @@ export async function SeccionReservas({ comercio, usuarioId, conTitulo = true }:
   await connection(); // usa la hora actual: siempre en el momento del pedido
   const supabase = await supabaseServidor();
   const ahora = new Date();
-  const [{ data: reservas }, { data: productos }, { data: avisosMensajes }] = await Promise.all([
+  const [{ data: abiertasLeidas }, { count: terminadas }, { data: productos }, { data: avisosMensajes }] = await Promise.all([
     supabase
       .from("reservas")
       .select("*, comprador:perfiles!reservas_comprador_id_fkey(nombre, telefono, foto_url), alternativas:reserva_alternativas(producto:productos(nombre)), mensajes(id, autor_id, texto, creado_en)")
       .eq("comercio_id", comercio.id)
-      .order("creada_en", { ascending: false })
-      .limit(30),
+      // Todas las que siguen en curso, sin tope: ninguna puede quedar escondida.
+      .in("estado", ["pendiente", "alternativa", "aceptada"])
+      .order("creada_en", { ascending: false }),
+    supabase.from("reservas").select("id", { count: "exact", head: true }).eq("comercio_id", comercio.id).not("estado", "in", "(pendiente,alternativa,aceptada)"),
     supabase.from("productos").select("*").eq("comercio_id", comercio.id).order("nombre"),
     // Mensajes de clientes sin leer: un aviso "Mensaje de…" por mensaje.
     supabase.from("notificaciones").select("enlace").eq("usuario_id", usuarioId).is("leida_en", null).like("titulo", "Mensaje de %").limit(200),
@@ -52,9 +55,7 @@ export async function SeccionReservas({ comercio, usuarioId, conTitulo = true }:
     const id = Number(/#reserva-(\d+)$/.exec(a.enlace ?? "")?.[1]);
     if (id) mensajesSinLeer.set(id, (mensajesSinLeer.get(id) ?? 0) + 1);
   }
-  const enCurso = (e: string) => e === "pendiente" || e === "alternativa" || e === "aceptada";
-  const abiertas = (reservas ?? []).filter((r) => enCurso(r.estado));
-  const cerradas = (reservas ?? []).filter((r) => !enCurso(r.estado));
+  const abiertas = abiertasLeidas ?? [];
   // Las reservas del mismo pedido del carrito van juntas en una tarjeta.
   const grupos: (typeof abiertas)[] = [];
   for (const r of [...abiertas].sort((x, y) => x.id - y.id)) {
@@ -96,6 +97,7 @@ export async function SeccionReservas({ comercio, usuarioId, conTitulo = true }:
               const sinCodigo = g.find((x) => x.retiro_sin_codigo);
               const totales = g.map((x) => totalReserva(x));
               const total = totales.some((t) => t == null) ? null : totales.reduce<number>((a, t) => a + (t ?? 0), 0);
+              const nota = g.find((x) => x.nota)?.nota;
               const sinLeer = g.reduce((n, x) => n + (mensajesSinLeer.get(x.id) ?? 0), 0);
               return (
                 // Una tarjeta por pedido: si el cliente reservó varios productos con el
@@ -110,6 +112,11 @@ export async function SeccionReservas({ comercio, usuarioId, conTitulo = true }:
                     </div>
                     {r.retiro_ya ? <span className="shrink-0 rounded-full bg-naranja px-2 py-0.5 text-[11px] font-bold">⚡ Retiro ya · ya aceptada</span> : null}
                   </div>
+                  {nota ? (
+                    <p className="mt-3 rounded-xl border-l-4 border-naranja-vivo bg-naranja/10 px-3 py-2 text-sm break-words">
+                      📝 <b>Aclaración del cliente:</b> {nota}
+                    </p>
+                  ) : null}
                   <Cliente comprador={r.comprador} mensaje={mensajeReserva(r.comprador?.nombre || "", comercio, g)} />
 
                   {esPedido ? <p className="mt-3 text-xs text-(--t-suave)">Aceptá lo que tenés y rechazá o reemplazá lo que no. Con un solo código retira todo lo aceptado.</p> : null}
@@ -208,21 +215,7 @@ export async function SeccionReservas({ comercio, usuarioId, conTitulo = true }:
             })}
           </div>
         )}
-        {cerradas.length ? (
-          <details className="mt-4 text-sm">
-            <summary className="cursor-pointer text-(--t-suave)">Historial ({cerradas.length})</summary>
-            <ul className="mt-2 divide-y divide-(--t-borde)">
-              {cerradas.map((r) => (
-                <li key={r.id} className="flex justify-between gap-3 py-2">
-                  <span>
-                    {r.producto_nombre} × {r.cantidad} · {r.comprador?.nombre || "Cliente"}
-                  </span>
-                  <span className="text-(--t-suave)">{ESTADOS[r.estado]}</span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        ) : null}
+        {terminadas ? <HistorialReservas comercio={comercio.id} cuantas={terminadas} etiquetas={ESTADOS} /> : null}
     </>
   );
 }

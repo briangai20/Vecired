@@ -15,6 +15,8 @@ import { cuitValido, soloDigitos } from "@/lib/cuit";
 import { errorWhatsapp, numeroWhatsapp } from "@/lib/whatsapp";
 import { usuarioInstagram } from "@/lib/instagram";
 import { MEDIOS_PARA_ELEGIR } from "@/lib/panel/gestion";
+import { totalReserva } from "@/lib/formato";
+import { MAX_HISTORIAL, type ReservaVieja } from "@/lib/panel/historial-reservas";
 import { mensajeCodigo } from "@/lib/panel/codigos";
 import { usaFuncion } from "@/lib/panel/modulos";
 import { ajustar, limpiarCantidad, redondear3, unidadDe, vaSuelto } from "@/lib/panel/peso";
@@ -108,6 +110,24 @@ export async function cancelarCambioNombre(comercio: number): Promise<{ error?: 
   if (error) return { error: explicarError(error, "el cambio de nombre") };
   refresh();
   return {};
+}
+
+// El historial del panel: las reservas terminadas del comercio, de la más nueva
+// a la más vieja. Qué se puede ver lo decide la base (RLS).
+export async function historialReservas(comercio: number): Promise<ReservaVieja[] | null> {
+  const supabase = await comerciante();
+  const { data, error } = await supabase
+    .from("reservas")
+    .select("id, producto_nombre, cantidad, precio_unitario, descuento, estado, creada_en, nota, comprador:perfiles!reservas_comprador_id_fkey(nombre)")
+    .eq("comercio_id", Number(comercio) || 0)
+    .not("estado", "in", "(pendiente,alternativa,aceptada)")
+    .order("creada_en", { ascending: false })
+    .limit(MAX_HISTORIAL);
+  if (error) {
+    console.error("[historial de reservas]", error.code, error.message);
+    return null;
+  }
+  return data.map((r) => ({ id: r.id, producto: r.producto_nombre, cantidad: r.cantidad, cliente: r.comprador?.nombre || "Cliente", estado: r.estado, total: totalReserva(r), creada: r.creada_en, nota: r.nota }));
 }
 
 export async function guardarComercio(_: Estado, d: FormData): Promise<Estado> {

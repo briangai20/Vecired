@@ -793,6 +793,7 @@ export type Database = {
           comprador_id: string
           creada_en: string
           motivo_comercio: string | null
+          nota: string | null
           reprogramada_en: string | null
           reprogramar_hasta: string | null
           retiro_hasta: string | null
@@ -820,6 +821,7 @@ export type Database = {
           comprador_id?: string
           creada_en?: string
           motivo_comercio?: string | null
+          nota?: string | null
           reprogramada_en?: string | null
           reprogramar_hasta?: string | null
           retiro_hasta?: string | null
@@ -847,6 +849,7 @@ export type Database = {
           comprador_id?: string
           creada_en?: string
           motivo_comercio?: string | null
+          nota?: string | null
           reprogramada_en?: string | null
           reprogramar_hasta?: string | null
           retiro_hasta?: string | null
@@ -988,7 +991,7 @@ export type Database = {
       entregar_sin_codigo: { Args: { p_reserva: number; p_motivo: string }; Returns: undefined }
       reclamar_retiro: { Args: { p_reserva: number; p_texto: string }; Returns: undefined }
       reprogramar_retiro: { Args: { p_reserva: number; p_retiro: string }; Returns: undefined }
-      reservar_pedido: { Args: { p_items: { producto: number; cantidad: number }[]; p_retiro: string; p_ya?: boolean }; Returns: number }
+      reservar_pedido: { Args: { p_items: { producto: number; cantidad: number }[]; p_retiro: string; p_ya?: boolean; p_nota?: string | null }; Returns: number }
       marcar_no_vino: { Args: { p_reserva: number }; Returns: undefined }
       usuarios_para_admin: {
         Args: never;

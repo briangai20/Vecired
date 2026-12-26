@@ -38,7 +38,8 @@ export async function reservar(_: EstadoReserva, d: FormData): Promise<EstadoRes
 
   // Precio, comercio y estado los completa la base (trigger preparar_reserva).
   // El comprador solo tiene permiso para mandar estas columnas.
-  const fila = { producto_id: productoId, cantidad, retiro, medio_pago: "local", ...(ya ? { retiro_ya: true } : {}) } as TablesInsert<"reservas">;
+  const nota = texto(d, "nota").slice(0, 200);
+  const fila = { producto_id: productoId, cantidad, retiro, medio_pago: "local", ...(ya ? { retiro_ya: true } : {}), ...(nota ? { nota } : {}) } as TablesInsert<"reservas">;
   const { data, error } = await supabase.from("reservas").insert(fila).select("id").single();
   if (error) return { error: mensaje(error) };
   after(() => avisarReserva(data.id, "nueva"));

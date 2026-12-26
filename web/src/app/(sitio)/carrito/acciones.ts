@@ -60,7 +60,7 @@ export async function datosCarrito(comercios: number[], productos: number[]): Pr
 export type ResultadoCarrito = { error?: string; ingresar?: boolean; reserva?: number };
 
 // Reserva todo lo del carrito de un comercio en un solo pedido (un código).
-export async function reservarCarrito(items: { producto: number; cantidad: number }[], retiro: string, ya: boolean): Promise<ResultadoCarrito> {
+export async function reservarCarrito(items: { producto: number; cantidad: number }[], retiro: string, ya: boolean, nota = ""): Promise<ResultadoCarrito> {
   if (!(await usuarioActual())) return { ingresar: true };
   const lista = items
     .map((i) => ({ producto: Number(i.producto), cantidad: Number(i.cantidad) }))
@@ -69,7 +69,7 @@ export async function reservarCarrito(items: { producto: number; cantidad: numbe
   if (!lista.length) return { error: "El carrito está vacío." };
   if (!ya && !retiro.trim()) return { error: "Elegí un horario de retiro." };
   const supabase = await supabaseServidor();
-  const { data: pedido, error } = await supabase.rpc("reservar_pedido", { p_items: lista, p_retiro: ya ? "" : retiro.slice(0, 80), p_ya: ya });
+  const { data: pedido, error } = await supabase.rpc("reservar_pedido", { p_items: lista, p_retiro: ya ? "" : retiro.slice(0, 80), p_ya: ya, p_nota: String(nota).trim().slice(0, 200) || null });
   if (error || pedido == null) return { error: error?.code === "P0001" ? error.message : "No pudimos hacer la reserva. Probá de nuevo en un rato." };
   const { data: primera } = await supabase.from("reservas").select("id").eq("pedido", pedido).order("id").limit(1).maybeSingle();
   if (primera) after(() => avisarReserva(primera.id, "nueva"));

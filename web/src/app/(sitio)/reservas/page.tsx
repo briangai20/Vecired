@@ -119,6 +119,7 @@ async function Reservas({ searchParams }: Pick<PageProps<"/reservas">, "searchPa
     else grupos.push([r]);
   }
   grupos.sort((a, b) => b[0].id - a[0].id);
+  const notaDe = (g: Reserva[]) => g.find((x) => x.nota)?.nota;
   // El estado de la tarjeta: lo más importante para el cliente.
   const estadoDe = (g: Reserva[]): Estado =>
     g.some((x) => x.estado === "alternativa")
@@ -187,6 +188,12 @@ async function Reservas({ searchParams }: Pick<PageProps<"/reservas">, "searchPa
             </li>
           ))}
         </ul>
+
+        {notaDe(g) ? (
+          <p className="mt-3 text-xs break-words text-white/80">
+            📝 <b>Tu aclaración:</b> {notaDe(g)}
+          </p>
+        ) : null}
 
         {/* Retiro y total */}
         <div className="mt-3 flex items-end justify-between gap-3 border-t border-white/15 pt-3 text-xs">

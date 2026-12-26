@@ -32,7 +32,7 @@ export default function PaginaPrivacidad() {
             los cargás, tu teléfono y tu foto de perfil.
           </li>
           <li>
-            <strong>Reservas:</strong> qué producto reservaste, cantidad, precio, comercio, horario de retiro elegido y en qué
+            <strong>Reservas:</strong> qué producto reservaste, cantidad, precio, comercio, horario de retiro elegido, la aclaración que dejes y en qué
             estado está la reserva.
           </li>
           <li>

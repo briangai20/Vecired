@@ -4,6 +4,7 @@ import { startTransition, useActionState, useState } from "react";
 import { plata } from "@/lib/formato";
 import { mejorPromo, nombrePromo, type PromoOferta } from "@/lib/promos";
 import { reservar, type EstadoReserva } from "@/app/(sitio)/reservas/acciones";
+import { CampoAclaracion } from "@/components/campo-aclaracion";
 import { useListo } from "@/components/use-listo";
 
 type Props = {
@@ -88,6 +89,7 @@ export function FormReserva({ productoId, maximo, franjas, textoBoton, precio, p
           </label>
         )}
       </div>
+      <CampoAclaracion />
       {total != null ? (
         <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 rounded-xl border-l-4 border-naranja-vivo bg-naranja/15 px-3 py-2">
           <span className="text-sm">
