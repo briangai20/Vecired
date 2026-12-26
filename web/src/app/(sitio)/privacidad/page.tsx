@@ -41,7 +41,7 @@ export default function PaginaPrivacidad() {
           <li>
             <strong>Mensajes, preguntas y favoritos:</strong> los mensajes que intercambiás con un comercio dentro de una reserva,
             las preguntas que hacés en un producto (se publican sin tu nombre) y los productos y comercios que guardás en
-            favoritos.
+            favoritos (con el precio que tenía el producto, para avisarte si baja).
           </li>
           <li>
             <strong>Productos que esperás:</strong> si tocás “Avisame cuando haya”, guardamos qué producto esperás para avisarte

@@ -41,6 +41,7 @@ export const MODULOS: Modulo[] = [
   { id: "maximo", nombre: "Stock máximo", detalle: "Un tope por producto en Qué reponer, para no comprar de más. Se usa junto con Compras y qué reponer.", icono: "alerta", secciones: [], rubros: ["almacen", "mascotas"], desde: "2026-12-23T15:28:00-03:00" },
   { id: "revision", nombre: "Aviso para revisar el stock", detalle: "Te avisa antes de que un producto figure \"Stock sin confirmar\", para decir si sigue igual o cuánto queda.", icono: "tilde", secciones: [], rubros: TODOS },
   { id: "espera", nombre: "Avisame cuando haya", detalle: "En lo que tenés agotado, el cliente se anota y le avisamos cuando lo repongas. Vos ves cuántos lo esperan.", icono: "gente", secciones: [], rubros: TODOS },
+  { id: "baja_precio", nombre: "Avisar cuando bajás un precio", detalle: "Al que guardó un producto tuyo con el corazón le avisamos si baja un 5% o más. Sale una vez por día, a las 10.", icono: "plata", secciones: [], rubros: TODOS },
   { id: "vencimientos", nombre: "Vencimientos", detalle: "Aviso de lo que está por vencer, para venderlo antes.", icono: "calendario", secciones: ["vencimientos"], rubros: ["almacen", "mascotas"] },
   { id: "perdidas", nombre: "Roturas y pérdidas", detalle: "Lo que se rompe, falta o se usa en el local, y cuánta plata es.", icono: "alerta", secciones: ["perdidas"], rubros: ["almacen", "mascotas"] },
   { id: "tareas", nombre: "Tareas del día", detalle: "Una lista para el equipo, con quién hizo cada cosa.", icono: "tilde", secciones: ["tareas"], rubros: [] },

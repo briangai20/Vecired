@@ -141,7 +141,7 @@ export type Database = {
         ]
       }
       favoritos: {
-        Row: { comercio_id: number | null; creado_en: string; id: number; producto_id: number | null; usuario_id: string }
+        Row: { comercio_id: number | null; creado_en: string; id: number; precio_avisado_en: string | null; precio_ref: number | null; producto_id: number | null; usuario_id: string }
         Insert: { comercio_id?: number | null; creado_en?: string; id?: never; producto_id?: number | null; usuario_id?: string }
         Update: { comercio_id?: number | null; creado_en?: string; id?: never; producto_id?: number | null; usuario_id?: string }
         Relationships: [
