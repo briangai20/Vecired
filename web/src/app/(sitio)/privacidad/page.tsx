@@ -71,6 +71,11 @@ export default function PaginaPrivacidad() {
             guardamos en tu cuenta. Podés buscar por zona sin compartirla.
           </li>
           <li>
+            <strong>Tu voz:</strong> solo si tocás el micrófono para buscar hablando. La convierte en texto tu navegador o su
+            proveedor (por ejemplo, Google, Microsoft o Apple), según sus propias políticas. VeciRed no recibe ni guarda el audio: solo usa el
+            texto para buscar, igual que si lo escribieras.
+          </li>
+          <li>
             <strong>Visitas:</strong> contamos cuántas veces se ve cada comercio y producto, sin registrar quién lo vio, para
             mostrarle estadísticas al comercio.
           </li>

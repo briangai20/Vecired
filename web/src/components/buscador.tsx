@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { avisarNavegacion } from "./barra-carga";
+import { BotonVoz } from "./boton-voz";
 import { useEffect, useId, useRef, useState } from "react";
 import { guardarBusqueda, sacarBusqueda, useBusquedas } from "@/lib/historial";
 import { iconoRubro } from "@/lib/rubros";
@@ -225,7 +226,15 @@ export function Buscador({ className = "" }: { className?: string }) {
         aria-autocomplete="list"
         aria-activedescendant={mostrar && activa >= 0 && activa < sugerencias.length ? `${lista}-${activa}` : undefined}
         autoComplete="off"
-        className="h-11 w-full rounded-xl border border-white/30 bg-white pr-12 pl-4 text-sm text-marino placeholder:text-marino/55 focus:border-white focus:ring-2 focus:ring-naranja-vivo focus:outline-none"
+        className="h-11 w-full rounded-xl border border-white/30 bg-white pr-22 pl-4 text-sm text-marino placeholder:text-marino/55 focus:border-white focus:ring-2 focus:ring-naranja-vivo focus:outline-none"
+      />
+      <BotonVoz
+        alEscuchar={(dicho) => {
+          setTexto(dicho);
+          setAbierto(false);
+        }}
+        alTerminar={irA}
+        className="absolute top-1 right-12"
       />
       <button
         type="submit"

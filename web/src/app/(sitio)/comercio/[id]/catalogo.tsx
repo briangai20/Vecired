@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { ListaConMas } from "@/components/lista-con-mas";
+import { BotonVoz } from "@/components/boton-voz";
 import { coincideExacto, conAcentos, corregir, criterioParecido, palabrasBuscadas, palabrasDe, parecido, vocabulario } from "@/lib/busqueda";
 
 export type ItemCatalogo = { clave: string; texto: string; tarjeta: ReactNode };
@@ -57,7 +58,7 @@ export function Catalogo({ comercio, items, inicial }: { comercio: string; items
 
   return (
     <>
-      <form className="mt-6" role="search" onSubmit={(e) => e.preventDefault()}>
+      <form className="relative mt-6" role="search" onSubmit={(e) => e.preventDefault()}>
         <label htmlFor="catq" className="sr-only">
           Buscar un producto en {comercio}
         </label>
@@ -69,8 +70,9 @@ export function Catalogo({ comercio, items, inicial }: { comercio: string; items
           value={q}
           onChange={(e) => cambiar(e.target.value)}
           placeholder="Buscar un producto…"
-          className="campo"
+          className="campo pr-12"
         />
+        <BotonVoz alEscuchar={cambiar} alTerminar={cambiar} className="absolute top-1/2 right-1.5 -translate-y-1/2" />
       </form>
       <p className="mt-2 text-xs text-white/80" role="status">
         {buscadas.length ? `${visibles.length} resultado${visibles.length === 1 ? "" : "s"} en este local` : `${items.length} productos en este local`}
