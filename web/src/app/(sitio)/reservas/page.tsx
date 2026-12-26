@@ -15,6 +15,7 @@ import type { Enum } from "@/lib/supabase/tipos";
 import { cancelar, elegirAlternativa, reclamarRetiro, reprogramarRetiro } from "./acciones";
 import { CancelarReserva } from "./cancelar-reserva";
 import { FormResena } from "./form-resena";
+import { Repetir } from "./repetir";
 import { BotonEnviar } from "@/components/boton-enviar";
 
 export const metadata: Metadata = { title: "Mis reservas" };
@@ -328,6 +329,15 @@ async function Reservas({ searchParams }: Pick<PageProps<"/reservas">, "searchPa
             />
             <CancelarReserva accion={cancelar} reservas={abiertas.map((x) => x.id)} esPedido={esPedido} />
           </>
+        ) : null}
+
+        {estado === "retirada" && c ? (
+          <Repetir
+            comercio={{ id: c.id, nombre: c.nombre }}
+            items={g
+              .filter((x) => x.estado === "retirada")
+              .map((x) => ({ id: x.producto_id, nombre: x.producto_nombre, cantidad: x.cantidad, foto: x.producto?.foto_url ?? null }))}
+          />
         ) : null}
 
         {retirada ? (

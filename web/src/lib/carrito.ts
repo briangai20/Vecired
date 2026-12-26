@@ -83,6 +83,19 @@ export function agregarAlCarrito(comercio: { id: number; nombre: string }, item:
   escribir(c);
 }
 
+/** Deja estos productos en el carrito con al menos esa cantidad (sin sumar de nuevo si ya estaban). */
+export function ponerEnCarrito(comercio: { id: number; nombre: string }, nuevos: ItemCarrito[]) {
+  const c = { ...leer() };
+  const items = [...(c[comercio.id]?.items ?? [])];
+  for (const n of nuevos) {
+    const i = items.findIndex((x) => x.id === n.id);
+    if (i < 0) items.push(n);
+    else items[i] = { ...n, cantidad: Math.min(Math.max(items[i].cantidad, n.cantidad), n.maximo) };
+  }
+  c[comercio.id] = { comercio, items };
+  escribir(c);
+}
+
 export function cambiarCantidad(comercioId: number, productoId: number, cantidad: number) {
   const c = { ...leer() };
   const actual = c[comercioId];
