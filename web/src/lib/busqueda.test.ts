@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arreglarRelleno, buscarCorrigiendo, coincideExacto, conAcentos, palabrasBuscadas, singular } from "./busqueda";
+import { arreglarRelleno, buscarCorrigiendo, coincideExacto, conAcentos, grafias, palabrasBuscadas, singular } from "./busqueda";
 
 describe("singular", () => {
   it("saca el plural", () => {
@@ -87,5 +87,25 @@ describe("la corrección sale con ñ y acentos", () => {
   it("o como los puso quien busca, sin inventar", () => {
     expect(conAcentos("guante bano", ["guamte baño"])).toBe("guante baño");
     expect(conAcentos("martillo", ["Martillo"])).toBe("martillo");
+  });
+});
+
+describe("palabras escritas como suenan", () => {
+  const lista = ["Collar de cuero", "Cepillo doble", "Hueso con soga", "Llave de luz", "Jabón", "Shampoo", "Correa extensible", "Caja 4x40"];
+  const buscar = (q: string) => buscarCorrigiendo(lista, (x) => x, q);
+  it("las entiende y las corrige", () => {
+    const casos = { kolar: "collar", sepiyo: "cepillo", uezo: "hueso", yave: "llave", gavon: "jabón", champu: "shampoo", korea: "correa", lus: "luz" };
+    for (const [mal, bien] of Object.entries(casos)) expect([mal, buscar(mal).corregida]).toEqual([mal, bien]);
+  });
+  it("no mezcla palabras distintas ni toca los números", () => {
+    for (const q of ["mesa", "silla", "perro", "vaso", "heladera", "zapato", "tijera"]) expect([q, buscar(q).lista]).toEqual([q, []]);
+    expect(buscar("kaja 4x50").lista).toEqual([]);
+    expect(buscar("kaja 4x40").lista).toEqual(["Caja 4x40"]);
+  });
+  it("arma las otras formas de escribir para la base", () => {
+    expect(grafias("uezo")).toContain("hueso");
+    expect(grafias("sepiyo")).toContain("cepillo");
+    expect(grafias("kolar")).toContain("collar");
+    expect(grafias("4x40")).toEqual(["4x40"]);
   });
 });

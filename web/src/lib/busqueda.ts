@@ -54,14 +54,67 @@ export function distancia(a: string, b: string) {
   return d[a.length][b.length];
 }
 
+// Cómo suena una palabra (ya normalizada) acá: "kaja" y "caja", "sepiyo" y
+// "cepillo", "bela" y "vela" o "ueco" y "hueco" suenan igual.
+const sonidos = new Map<string, string>();
+export function sonido(w: string) {
+  let s = sonidos.get(w);
+  if (s !== undefined) return s;
+  s = w
+    .replace(/ph/g, "f")
+    .replace(/[cs]h/g, "X")
+    .replace(/h/g, "")
+    .replace(/qu(?=[ei])|q/g, "k")
+    .replace(/c(?=[ei])|z/g, "s")
+    .replace(/c/g, "k")
+    .replace(/g(?=[ei])/g, "j")
+    .replace(/gu(?=[ei])/g, "g")
+    .replace(/v/g, "b")
+    .replace(/n(?=[pb])/g, "m")
+    .replace(/ll/g, "y")
+    .replace(/([a-zA-Z])\1+/g, "$1");
+  if (sonidos.size > 20_000) sonidos.clear();
+  sonidos.set(w, s);
+  return s;
+}
+
+// ¿Suenan igual (0), casi igual (1, solo en palabras largas) o distinto (null)?
+function suenaComo(buscada: string, palabra: string) {
+  if (buscada.length < 3 || /\d/.test(buscada) || /\d/.test(palabra)) return null;
+  const a = sonido(buscada);
+  const b = sonido(palabra);
+  if (a === b || a === sonido(singular(palabra))) return 0;
+  return a.length >= 5 && b.length >= 5 && Math.abs(a.length - b.length) <= 1 && distancia(a, b) <= 1 ? 1 : null;
+}
+
+/**
+ * Otras formas de escribir una palabra que suenan parecido ("uezo" → "hueso",
+ * "huezo"…), para pedirle a la base, que compara letras y no sonidos.
+ */
+export function grafias(palabra: string) {
+  const w = normalizar(palabra);
+  if (w.length < 3 || /[\d ]/.test(w)) return [w];
+  let formas = [w.replace(/k(?=[ei])/g, "qu").replace(/k/g, "c").replace(/n(?=[pbv])/g, "m"), w];
+  const sumar = (...cambios: ((x: string) => string)[]) => (formas = [...new Set(formas.flatMap((x) => [x, ...cambios.map((c) => c(x))]))]);
+  const conS = (x: string) => x.replace(/c(?=[ei])|z/g, "s");
+  sumar(conS, (x) => conS(x).replace(/s(?=[ei])/g, "c"), (x) => conS(x).replace(/s/g, "z"));
+  sumar((x) => x.replace(/[bv]/g, (l) => (l === "b" ? "v" : "b")));
+  sumar((x) => (x.includes("ll") ? x.replace(/ll/g, "y") : x.replace(/y(?=[aeiou])/g, "ll")));
+  sumar((x) => x.replace(/([aeiou])l(?=[aeiou])/, "$1ll")); // "kolar" → "collar"
+  sumar((x) => (/g[ei]/.test(x) ? x.replace(/g(?=[ei])/g, "j") : x.replace(/j(?=[ei])/g, "g")));
+  sumar((x) => (x.startsWith("h") ? x.slice(1) : /^[aeiou]/.test(x) ? `h${x}` : x));
+  return formas.slice(0, 48);
+}
+
 // ¿La palabra buscada es (casi) esta palabra del producto? También vale si la
 // está escribiendo a medias ("tornil" → "tornillo"), con o sin error.
 function seParece(buscada: string, palabra: string) {
-  if (palabra.includes(buscada)) return true;
+  if (palabra.includes(buscada) || suenaComo(buscada, palabra) !== null) return true;
   const tol = tolerancia(buscada.length);
   if (!tol) return false;
   if (Math.abs(palabra.length - buscada.length) <= tol && distancia(buscada, palabra) <= tol) return true;
-  return buscada.length >= 5 && palabra.length > buscada.length && distancia(buscada, palabra.slice(0, buscada.length)) <= 1;
+  if (buscada.length < 5 || palabra.length <= buscada.length) return false;
+  return distancia(buscada, palabra.slice(0, buscada.length)) <= 1 || sonido(palabra).startsWith(sonido(buscada));
 }
 
 /** Cada palabra buscada aparece tal cual en el texto. */
@@ -148,9 +201,11 @@ export function corregir(texto: string, vocab: Map<string, number>) {
     let mejorD = Infinity;
     let mejorN = 0;
     for (const [v, n] of vocab) {
-      if (Math.abs(v.length - w.length) > tol) continue;
-      const d = distancia(w, v);
-      if (d <= tol && (d < mejorD || (d === mejorD && n > mejorN))) {
+      // Lo que suena igual ("kaja", "caja") gana a lo que tiene una letra distinta.
+      const suena = suenaComo(w, v);
+      const letras = Math.abs(v.length - w.length) > tol ? Infinity : distancia(w, v);
+      const d = suena === 0 ? 0.5 : letras <= tol ? letras : suena === 1 ? 2 : Infinity;
+      if (d < Infinity && (d < mejorD || (d === mejorD && n > mejorN))) {
         mejor = v;
         mejorD = d;
         mejorN = n;

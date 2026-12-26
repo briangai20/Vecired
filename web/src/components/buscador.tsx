@@ -5,7 +5,7 @@ import { avisarNavegacion } from "./barra-carga";
 import { useEffect, useId, useRef, useState } from "react";
 import { guardarBusqueda, sacarBusqueda, useBusquedas } from "@/lib/historial";
 import { iconoRubro } from "@/lib/rubros";
-import { arreglarRelleno, conAcentos, normalizar } from "@/lib/busqueda";
+import { arreglarRelleno, conAcentos, corregir, criterioParecido, grafias, normalizar, palabrasBuscadas, palabrasDe, vocabulario } from "@/lib/busqueda";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 
 type Sugerencia =
@@ -66,8 +66,29 @@ export function Buscador({ className = "" }: { className?: string }) {
       // propone lo corregido ("collar") y sus productos.
       let correccion: string | null = null;
       if (t.length >= 3 && (productos?.length ?? 0) + (comercios?.length ?? 0) < 2) {
-        const { data } = await db.rpc("corregir_busqueda", { p_texto: t });
+        // Primero, lo que está escrito como suena ("uezo", "sepiyo"): se buscan las
+        // otras formas de escribir cada palabra (sin un "para" o "con" mal escrito).
+        const buscadas = palabrasBuscadas((t.includes(" ") && arreglarRelleno(t)) || t);
+        const porSonido = async () => {
+          if (productos?.length || !buscadas.length || buscadas.length > 5) return null;
+          let consulta = db.from("productos").select("nombre, comercio:comercios!inner(aprobado)").eq("activo", true).eq("comercio.aprobado", true);
+          for (const b of buscadas) consulta = consulta.or(grafias(b).map((g) => `nombre.ilike.%${g.replace(/[aeioun]/g, "_")}%`).join(","));
+          const { data: sueltos } = await consulta.limit(80);
+          const palabras = (sueltos ?? []).map((p) => palabrasDe(p.nombre));
+          const criterio = criterioParecido(palabras, buscadas);
+          const lista = criterio ? sueltos!.filter((_, i) => criterio.pasa(palabras[i])) : [];
+          if (!lista.length) return null;
+          const nombres = lista.map((p) => p.nombre);
+          const texto = corregir(t, vocabulario(nombres));
+          return texto ? { texto: conAcentos(texto, [t, ...nombres]), lista } : null;
+        };
+        const [{ data: deLaBase }, sonido] = await Promise.all([db.rpc("corregir_busqueda", { p_texto: t }), porSonido()]);
         if (!vigente) return;
+        const data = sonido ? null : deLaBase;
+        if (sonido) {
+          correccion = sonido.texto;
+          productos = sonido.lista;
+        }
         // La corrección viene sin ñ ni acentos: se busca con comodines en esas
         // letras, y se muestra como está escrita en los productos.
         const conCorreccion = async (c: string) => {

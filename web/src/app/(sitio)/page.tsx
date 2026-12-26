@@ -20,7 +20,7 @@ import { ComercioAlInstante } from "@/components/comercio-al-instante";
 import { CarruselOfertas } from "@/components/carrusel-ofertas";
 import { TarjetaOferta } from "@/components/tarjeta-oferta";
 import { ofertasVigentes, preciosDeOferta } from "@/lib/ofertas";
-import { coincideAprox, coincideExacto, conAcentos, corregir, criterioParecido, palabrasBuscadas, palabrasDe, parecido, vocabulario } from "@/lib/busqueda";
+import { coincideAprox, coincideExacto, conAcentos, corregir, criterioParecido, grafias, palabrasBuscadas, palabrasDe, parecido, vocabulario } from "@/lib/busqueda";
 import { COOKIE_UBICACION, leerUbicacion, type Ubicacion } from "@/lib/ubicacion";
 
 type Params = PageProps<"/">["searchParams"];
@@ -379,9 +379,10 @@ async function Resultados({ searchParams }: { searchParams: Params }) {
   if (f.q && !comercios.length && buscadas.length) {
     const cerca = (await cercanos()).data ?? [];
     // La base devuelve los productos que más se parecen (no todos los de la zona).
+    // Compara letras: se le pasan también las formas que suenan igual ("uezo", "hueso").
     const idsCerca = cerca.map((c) => c.id);
     let { data: deCerca } = idsCerca.length
-      ? await db.rpc("buscar_productos", { p_comercios: idsCerca, p_palabras: buscadas, p_aprox: true, p_limite: 400 })
+      ? await db.rpc("buscar_productos", { p_comercios: idsCerca, p_palabras: [...new Set(buscadas.flatMap((b) => [b, ...grafias(b).slice(0, 16)]))], p_aprox: true, p_limite: 400 })
       : { data: [] };
     // Comercios que se parecen por nombre o rubro: todo su catálogo.
     const porNombre = cerca.filter((c) => coincideAprox(palabrasDe(`${c.nombre} ${c.rubro}`), buscadas)).map((c) => c.id);
