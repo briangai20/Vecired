@@ -20,6 +20,7 @@ import { supabasePublico } from "@/lib/supabase/publico";
 import { SITIO, vistaPrevia } from "@/lib/sitio";
 import { enlaceWhatsapp } from "@/lib/whatsapp";
 import type { Tabla } from "@/lib/supabase/tipos";
+import { leerOrden } from "@/lib/orden-catalogo";
 import { Catalogo, type ItemCatalogo } from "./catalogo";
 
 type Props = PageProps<"/comercio/[id]">;
@@ -87,6 +88,9 @@ async function Comercio({ params, searchParams }: Pick<Props, "params" | "search
   const items: ItemCatalogo[] = [...grupos].map(([clave, lista]) => ({
     clave,
     texto: lista.flatMap((p) => [p.nombre, p.descripcion, p.marca, p.grupo]).filter(Boolean).join(" "),
+    // En un grupo de variantes, el precio es el "Desde" que muestra la tarjeta.
+    precio: lista.reduce<number | null>((m, p) => (p.precio == null ? m : m == null ? p.precio : Math.min(m, p.precio)), null),
+    hay: lista.some((p) => disponibilidad(p, ahora).sePuede),
     tarjeta: lista.length > 1 ? <TarjetaGrupo lista={lista} /> : <TarjetaProducto p={lista[0]} ahora={ahora} />,
   }));
 
@@ -166,7 +170,7 @@ async function Comercio({ params, searchParams }: Pick<Props, "params" | "search
         </div>
       ) : null}
 
-      <Catalogo comercio={c.nombre} items={items} inicial={q} />
+      <Catalogo comercio={c.nombre} items={items} inicial={q} ordenInicial={leerOrden(sp.orden)} stockInicial={sp.stock === "1"} />
 
       {resenas?.length ? (
         <section id="resenas" className="mt-10 scroll-mt-24">
