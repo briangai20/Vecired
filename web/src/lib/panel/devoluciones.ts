@@ -3,7 +3,7 @@
 // probarlas (devoluciones.test.ts).
 
 import { plataExacta } from "@/lib/formato";
-import { cantidadDe, redondear3, vaSuelto } from "./peso";
+import { cantidadDe, importe, redondear3, vaSuelto } from "./peso";
 
 type ItemVendido = { id: number; cantidad: number; precio_unitario: number | string; unidad?: string };
 type ItemDevuelto = { venta_item_id: number; cantidad: number };
@@ -23,6 +23,12 @@ export function totalADevolver(items: ItemVendido[], elegidos: Record<number, nu
     t += n * Number(i.precio_unitario);
   }
   return Math.round(t * 100) / 100;
+}
+
+// Un cambio: cuánto sale lo que se lleva y la diferencia (positiva: la paga el cliente).
+export function cuentaCambio(devuelto: number, nuevos: { precio: number; cantidad: number }[]) {
+  const nuevo = Math.round(nuevos.reduce((t, n) => t + importe(Number.isFinite(n.precio) ? n.precio : 0, n.cantidad), 0) * 100) / 100;
+  return { nuevo, diferencia: Math.round((nuevo - devuelto) * 100) / 100 };
 }
 
 // Cómo se devuelve la plata. Lo fiado vuelve siempre a la cuenta del cliente;

@@ -139,6 +139,7 @@ function MostradorAdentro({
   masVendidos = [],
   conEspera = false,
   conDosMedios = false,
+  conCambios = false,
   redondeo = 0,
   balanza = [],
   pedidoInicial = null,
@@ -176,6 +177,7 @@ function MostradorAdentro({
   conocidos?: Conocido[]; // datos de pedidos anteriores
   prometido?: Record<number, number>; // cuánto de cada producto está en pedidos sin cobrar
   masVendidos?: number[]; // ids de lo que más se vende (vacío: no usa la función)
+  conCambios?: boolean; // cambiar un producto por otro en un paso (Mi gestión)
   conDosMedios?: boolean; // puede cobrar una parte con cada medio (Mi gestión)
   conEspera?: boolean; // puede dejar una venta en espera (Mi gestión)
   promos?: Promo[]; // promos activas (2x1, combos, descuentos): las aplica la base al registrar
@@ -184,7 +186,7 @@ function MostradorAdentro({
   const [filtros, setFiltros] = useState<Filtros>(SIN_FILTROS);
   const [verFiltros, setVerFiltros] = useState(false);
   const [cuantos, setCuantos] = useState(POR_TANDA);
-  const [devolver, setDevolver] = useState(false);
+  const [devolver, setDevolver] = useState<false | "devolver" | "cambiar">(false);
   const [verHoy, setVerHoy] = useState(8);
   // Lo que el comercio no cobra porque no tiene cambio (queda anotado y lo descuenta la caja).
   const [absorbido, setAbsorbido] = useState("");
@@ -862,15 +864,26 @@ function MostradorAdentro({
           <label className="block text-xs text-(--t-suave)" htmlFor="buscar-mostrador">
             Tocá un producto para sumarlo, buscalo o leé el código de barras
           </label>
+          <span className="flex flex-wrap gap-2">
+          {conCambios ? (
+            <button
+              type="button"
+              onClick={() => setDevolver(devolver === "cambiar" ? false : "cambiar")}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${devolver === "cambiar" ? "border-[#c92a2a] bg-[#c92a2a]/10 text-[#a61e1e]" : "border-(--t-borde) hover:bg-(--t-capa-2)"}`}
+            >
+              ⇄ Cambio de un producto
+            </button>
+          ) : null}
           <button
             type="button"
-            onClick={() => setDevolver(!devolver)}
-            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${devolver ? "border-[#c92a2a] bg-[#c92a2a]/10 text-[#a61e1e]" : "border-(--t-borde) hover:bg-(--t-capa-2)"}`}
+            onClick={() => setDevolver(devolver === "devolver" ? false : "devolver")}
+            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${devolver === "devolver" ? "border-[#c92a2a] bg-[#c92a2a]/10 text-[#a61e1e]" : "border-(--t-borde) hover:bg-(--t-capa-2)"}`}
           >
             ↩ Devolución de un producto
           </button>
+          </span>
         </div>
-        {devolver ? <BuscarParaDevolver ventas={ventasHoy} alCerrar={() => setDevolver(false)} /> : null}
+        {devolver ? <BuscarParaDevolver cambio={devolver === "cambiar"} ventas={ventasHoy} alCerrar={() => setDevolver(false)} /> : null}
         {/* En el celular el buscador va solo en su fila (entra el texto de ayuda entero); Filtros y Cámara, debajo. */}
         <div className="mt-1 flex flex-wrap gap-2 sm:flex-nowrap">
           <ConVoz className="min-w-0 basis-full sm:flex-1 sm:basis-auto">
@@ -1566,6 +1579,11 @@ function MostradorAdentro({
                           <Link href={`/panel/comprobante/${v.numero}?devolver=1`} className="text-(--t-suave) underline hover:text-(--t-texto)">
                             Devolver
                           </Link>
+                          {conCambios ? (
+                            <Link href={`/panel/comprobante/${v.numero}?cambiar=1`} className="text-(--t-suave) underline hover:text-(--t-texto)">
+                              Cambiar
+                            </Link>
+                          ) : null}
                           {v.devuelto ? null : (
                             <button
                               type="button"
@@ -1724,7 +1742,7 @@ function Comprobante({ ultima, comercio, conFactura, alImprimir }: { ultima: Ult
 // cliente, de los últimos días) y se abre su comprobante para elegir qué
 // devuelven. Ahí vuelve el stock, sale la plata de la caja (o baja lo que
 // debe el cliente) y queda todo registrado.
-function BuscarParaDevolver({ ventas, alCerrar }: { ventas: VentaHoy[]; alCerrar: () => void }) {
+function BuscarParaDevolver({ ventas, cambio, alCerrar }: { ventas: VentaHoy[]; cambio: boolean; alCerrar: () => void }) {
   const router = useRouter();
   const [busca, setBusca] = useState("");
   const [numero, setNumero] = useState("");
@@ -1738,8 +1756,8 @@ function BuscarParaDevolver({ ventas, alCerrar }: { ventas: VentaHoy[]; alCerrar
     <div className="mt-2 rounded-2xl border border-[#c92a2a]/30 bg-[#c92a2a]/5 p-3 text-sm">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="font-bold">Devolución de un producto</p>
-          <p className="text-xs text-(--t-suave)">Buscá la venta. Al devolver, el producto vuelve al stock (si está sano), la plata sale de la caja y queda todo registrado.</p>
+          <p className="font-bold">{cambio ? "Cambio de un producto" : "Devolución de un producto"}</p>
+          <p className="text-xs text-(--t-suave)">{cambio ? "Buscá la venta del producto que trae. Después elegís qué se lleva, y solo se cobra o se devuelve la diferencia." : "Buscá la venta. Al devolver, el producto vuelve al stock (si está sano), la plata sale de la caja y queda todo registrado."}</p>
         </div>
         <button type="button" onClick={alCerrar} aria-label="Cerrar" className="grid h-7 w-7 shrink-0 place-items-center rounded-lg hover:bg-(--t-capa-2)">
           ✕
@@ -1753,7 +1771,7 @@ function BuscarParaDevolver({ ventas, alCerrar }: { ventas: VentaHoy[]; alCerrar
           className="flex gap-1.5"
           onSubmit={(e) => {
             e.preventDefault();
-            if (Number(numero) > 0) router.push(`/panel/comprobante/${Number(numero)}?devolver=1`);
+            if (Number(numero) > 0) router.push(`/panel/comprobante/${Number(numero)}?${cambio ? "cambiar" : "devolver"}=1`);
           }}
         >
           <input value={numero} onChange={(e) => setNumero(e.target.value.replace(/\D/g, "").slice(0, 7))} inputMode="numeric" placeholder="N.º de venta" aria-label="Número de venta" className="campo w-28 py-1.5" />
@@ -1765,7 +1783,7 @@ function BuscarParaDevolver({ ventas, alCerrar }: { ventas: VentaHoy[]; alCerrar
         <ul className="mt-2 divide-y divide-(--t-borde) rounded-xl bg-white">
           {lista.slice(0, cuantas).map((v) => (
             <li key={v.id}>
-              <Link href={`/panel/comprobante/${v.numero}?devolver=1`} className="flex items-center gap-2 px-3 py-2 text-xs hover:bg-(--t-capa-2)">
+              <Link href={`/panel/comprobante/${v.numero}?${cambio ? "cambiar" : "devolver"}=1`} className="flex items-center gap-2 px-3 py-2 text-xs hover:bg-(--t-capa-2)">
                 <span className="min-w-0 flex-1">
                   <span className="font-semibold">
                     N.º {String(v.numero).padStart(5, "0")} · {v.hoy === false && v.fecha ? `${v.fecha.slice(8)}/${v.fecha.slice(5, 7)} ` : ""}
@@ -1777,7 +1795,7 @@ function BuscarParaDevolver({ ventas, alCerrar }: { ventas: VentaHoy[]; alCerrar
                   </span>
                 </span>
                 <span className="font-bold">{plataExacta(v.total)}</span>
-                <span className="rounded-lg bg-[#c92a2a] px-2 py-1 font-semibold text-white">Devolver</span>
+                <span className="rounded-lg bg-[#c92a2a] px-2 py-1 font-semibold text-white">{cambio ? "Cambiar" : "Devolver"}</span>
               </Link>
             </li>
           ))}

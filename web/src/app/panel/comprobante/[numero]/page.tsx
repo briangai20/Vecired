@@ -17,34 +17,36 @@ import { Devolver } from "./devolver";
 import { FacturaDeVenta } from "./facturar";
 import { BotonImprimir, BotonTicket } from "./imprimir";
 import type { DatosTicket } from "@/lib/panel/ticket";
-import { porUnidad, sumarCantidades, textoCantidad, vaSuelto } from "@/lib/panel/peso";
+import { cantidadDe, porUnidad, sumarCantidades, textoCantidad, vaSuelto } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Comprobante" };
 
 // Comprobante de una venta del mostrador, para imprimir o guardar en PDF.
 // No es factura: lo dice abajo. Abajo del ticket, las devoluciones de esa
 // venta y (a quien puede) el formulario para devolver productos.
-export default async function PaginaComprobante({ params, searchParams }: { params: Promise<{ numero: string }>; searchParams: Promise<{ imprimir?: string; devolver?: string; facturar?: string }> }) {
+export default async function PaginaComprobante({ params, searchParams }: { params: Promise<{ numero: string }>; searchParams: Promise<{ imprimir?: string; devolver?: string; cambiar?: string; facturar?: string }> }) {
   const r = await accesoPanel();
   if ("falta" in r) redirect("/panel");
   const a = r.acceso;
   const estado = estadoSeccion(a, SECCIONES.find((s) => s.id === "mostrador")!);
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
-  const [{ numero: numTxt }, { imprimir, devolver, facturar }] = await Promise.all([params, searchParams]);
+  const [{ numero: numTxt }, { imprimir, devolver, cambiar, facturar }] = await Promise.all([params, searchParams]);
   const numero = Number(numTxt);
   if (!Number.isInteger(numero) || numero < 1) notFound();
   const supabase = await supabaseServidor();
   const { data: v } = await supabase
     .from("ventas")
-    .select("id, numero, total, descuento, absorbido, medio_pago, medio2, monto2, creada_en, anulada_en, cliente:clientes(nombre, telefono), venta_items(id, producto_id, nombre, cantidad, unidad, precio_unitario, descuento, promo), devoluciones(id, total, medio_pago, motivo, creada_en, mp_estado, devolucion_items(id, venta_item_id, nombre, cantidad, unidad, precio_unitario, al_stock))")
+    .select("id, numero, total, descuento, absorbido, medio_pago, medio2, monto2, creada_en, anulada_en, cliente:clientes(nombre, telefono), venta_items(id, producto_id, nombre, cantidad, unidad, precio_unitario, descuento, promo), devoluciones(id, total, medio_pago, motivo, creada_en, mp_estado, venta_cambio, devolucion_items(id, venta_item_id, nombre, cantidad, unidad, precio_unitario, al_stock))")
     .eq("comercio_id", a.comercio.id)
     .eq("numero", numero)
     .maybeSingle();
   if (!v) notFound();
-  const [{ data: facturas }, { data: datosARCA }, { data: cobrosMP }] = await Promise.all([
+  const [{ data: facturas }, { data: datosARCA }, { data: cobrosMP }, { data: cambioDe }] = await Promise.all([
     supabase.from("facturas").select("id, tipo, punto_venta, numero, estado, total, error, devolucion_id").eq("venta_id", v.id).order("id"),
     supabase.from("arca_datos").select("probada_en, entorno").eq("comercio_id", a.comercio.id).maybeSingle(),
     supabase.from("mp_cobros").select("id").eq("venta_id", v.id).eq("estado", "pagado").limit(1),
+    // Si esta venta es el cambio de otra: qué trajo y cuánto valía.
+    supabase.from("devoluciones").select("total, venta:ventas(numero), devolucion_items(id, nombre, cantidad, unidad)").eq("comercio_id", a.comercio.id).eq("venta_cambio", v.id).maybeSingle(),
   ]);
   const conf = configARCA();
   const arcaLista = !!conf && !!datosARCA?.probada_en && datosARCA.entorno === conf.entorno;
@@ -64,6 +66,8 @@ export default async function PaginaComprobante({ params, searchParams }: { para
   const quedan = quedanPorDevolver(items, devoluciones.flatMap((d) => d.devolucion_items));
   const absorbido = Number(v.absorbido ?? 0); // redondeo en efectivo o falta de cambio: no se cobró
   const puedeDevolver = !v.anulada_en && [...quedan.values()].some((n) => n > 0);
+  const cambio = cambioDe?.venta ? { numero: cambioDe.venta.numero, entrego: Number(cambioDe.total) } : null;
+  const diferencia = cambio ? Math.round((Number(v.total) - absorbido - cambio.entrego) * 100) / 100 : 0;
   const fechaCorta = (f: string) => new Date(f).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const ticket: DatosTicket = {
     comercio: c.nombre,
@@ -79,6 +83,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
     pagos: v.medio2 ? partesPago(v) : undefined,
     cliente: v.cliente?.nombre ?? null,
     devuelto,
+    cambio,
     anulada: !!v.anulada_en,
   };
 
@@ -167,13 +172,28 @@ export default async function PaginaComprobante({ params, searchParams }: { para
             <span className="text-lg font-black">Total {plataExacta(Number(v.total))}</span>
           </div>
           {Number(v.descuento) > 0 ? <p className="text-right text-xs">Ahorró {plataExacta(Number(v.descuento))} con promos</p> : null}
-          {absorbido ? (
+          {cambio ? (
+            <div className="mt-1 rounded-lg bg-marino/5 px-2.5 py-1.5 text-xs">
+              <p className="font-bold">
+                Cambio de la venta{" "}
+                <Link href={`/panel/comprobante/${cambio.numero}`} className="underline">
+                  N.º {String(cambio.numero).padStart(5, "0")}
+                </Link>
+              </p>
+              <div className="flex justify-between gap-2">
+                <span>Entregó {(cambioDe?.devolucion_items ?? []).map((i) => cantidadDe(i.cantidad, i.unidad, i.nombre)).join(", ")}</span>
+                <span className="whitespace-nowrap">−{plataExacta(cambio.entrego)}</span>
+              </div>
+              {absorbido ? <p className="text-right">Redondeo a favor: −{plataExacta(absorbido)}</p> : null}
+              <p className="text-right font-bold">{diferencia > 0 ? `Pagó la diferencia: ${plataExacta(diferencia)}` : diferencia < 0 ? `Se le devolvió: ${plataExacta(-diferencia)}` : "Sin diferencia"}</p>
+            </div>
+          ) : absorbido ? (
             <p className="text-right text-xs">
               Redondeo a favor: −{plataExacta(absorbido)} · <b>Pagó {plataExacta(Number(v.total) - absorbido)}</b>
             </p>
           ) : null}
           <p className="mt-1 text-xs">
-            Pago: {nombrePago(v)}
+            {cambio ? (diferencia ? `Diferencia: ${nombrePago(v)}` : "No se movió plata") : `Pago: ${nombrePago(v)}`}
             {v.cliente ? ` · Cliente: ${v.cliente.nombre}` : ""}
           </p>
         </div>
@@ -184,7 +204,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
             {devoluciones.map((d) => (
               <div key={d.id} className="mt-1.5 text-xs">
                 <p className="text-marino/60">
-                  {fechaCorta(d.creada_en)} · {d.medio_pago === "cuenta" ? "a la cuenta del cliente" : d.mp_estado === "devuelta" ? "por Mercado Pago" : d.mp_estado === "pendiente" ? "por Mercado Pago (falta que salga la plata)" : d.mp_estado === "aparte" ? "por otro medio" : `en ${nombreMedio(d.medio_pago).toLowerCase()}`}
+                  {fechaCorta(d.creada_en)} · {d.venta_cambio ? "cambio por otro producto" : d.medio_pago === "cuenta" ? "a la cuenta del cliente" : d.mp_estado === "devuelta" ? "por Mercado Pago" : d.mp_estado === "pendiente" ? "por Mercado Pago (falta que salga la plata)" : d.mp_estado === "aparte" ? "por otro medio" : `en ${nombreMedio(d.medio_pago).toLowerCase()}`}
                 </p>
                 {d.devolucion_items.map((i) => (
                   <div key={i.id} className="flex justify-between gap-2">
@@ -195,8 +215,8 @@ export default async function PaginaComprobante({ params, searchParams }: { para
                     <span className="whitespace-nowrap">−{plataExacta(Number(i.precio_unitario) * i.cantidad)}</span>
                   </div>
                 ))}
-                {d.motivo ? <p className="text-marino/60">Motivo: {d.motivo}</p> : null}
-                <BotonWhatsapp telefono={v.cliente?.telefono} texto={textoDevolucion({
+                {d.motivo ? <p className="text-marino/60">{d.venta_cambio ? "" : "Motivo: "}{d.motivo}</p> : null}
+                {d.venta_cambio ? null : <BotonWhatsapp telefono={v.cliente?.telefono} texto={textoDevolucion({
                       comercio: c.nombre,
                       numero: v.numero,
                       fecha: new Date(d.creada_en).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "numeric", month: "numeric" }),
@@ -208,7 +228,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
                       motivo: d.motivo,
                     })} className="mt-1 inline-block rounded-lg bg-[#25d366] px-2.5 py-1 text-[11px] font-semibold text-white print:hidden">
                   {v.cliente?.telefono ? `Mandársela a ${v.cliente.nombre.split(" ")[0]} por WhatsApp` : "Mandar por WhatsApp"}
-                </BotonWhatsapp>
+                </BotonWhatsapp>}
               </div>
             ))}
             <div className="mt-2 flex items-baseline justify-between border-t border-dashed border-marino/30 pt-2">
@@ -244,7 +264,10 @@ export default async function PaginaComprobante({ params, searchParams }: { para
           <Devolver
             venta={{ id: v.id, medio_pago: v.medio_pago, cliente: v.cliente?.nombre ?? null, cobrado: Math.max(0, Number(v.total) - absorbido - devuelto), mp: !!cobrosMP?.length }}
             items={items.map((i) => ({ id: i.id, nombre: i.nombre, cantidad: i.cantidad, unidad: i.unidad, quedan: quedan.get(i.id) ?? 0, precio_unitario: Number(i.precio_unitario), producto: i.producto_id != null }))}
-            abierto={devolver === "1"}
+            conCambios={usa(a, "cambios")}
+            cambiando={cambiar === "1"}
+            redondeo={a.redondeo}
+            abierto={devolver === "1" || (cambiar === "1" && usa(a, "cambios"))}
           />
         </div>
       ) : null}

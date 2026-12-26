@@ -26,6 +26,7 @@ export type DatosTicket = {
   pagaCon?: number | null;
   vuelto?: number | null;
   devuelto?: number;
+  cambio?: { numero: number; entrego: number } | null; // es el cambio de otra venta: lo que trajo y cuánto valía
   anulada?: boolean;
 };
 
@@ -86,12 +87,18 @@ export function renglonesTicket(d: DatosTicket, ancho: AnchoRollo, pie = ""): Re
   raya();
   poner(dosPuntas("TOTAL", plataExacta(d.total), n / 2), { negrita: true, grande: true });
   if (d.descuento) poner(dosPuntas("Ahorraste con promos", plataExacta(d.descuento), n));
-  if (d.absorbido) {
+  if (d.cambio) {
+    // El total no se cobró entero: solo la diferencia.
+    const dif = centavos(d.total - (d.absorbido ?? 0) - d.cambio.entrego);
+    poner(dosPuntas(`Cambio de la venta N.º ${String(d.cambio.numero).padStart(5, "0")}: entregó`, `-${plataExacta(d.cambio.entrego)}`, n));
+    if (d.absorbido) poner(dosPuntas("Redondeo a tu favor", `-${plataExacta(d.absorbido)}`, n));
+    poner(dosPuntas(dif < 0 ? "Se te devolvió" : dif ? "Pagás" : "Diferencia", plataExacta(Math.abs(dif)), n), { negrita: true });
+  } else if (d.absorbido) {
     poner(dosPuntas("Redondeo a tu favor", `-${plataExacta(d.absorbido)}`, n));
     poner(dosPuntas("Pagás", plataExacta(centavos(d.total - d.absorbido)), n), { negrita: true });
   }
   if (d.pagos && d.pagos.length > 1) for (const p of d.pagos) poner(dosPuntas(nombreMedio(p.medio), plataExacta(p.monto), n));
-  else poner(dosPuntas("Pago", d.medio, n));
+  else if (!d.cambio || centavos(d.total - (d.absorbido ?? 0) - d.cambio.entrego)) poner(dosPuntas(d.cambio ? "Diferencia por" : "Pago", d.medio, n));
   if (d.pagaCon) {
     poner(dosPuntas("Pagó con", plataExacta(d.pagaCon), n));
     poner(dosPuntas("Vuelto", plataExacta(d.vuelto ?? 0), n));

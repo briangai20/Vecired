@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { mediosDevolucion, quedanPorDevolver, textoDevolucion, totalADevolver } from "./devoluciones";
+import { cuentaCambio, mediosDevolucion, quedanPorDevolver, textoDevolucion, totalADevolver } from "./devoluciones";
+import { renglonesTicket } from "./ticket";
 
 const items = [
   { id: 1, cantidad: 3, precio_unitario: 100 },
@@ -83,5 +84,22 @@ describe("textoDevolucion", () => {
     const t = textoDevolucion({ ...base, medio: "cuenta", nombreMedio: "cuenta" });
     expect(t).toContain("Se descontó de tu cuenta.");
     expect(t).not.toContain("Motivo");
+  });
+});
+
+describe("cambiar un producto por otro", () => {
+  it("calcula la diferencia para los dos lados", () => {
+    expect(cuentaCambio(850, [{ precio: 1300, cantidad: 1 }])).toEqual({ nuevo: 1300, diferencia: 450 });
+    expect(cuentaCambio(850, [{ precio: 300, cantidad: 2 }])).toEqual({ nuevo: 600, diferencia: -250 });
+    expect(cuentaCambio(33.33, [{ precio: 11.11, cantidad: 3 }]).diferencia).toBe(0);
+    expect(cuentaCambio(0, [{ precio: 1000, cantidad: 0.25 }]).nuevo).toBe(250);
+    expect(cuentaCambio(100, [{ precio: NaN, cantidad: 1 }]).nuevo).toBe(0);
+  });
+  it("el ticket cobra solo la diferencia", () => {
+    const t = (total: number, absorbido = 0) => renglonesTicket({ comercio: "X", numero: 10, fecha: "", items: [], total, absorbido, medio: "Efectivo", cambio: { numero: 8, entrego: 850 } }, 80, "").map((r) => r.texto.replace(/\s+/g, " "));
+    expect(t(1300, 50)).toEqual(expect.arrayContaining(["Cambio de la venta N.º 00008: entregó -$ 850", "Redondeo a tu favor -$ 50", "Pagás $ 400", "Diferencia por Efectivo"]));
+    expect(t(600)).toContain("Se te devolvió $ 250");
+    expect(t(850)).toContain("Diferencia $ 0");
+    expect(t(850).some((x) => x.includes("Efectivo"))).toBe(false);
   });
 });

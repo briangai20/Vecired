@@ -12,6 +12,7 @@ import { DIAS_PEDIDO } from "@/lib/panel/pedidos";
 import { limpiarCantidad, redondear3, sumarCantidades } from "@/lib/panel/peso";
 import type { Permiso } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { todas } from "@/lib/supabase/todas";
 import type { TablesInsert } from "@/lib/supabase/tipos";
 
 // Acciones de la gestión del comercio: proveedores, compras, reponer,
@@ -475,6 +476,48 @@ export async function devolverVenta(d: { venta: number; items: ItemDevolucion[];
   }
   refresh();
   return { ok: total ? `Listo: anotamos la devolución de ${plataExacta(total)}.` : "Listo: anotamos la devolución." };
+}
+
+// Cambio de un producto por otro (supabase/80_cambio_de_producto.sql): en un
+// solo paso se devuelve lo que trae y se registra lo que se lleva.
+export type ProductoCambio = { id: number; nombre: string; precio: number | null; stock: number | null; unidad: string; exacto: boolean; codigo: string | null; detalle: string; texto: string };
+
+export async function productosParaCambio(): Promise<ProductoCambio[]> {
+  const { a, supabase } = await con("vender");
+  const productos = await todas((d, h) =>
+    supabase.from("productos").select("id, nombre, precio, stock, unidad, modo, codigo, marca, grupo, medida, material, color").eq("comercio_id", a.comercio.id).eq("activo", true).order("nombre").order("id").range(d, h),
+  );
+  return productos.map((p) => ({
+    id: p.id,
+    nombre: p.nombre,
+    precio: p.precio == null ? null : Number(p.precio),
+    stock: p.stock,
+    unidad: p.unidad,
+    exacto: p.modo === "exacto",
+    codigo: p.codigo,
+    detalle: [p.marca, p.medida, p.color].filter(Boolean).join(" · "),
+    texto: [p.nombre, p.marca, p.codigo, p.grupo, p.medida, p.material, p.color].filter(Boolean).join(" "),
+  }));
+}
+
+export async function cambiarProductos(d: { venta: number; items: ItemDevolucion[]; nuevos: { producto: number; cantidad: number; precio: number }[]; medio: string; motivo: string }): Promise<{ error?: string; numero?: number }> {
+  const { a, supabase } = await con("vender");
+  if (!usa(a, "cambios")) return { error: "Los cambios están apagados en Mi gestión." };
+  const vale = (n: number) => Number.isFinite(n) && n > 0 && n <= 9999;
+  const items = d.items
+    .filter((i) => Number.isInteger(i.item) && vale(i.cantidad))
+    .slice(0, 200)
+    .map((i) => ({ item: i.item, cantidad: limpiarCantidad(i.cantidad, 9999), stock: !!i.stock }));
+  const nuevos = d.nuevos
+    .filter((n) => Number.isInteger(n.producto) && vale(n.cantidad) && Number.isFinite(n.precio) && n.precio >= 0)
+    .slice(0, 200)
+    .map((n) => ({ producto: n.producto, cantidad: limpiarCantidad(n.cantidad, 9999), precio: Math.round(n.precio * 100) / 100 }));
+  if (!Number.isInteger(d.venta) || !items.length) return { error: "Elegí qué productos trae." };
+  if (!nuevos.length || nuevos.length !== d.nuevos.length) return { error: "Revisá la cantidad y el precio de lo que se lleva." };
+  const { data, error } = await supabase.rpc("cambiar_productos", { p_venta: d.venta, p_items: items, p_nuevos: nuevos, p_medio: d.medio, p_motivo: d.motivo.trim().slice(0, 150) || null });
+  if (error) return { error: motivo(error, "registrar el cambio") };
+  refresh();
+  return { numero: data?.[0]?.numero };
 }
 
 // ---------------------------------------------------------------------

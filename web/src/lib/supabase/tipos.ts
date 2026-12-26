@@ -248,7 +248,7 @@ export type Database = {
         Relationships: [{ foreignKeyName: "venta_items_venta_id_fkey"; columns: ["venta_id"]; isOneToOne: false; referencedRelation: "ventas"; referencedColumns: ["id"] }]
       }
       devoluciones: {
-        Row: { id: number; comercio_id: number; venta_id: number; total: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro" | "cuenta"; motivo: string | null; autor_id: string | null; creada_en: string; mp_estado: "pendiente" | "devuelta" | "aparte" | null; mp_monto: number | null; mp_reembolso: string | null }
+        Row: { id: number; comercio_id: number; venta_id: number; total: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro" | "cuenta"; motivo: string | null; autor_id: string | null; creada_en: string; mp_estado: "pendiente" | "devuelta" | "aparte" | null; mp_monto: number | null; mp_reembolso: string | null; venta_cambio: number | null }
         Insert: never
         Update: { mp_estado?: "devuelta" | "aparte"; mp_reembolso?: string | null }
         Relationships: [{ foreignKeyName: "devoluciones_venta_id_fkey"; columns: ["venta_id"]; isOneToOne: false; referencedRelation: "ventas"; referencedColumns: ["id"] }]
@@ -1172,6 +1172,7 @@ export type Database = {
       personas_comercio: { Args: { p_comercio: number }; Returns: { usuario_id: string; nombre: string; rol: string }[] }
       retirar_vencimiento: { Args: { p_id: number; p_tirar?: boolean; p_cantidad?: number | null }; Returns: undefined }
       devolver_venta: { Args: { p_venta: number; p_items: Json; p_medio: string; p_motivo?: string | null }; Returns: { devolucion_id: number; total: number }[] }
+      cambiar_productos: { Args: { p_venta: number; p_items: Json; p_nuevos: Json; p_medio: string; p_motivo?: string | null }; Returns: { numero: number; devuelto: number; total: number; absorbido: number; faltantes: number }[] }
       registrar_compra: { Args: { p_comercio: number; p_proveedor: number | null; p_remito: string; p_items: Json; p_factura?: Json }; Returns: number }
       guardar_factura_compra: { Args: { p_compra: number; p_remito: string; p_factura: Json }; Returns: undefined }
       cobrar_cliente: { Args: { p_cliente: number; p_monto: number; p_medio: string; p_nota?: string | null }; Returns: undefined }
