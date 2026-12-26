@@ -89,6 +89,7 @@ function repartir(total: number, pesos: number[]): number[] {
   });
 }
 
+// medio: con dos medios de pago, "efectivo+transferencia" (el descuento vale si los dos lo tienen).
 export function aplicarPromos(lineas: LineaPromo[], promos: Promo[], o: { medio: string; dia: number; hoy: string }): ResultadoPromos {
   const precios = lineas.map((l) => centavos(l.precio));
   const desc = lineas.map(() => 0);
@@ -150,7 +151,7 @@ export function aplicarPromos(lineas: LineaPromo[], promos: Promo[], o: { medio:
   const netos = lineas.map((l, i) => Math.max(0, importeCentavos(precios[i], l.cantidad) - desc[i]));
   const subtotal = netos.reduce((t, n) => t + n, 0);
   const general = vigentes
-    .filter((p) => p.tipo === "descuento" && p.porcentaje && (!p.medios.length || p.medios.includes(o.medio)) && subtotal >= centavos(p.minimo))
+    .filter((p) => p.tipo === "descuento" && p.porcentaje && (!p.medios.length || o.medio.split("+").every((m) => p.medios.includes(m))) && subtotal >= centavos(p.minimo))
     .sort((a, b) => (b.porcentaje ?? 0) - (a.porcentaje ?? 0) || a.id - b.id)[0];
   if (general && subtotal > 0) {
     const total = Math.floor((subtotal * (general.porcentaje ?? 0)) / 100);

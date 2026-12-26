@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { registrarVenta, ventaYaRegistrada } from "@/app/(sitio)/comerciante/acciones";
 import { useConCodigo } from "@/components/panel/codigo";
 import { plataExacta } from "@/lib/formato";
-import { nombreMedio } from "@/lib/panel/gestion";
+import { nombrePago } from "@/lib/panel/pagos";
 import { escucharPendientes, esFaltaDeConexion, leerPendientes, marcarPendiente, sacarPendiente, type Pendiente } from "@/lib/panel/ventas-pendientes";
 
 const VACIA: Pendiente[] = [];
@@ -59,7 +59,7 @@ export function VentasPendientes({ comercioId }: { comercioId: number }) {
               continue;
             }
           }
-          const r = await conCodigo(() => registrarVenta(comercioId, p.items, p.medio, p.cliente, p.absorbido ?? 0, null, p.lista ?? null, p.encargo ?? null));
+          const r = await conCodigo(() => registrarVenta(comercioId, p.items, p.medio, p.cliente, p.absorbido ?? 0, null, p.lista ?? null, p.encargo ?? null, null, p.segundo ?? null));
           if (r.error) marcarPendiente(p.id, { error: r.error });
           else {
             sacarPendiente(p.id);
@@ -136,7 +136,7 @@ export function VentasPendientes({ comercioId }: { comercioId: number }) {
               <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-xs">
                 <span className="font-semibold">{hora(p.creada)}</span>
                 <span className="min-w-0 flex-1 truncate">
-                  {p.items.length} {p.items.length === 1 ? "producto" : "productos"} · {nombreMedio(p.medio)}
+                  {p.items.length} {p.items.length === 1 ? "producto" : "productos"} · {nombrePago({ total: p.total, medio_pago: p.medio, medio2: p.segundo?.medio, monto2: p.segundo?.monto })}
                   {p.clienteNombre ? ` · ${p.clienteNombre}` : ""}
                 </span>
                 <b>{plataExacta(p.total - (p.absorbido ?? 0))}</b>

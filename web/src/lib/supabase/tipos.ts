@@ -236,7 +236,7 @@ export type Database = {
         Relationships: []
       }
       ventas: {
-        Row: { id: number; comercio_id: number; numero: number; total: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro" | "fiado"; autor_id: string | null; creada_en: string; anulada_en: string | null; anulada_por: string | null; cliente_id: number | null; absorbido: number; lista_id: number | null; descuento: number; promos: { nombre: string; descuento: number }[] }
+        Row: { id: number; comercio_id: number; numero: number; total: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro" | "fiado"; autor_id: string | null; creada_en: string; anulada_en: string | null; anulada_por: string | null; cliente_id: number | null; medio2: string | null; monto2: number | null; absorbido: number; lista_id: number | null; descuento: number; promos: { nombre: string; descuento: number }[] }
         Insert: never
         Update: never
         Relationships: [{ foreignKeyName: "ventas_cliente_id_fkey"; columns: ["cliente_id"]; isOneToOne: false; referencedRelation: "clientes"; referencedColumns: ["id"] }]
@@ -1136,7 +1136,7 @@ export type Database = {
       }
       puede_en: { Args: { p_comercio: number; p_permiso: string }; Returns: boolean }
       registrar_venta: {
-        Args: { p_comercio: number; p_items: Json; p_medio: string; p_cliente?: number | null; p_absorbido?: number; p_lista?: number | null }
+        Args: { p_comercio: number; p_items: Json; p_medio: string; p_cliente?: number | null; p_absorbido?: number; p_lista?: number | null; p_medio2?: string | null; p_monto2?: number | null }
         Returns: { venta_id: number; numero: number; total: number; faltantes: number }[]
       }
       guardar_presupuesto: { Args: { p_comercio: number; p_id: number | null; p_datos: Json; p_items: Json }; Returns: { id: number; numero: number }[] }
@@ -1152,7 +1152,7 @@ export type Database = {
       guardar_encargo: { Args: { p_comercio: number; p_id: number | null; p_datos: Json; p_items: Json }; Returns: { id: number; numero: number }[] }
       mover_encargo: { Args: { p_id: number; p_estado: string; p_repartidor?: string | null }; Returns: undefined }
       cobrar_encargo: {
-        Args: { p_encargo: number; p_entregado: boolean; p_items: Json; p_medio: string; p_cliente?: number | null; p_absorbido?: number; p_lista?: number | null }
+        Args: { p_encargo: number; p_entregado: boolean; p_items: Json; p_medio: string; p_cliente?: number | null; p_absorbido?: number; p_lista?: number | null; p_medio2?: string | null; p_monto2?: number | null }
         Returns: { venta_id: number; numero: number; total: number; faltantes: number }[]
       }
       anular_venta: { Args: { p_venta: number }; Returns: undefined }

@@ -1,4 +1,5 @@
 import { plataExacta } from "@/lib/formato";
+import { nombreMedio } from "./gestion";
 import { cantidadDe, porUnidad, vaSuelto } from "./peso";
 
 // El ticket angosto (rollo de 58 u 80 mm) de una venta. Primero se arma como
@@ -20,6 +21,7 @@ export type DatosTicket = {
   descuento?: number;
   absorbido?: number;
   medio: string;
+  pagos?: { medio: string; monto: number }[]; // pagada con dos medios: cuánto con cada uno
   cliente?: string | null;
   pagaCon?: number | null;
   vuelto?: number | null;
@@ -88,7 +90,8 @@ export function renglonesTicket(d: DatosTicket, ancho: AnchoRollo, pie = ""): Re
     poner(dosPuntas("Redondeo a tu favor", `-${plataExacta(d.absorbido)}`, n));
     poner(dosPuntas("Pagás", plataExacta(centavos(d.total - d.absorbido)), n), { negrita: true });
   }
-  poner(dosPuntas("Pago", d.medio, n));
+  if (d.pagos && d.pagos.length > 1) for (const p of d.pagos) poner(dosPuntas(nombreMedio(p.medio), plataExacta(p.monto), n));
+  else poner(dosPuntas("Pago", d.medio, n));
   if (d.pagaCon) {
     poner(dosPuntas("Pagó con", plataExacta(d.pagaCon), n));
     poner(dosPuntas("Vuelto", plataExacta(d.vuelto ?? 0), n));

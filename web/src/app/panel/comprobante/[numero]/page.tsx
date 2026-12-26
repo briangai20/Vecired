@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Bloqueado } from "@/components/panel/partes";
 import { plataExacta } from "@/lib/formato";
+import { nombrePago, partesPago } from "@/lib/panel/pagos";
 import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { quedanPorDevolver, textoDevolucion } from "@/lib/panel/devoluciones";
 import { nombreMedio } from "@/lib/panel/gestion";
@@ -35,7 +36,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
   const supabase = await supabaseServidor();
   const { data: v } = await supabase
     .from("ventas")
-    .select("id, numero, total, descuento, absorbido, medio_pago, creada_en, anulada_en, cliente:clientes(nombre, telefono), venta_items(id, producto_id, nombre, cantidad, unidad, precio_unitario, descuento, promo), devoluciones(id, total, medio_pago, motivo, creada_en, mp_estado, devolucion_items(id, venta_item_id, nombre, cantidad, unidad, precio_unitario, al_stock))")
+    .select("id, numero, total, descuento, absorbido, medio_pago, medio2, monto2, creada_en, anulada_en, cliente:clientes(nombre, telefono), venta_items(id, producto_id, nombre, cantidad, unidad, precio_unitario, descuento, promo), devoluciones(id, total, medio_pago, motivo, creada_en, mp_estado, devolucion_items(id, venta_item_id, nombre, cantidad, unidad, precio_unitario, al_stock))")
     .eq("comercio_id", a.comercio.id)
     .eq("numero", numero)
     .maybeSingle();
@@ -75,6 +76,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
     descuento: Number(v.descuento ?? 0),
     absorbido,
     medio: nombreMedio(v.medio_pago),
+    pagos: v.medio2 ? partesPago(v) : undefined,
     cliente: v.cliente?.nombre ?? null,
     devuelto,
     anulada: !!v.anulada_en,
@@ -171,7 +173,7 @@ export default async function PaginaComprobante({ params, searchParams }: { para
             </p>
           ) : null}
           <p className="mt-1 text-xs">
-            Pago: {nombreMedio(v.medio_pago)}
+            Pago: {nombrePago(v)}
             {v.cliente ? ` · Cliente: ${v.cliente.nombre}` : ""}
           </p>
         </div>

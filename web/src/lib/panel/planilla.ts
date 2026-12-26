@@ -1,4 +1,5 @@
 import writeXlsxFile, { type Cell, type Row, type Sheet } from "write-excel-file/node";
+import { nombrePago, partesPago } from "@/lib/panel/pagos";
 import { nombreMedio } from "@/lib/panel/gestion";
 import { unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
 import type { supabaseServidor } from "@/lib/supabase/servidor";
@@ -53,7 +54,7 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
     todas((d, h) =>
       supabase
         .from("ventas")
-        .select("id, numero, total, medio_pago, creada_en, anulada_en, cliente:clientes(nombre), venta_items(nombre, cantidad, unidad, precio_unitario)")
+        .select("id, numero, total, medio_pago, medio2, monto2, creada_en, anulada_en, cliente:clientes(nombre), venta_items(nombre, cantidad, unidad, precio_unitario)")
         .eq("comercio_id", c)
         .gte("creada_en", desde)
         .lt("creada_en", hasta)
@@ -124,8 +125,11 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
   // --- Resumen ---
   const porMedio = new Map<string, { n: number; total: number }>();
   for (const v of validas) {
-    const m = porMedio.get(v.medio_pago) ?? { n: 0, total: 0 };
-    porMedio.set(v.medio_pago, { n: m.n + 1, total: m.total + Number(v.total) });
+    // Con dos medios de pago, cada parte suma en su medio (y la venta cuenta en los dos).
+    for (const p of partesPago(v)) {
+      const m = porMedio.get(p.medio) ?? { n: 0, total: 0 };
+      porMedio.set(p.medio, { n: m.n + 1, total: m.total + p.monto });
+    }
   }
   const pagos = cuenta.filter((m) => m.tipo === "pago");
   const cobrosPorMedio = new Map<string, number>();
@@ -164,7 +168,7 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
     hoja(
       "Ventas",
       ["N.º", "Fecha", "Medio de pago", "Cliente", "Total", "Estado"],
-      ventas.map((v) => [num(v.numero), fecha(v.creada_en), txt(nombreMedio(v.medio_pago)), txt(v.cliente?.nombre), plata(v.total), txt(v.anulada_en ? "Anulada" : "Válida")]),
+      ventas.map((v) => [num(v.numero), fecha(v.creada_en), txt(nombrePago(v)), txt(v.cliente?.nombre), plata(v.total), txt(v.anulada_en ? "Anulada" : "Válida")]),
       [8, 18, 16, 24, 14, 10],
     ),
     hoja(

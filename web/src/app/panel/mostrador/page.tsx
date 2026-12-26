@@ -55,7 +55,7 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
       .order("nombre").range(d, h)),
     supabase
       .from("ventas")
-      .select("id, numero, total, medio_pago, creada_en, anulada_en, absorbido, autor_id, cliente:clientes(nombre), venta_items(nombre, cantidad, unidad), devoluciones(total)")
+      .select("id, numero, total, medio_pago, medio2, monto2, creada_en, anulada_en, absorbido, autor_id, cliente:clientes(nombre), venta_items(nombre, cantidad, unidad), devoluciones(total)")
       .eq("comercio_id", a.comercio.id)
       .gte("creada_en", hace7)
       .order("creada_en", { ascending: false })
@@ -168,6 +168,7 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
           conClientes={conClientes}
           conTicket={usa(a, "ticket")}
           verVendedor={esDueno}
+          conDosMedios={usa(a, "dos_medios")}
           conEspera={usa(a, "ventas_espera")}
           masVendidos={masVendidos(ventasDelMes ?? [], new Set((productos ?? []).map((p) => p.id)))}
           redondeo={a.redondeo}
@@ -221,6 +222,8 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
               numero: v.numero,
               total: Number(v.total),
               medio: v.medio_pago,
+              medio2: v.medio2,
+              monto2: v.monto2,
               hora: hora(v.creada_en),
               anulada: !!v.anulada_en,
               cliente: v.cliente?.nombre ?? null,

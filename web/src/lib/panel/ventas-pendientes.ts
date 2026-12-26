@@ -15,6 +15,7 @@ export type Pendiente = {
   lista?: number | null; // lista de precios con la que se cobró
   total: number;
   absorbido?: number; // lo que no se cobró: redondeo en efectivo o falta de cambio
+  segundo?: { medio: MedioPago; monto: number } | null; // la parte que pagó con otro medio
   encargo?: CobroDeEncargo | null; // el pedido que se cobró con esta venta
   creada: string; // cuándo se cobró (ISO)
   dudosa: boolean;

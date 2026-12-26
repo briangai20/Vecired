@@ -2,7 +2,9 @@
 // Están acá, separadas de la pantalla, para poder probarlas (caja.test.ts).
 
 // absorbido: lo que el comercio no cobró porque no tenía cambio (no entra a la caja).
-type Venta = { total: number | string; medio_pago: string; absorbido?: number | string | null };
+import { partesPago } from "./pagos";
+
+type Venta = { total: number | string; medio_pago: string; medio2?: string | null; monto2?: number | string | null; absorbido?: number | string | null };
 type Cobro = { monto: number | string; medio_pago: string | null }; // pagos de fiado: el monto viene en negativo
 type Movimiento = { tipo: "gasto" | "retiro" | "ingreso" | "absorbido"; monto: number | string; medio_pago: string };
 type Devolucion = { total: number | string; medio_pago: string }; // "cuenta": no sale plata de la caja
@@ -20,7 +22,8 @@ export function cuentaTurno({ ventas, cobros, movimientos, devoluciones = [] }: 
     else {
       const abs = Number(v.absorbido ?? 0) || 0;
       absorbido += abs;
-      suma(v.medio_pago, Number(v.total) - abs);
+      // Con dos medios de pago, cada parte a su medio.
+      partesPago(v).forEach((p, i) => suma(p.medio, i ? p.monto : p.monto - abs));
     }
   }
   let cobrado = 0;

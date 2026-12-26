@@ -17,6 +17,7 @@ import { anularVenta, registrarVenta, type ItemVenta, type MedioPago } from "@/a
 import { guardarCliente } from "@/app/panel/gestion-acciones";
 import { esFaltaDeConexion, idPendiente, sumarPendiente } from "@/lib/panel/ventas-pendientes";
 import { cantidadDeEtiqueta, esDeBalanza, leerEtiqueta, productoDeEtiqueta, textoValor, type FormatoBalanza, type LecturaEtiqueta } from "@/lib/panel/balanza";
+import { nombrePago, partesPago, restoDe, textoPartes, type Parte } from "@/lib/panel/pagos";
 import { redondeoDe } from "@/lib/panel/redondeo";
 import { calcularVuelto, pagosSugeridos } from "@/lib/panel/vuelto";
 import { CARACTERISTICAS, caracteristicas, ordenarOpciones, type Caracteristica } from "@/lib/panel/caracteristicas";
@@ -66,6 +67,8 @@ export type VentaHoy = {
   numero: number;
   total: number;
   medio: MedioPago;
+  medio2?: string | null; // pagada con dos medios: monto2 va con este
+  monto2?: number | null;
   hora: string;
   anulada: boolean;
   detalle: string;
@@ -86,7 +89,7 @@ export type CobroSinVenta = { id: number; monto: number; creado: string; medio: 
 export type CobroSinDevolver = { id: number; monto: number; venta: number; parte?: boolean };
 
 export type ClienteMostrador = { id: number; nombre: string; saldo: number; limite: number | null; telefono?: string | null; lista?: number | null };
-type Ultima = { numero: number; total: number; absorbido: number; medio: MedioPago; lineas: { nombre: string; cantidad: number; unidad?: string; importe: number }[]; cliente: { nombre: string; telefono?: string | null } | null; ticket: DatosTicket };
+type Ultima = { numero: number; total: number; absorbido: number; pagos: Parte[]; lineas: { nombre: string; cantidad: number; unidad?: string; importe: number }[]; cliente: { nombre: string; telefono?: string | null } | null; ticket: DatosTicket };
 
 // El pedido para llevar o con envío que se anota, se cambia o se cobra.
 export type PedidoMostrador = { encargo: Encargo | null; modo: "nuevo" | "cambiar" | "cobrar" | "entregar" };
@@ -135,6 +138,7 @@ function MostradorAdentro({
   promos = [],
   masVendidos = [],
   conEspera = false,
+  conDosMedios = false,
   redondeo = 0,
   balanza = [],
   pedidoInicial = null,
@@ -172,6 +176,7 @@ function MostradorAdentro({
   conocidos?: Conocido[]; // datos de pedidos anteriores
   prometido?: Record<number, number>; // cuánto de cada producto está en pedidos sin cobrar
   masVendidos?: number[]; // ids de lo que más se vende (vacío: no usa la función)
+  conDosMedios?: boolean; // puede cobrar una parte con cada medio (Mi gestión)
   conEspera?: boolean; // puede dejar una venta en espera (Mi gestión)
   promos?: Promo[]; // promos activas (2x1, combos, descuentos): las aplica la base al registrar
 }) {
@@ -198,6 +203,9 @@ function MostradorAdentro({
     }),
   );
   const [medio, setMedio] = useState<MedioPago>(() => (inicial?.medio && (inicial.medio !== "fiado" || conFiado) ? (inicial.medio as MedioPago) : "efectivo"));
+  // Dos medios de pago: "parte" es lo que pone con el primero; el resto va con el segundo.
+  const [segundo, setSegundo] = useState<MedioPago | null>(null);
+  const [parte, setParte] = useState("");
   // Con cuánto paga (solo efectivo), para calcular el vuelto.
   const [pagaCon, setPagaCon] = useState(delPedido?.pagaCon ? String(Math.round(delPedido.pagaCon)) : "");
   const [clienteId, setClienteId] = useState<number | null>(conClientes ? (inicial?.cliente ?? null) : null);
@@ -299,19 +307,29 @@ function MostradorAdentro({
     setCuantos(POR_TANDA);
   };
 
+  // Con el QR de Mercado Pago el monto lo cobra la app entero: no se combina. Tampoco la cuenta corriente.
+  const puedeDos = conDosMedios && medio !== "fiado" && !(medio === "qr" && conMP) && !presu && !(pedido && !(pedido.modo === "cobrar" || pedido.modo === "entregar"));
+  const segundos = MEDIOS_PARA_ELEGIR.filter((m) => m.v !== medio && !(m.v === "qr" && conMP));
+  const medio2 = segundo && puedeDos ? (segundos.find((m) => m.v === segundo) ?? segundos[0]).v : null;
+
   const bruto = Math.round(lineas.reduce((t, l) => t + importe(l.precio, l.cantidad), 0) * 100) / 100;
   // Las promos, con la misma cuenta que hace la base al registrar la venta.
+  const comoPaga = `${medio}${medio2 ? `+${medio2}` : ""}`;
   const conPromos = useMemo(
-    () => aplicarPromos(lineas.map((l) => ({ producto: l.producto?.id ?? null, cantidad: l.cantidad, precio: l.precio })), promos, { medio, ...hoyEnArgentina() }),
-    [lineas, promos, medio],
+    () => aplicarPromos(lineas.map((l) => ({ producto: l.producto?.id ?? null, cantidad: l.cantidad, precio: l.precio })), promos, { medio: comoPaga, ...hoyEnArgentina() }),
+    [lineas, promos, comoPaga],
   );
   const total = Math.round((bruto - conPromos.descuento) * 100) / 100;
   // Lo que no se cobra: el redondeo en efectivo (solo) y lo que se perdona por no tener cambio (a mano).
-  const nRedondeo = medio === "efectivo" ? redondeoDe(total, redondeo) : 0;
-  const nSinCambio = medio === "fiado" ? 0 : Math.max(0, Math.min(total - nRedondeo, Number(absorbido.replace(",", ".")) || 0));
+  const nRedondeo = medio === "efectivo" && !medio2 ? redondeoDe(total, redondeo) : 0;
+  const nSinCambio = medio === "fiado" || medio2 ? 0 : Math.max(0, Math.min(total - nRedondeo, Number(absorbido.replace(",", ".")) || 0));
   const nAbsorbido = Math.round((nRedondeo + nSinCambio) * 100) / 100;
   const aCobrar = Math.round((total - nAbsorbido) * 100) / 100;
-  const vuelto = medio === "efectivo" ? calcularVuelto(aCobrar, Number(pagaCon)) : null;
+  const monto2 = medio2 ? restoDe(total, parte) : null;
+  const partes: Parte[] = partesPago({ total, medio_pago: medio, medio2, monto2 });
+  // La parte que paga en efectivo: de ahí sale el vuelto.
+  const enEfectivo = medio2 ? (monto2 == null ? 0 : (partes.find((p) => p.medio === "efectivo")?.monto ?? 0)) : medio === "efectivo" ? aCobrar : 0;
+  const vuelto = enEfectivo > 0 ? calcularVuelto(enEfectivo, Number(pagaCon)) : null;
   const cuanto = sumarCantidades(lineas.filter((l) => l.clave !== "envio").map((l) => ({ cantidad: l.cantidad, unidad: l.producto?.unidad })));
   const enVenta = (id: number) => lineas.find((l) => l.producto?.id === id)?.cantidad ?? 0;
 
@@ -460,6 +478,8 @@ function MostradorAdentro({
         setMedio("efectivo");
         setPagaCon("");
         setAbsorbido("");
+        setSegundo(null);
+        setParte("");
         setClienteId(null);
         setListaId(null);
         setUltima(null);
@@ -496,6 +516,8 @@ function MostradorAdentro({
     setMedio("efectivo");
     setPagaCon("");
     setAbsorbido("");
+    setSegundo(null);
+    setParte("");
     setUltima(null);
     setVolverAPedidos(false);
     setAvisoEtiqueta(null);
@@ -546,6 +568,7 @@ function MostradorAdentro({
     if (pedido && !cobroDeEncargo) return setAviso({ tono: "mal", texto: pedido.encargo ? "Estás cambiando un pedido: guardá los cambios y cobralo desde Pedidos." : "Estás anotando un pedido: guardalo, o tocá “No es un pedido” para cobrar ahora." });
     if (turno === "cerrado") return setAviso({ tono: "mal", texto: "Para cobrar, primero abrí el turno (arriba de todo)." });
     if (medio === "fiado" && !cliente) return setAviso({ tono: "mal", texto: "Para cobrarlo a cuenta corriente, elegí el cliente." });
+    if (medio2 && monto2 == null) return setAviso({ tono: "mal", texto: `Poné cuánto paga con ${nombreMedio(medio).toLowerCase()}: tiene que ser menos que ${plataExacta(total)}.` });
     if (medio === "qr" && conMP) return pedirQR();
     registrar(medio);
   }
@@ -583,6 +606,9 @@ function MostradorAdentro({
 
   function registrar(medio: MedioPago, cobro?: number) {
     const abs = nAbsorbido;
+    const dos = !cobro && medio2 && monto2 != null ? { medio: medio2, monto: monto2 } : null;
+    const pagos = (t: number) => partesPago({ total: t, medio_pago: medio, medio2: dos?.medio, monto2: dos?.monto });
+    const conEfectivo = medio === "efectivo" || dos?.medio === "efectivo";
     setAviso(null);
     const items = itemsVenta();
     const ticket = (numero: number | null, totalVenta: number): DatosTicket => ({
@@ -598,8 +624,9 @@ function MostradorAdentro({
       descuento: conPromos.descuento,
       absorbido: abs,
       medio: nombreMedio(medio),
+      pagos: dos ? pagos(totalVenta) : undefined,
       cliente: cliente?.nombre ?? null,
-      pagaCon: medio === "efectivo" && vuelto != null ? Number(pagaCon) : null,
+      pagaCon: conEfectivo && vuelto != null ? Number(pagaCon) : null,
       vuelto,
     });
     // Sin internet (o si se corta al mandarla): queda guardada en este equipo
@@ -615,12 +642,13 @@ function MostradorAdentro({
         lista: listaId,
         total,
         absorbido: abs,
+        segundo: dos,
         encargo: cobroDeEncargo,
         creada: new Date().toISOString(),
         dudosa,
       });
       const suTicket = ticket(null, total);
-      if (conTicket) conImpresora(() => alCobrar(suTicket, medio === "efectivo"));
+      if (conTicket) conImpresora(() => alCobrar(suTicket, conEfectivo));
       setUltima(null);
       setPedido(null);
       setPresu(null);
@@ -628,6 +656,8 @@ function MostradorAdentro({
       setMedio("efectivo");
       setPagaCon("");
       setAbsorbido("");
+      setSegundo(null);
+      setParte("");
       setClienteId(null);
       setListaId(null);
       setAviso({ tono: "bien", texto: `Sin internet: la venta de ${plataExacta(aCobrar)} quedó guardada en este equipo. Se registra sola cuando vuelva la conexión.` });
@@ -640,7 +670,7 @@ function MostradorAdentro({
     empezar(async () => {
       let r: Awaited<ReturnType<typeof registrarVenta>>;
       try {
-        r = await conCodigo(() => registrarVenta(comercioId, items, medio, clienteId, abs, cobro, listaId, cobroDeEncargo, presuVendido));
+        r = await conCodigo(() => registrarVenta(comercioId, items, medio, clienteId, abs, cobro, listaId, cobroDeEncargo, presuVendido, dos));
       } catch (e) {
         if (cobro) return sinConexionCobrado();
         if (esFaltaDeConexion(e)) return guardarSinConexion(true);
@@ -656,13 +686,13 @@ function MostradorAdentro({
         })
         .map((l) => l.nombre);
       const suTicket = ticket(r.numero ?? null, r.total ?? total);
-      if (conTicket) conImpresora(() => alCobrar(suTicket, medio === "efectivo"));
+      if (conTicket) conImpresora(() => alCobrar(suTicket, conEfectivo));
       setUltima({
         ticket: suTicket,
         numero: r.numero ?? 0,
         total: r.total ?? total,
         absorbido: abs,
-        medio,
+        pagos: pagos(r.total ?? total),
         lineas: lineas.map((l, i) => ({ nombre: l.nombre, cantidad: l.cantidad, unidad: l.producto?.unidad, importe: importe(l.precio, l.cantidad) - (conPromos.lineas[i]?.descuento ?? 0) })),
         cliente: cliente ? { nombre: cliente.nombre, telefono: cliente.telefono } : pedido?.encargo ? { nombre: pedido.encargo.nombre, telefono: pedido.encargo.telefono } : null,
       });
@@ -673,11 +703,13 @@ function MostradorAdentro({
       setMedio("efectivo");
       setPagaCon("");
       setAbsorbido("");
+      setSegundo(null);
+      setParte("");
       setClienteId(null);
       setListaId(null);
       setAviso({
         tono: "bien",
-        texto: `Venta N.º ${String(r.numero ?? "").padStart(5, "0")} registrada: ${plataExacta(r.total ?? 0)}${conPromos.descuento ? ` (con ${plataExacta(conPromos.descuento)} de promos)` : ""}${medio === "fiado" && cliente ? `, a la cuenta corriente de ${cliente.nombre}` : ""}${cobro ? `, cobrada con Mercado Pago (${nombreMedio(medio)})` : ""}.${
+        texto: `Venta N.º ${String(r.numero ?? "").padStart(5, "0")} registrada: ${plataExacta(r.total ?? 0)}${conPromos.descuento ? ` (con ${plataExacta(conPromos.descuento)} de promos)` : ""}${medio === "fiado" && cliente ? `, a la cuenta corriente de ${cliente.nombre}` : ""}${cobro ? `, cobrada con Mercado Pago (${nombreMedio(medio)})` : ""}${dos ? `: ${textoPartes(pagos(r.total ?? total))}` : ""}.${
           r.faltantes ? ` Ojo: vendiste ${Number.isInteger(r.faltantes) && !lineas.some((l) => vaSuelto(l.producto?.unidad)) ? sumarCantidades([{ cantidad: r.faltantes }]) : "más de lo"} que ${Number.isInteger(r.faltantes) && !lineas.some((l) => vaSuelto(l.producto?.unidad)) ? "no figuraban" : "figuraba"} en el stock: revisá el stock de esos productos.` : ""
         }${nRedondeo ? ` Redondeo a favor del cliente: ${plataExacta(nRedondeo)}.` : ""}${nSinCambio ? ` El comercio absorbió ${plataExacta(nSinCambio)} por no tener cambio (queda anotado en la caja).` : ""}${abs ? ` Cobraste ${plataExacta(aCobrar)}.` : ""}${vuelto ? ` Vuelto: ${plataExacta(vuelto)}.` : ""}${bajos.length ? ` Hay que reponer: ${bajos.join(", ")}.` : ""}`,
       });
@@ -1275,10 +1307,59 @@ function MostradorAdentro({
             ))}
           </div>
 
-          {medio === "efectivo" && total > 0 ? (
+          {puedeDos && total > 0 ? (
+            medio2 ? (
+              <div className="mt-2 rounded-xl border border-naranja-vivo/50 bg-white/60 p-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-semibold">Paga con dos medios</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSegundo(null);
+                      setParte("");
+                    }}
+                    className="underline"
+                  >
+                    Usar uno solo
+                  </button>
+                </div>
+                <div className="mt-1.5 flex items-center justify-between gap-2">
+                  <label htmlFor="parte-pago">{nombreMedio(medio)}</label>
+                  <input
+                    id="parte-pago"
+                    autoFocus
+                    value={parte}
+                    onChange={(e) => setParte(e.target.value.replace(/[^\d.,]/g, "").slice(0, 12))}
+                    inputMode="decimal"
+                    placeholder="$ ¿Cuánto?"
+                    className="campo w-32 px-2 py-1.5 text-right"
+                  />
+                </div>
+                <div className="mt-1.5 flex items-center justify-between gap-2">
+                  <select aria-label="Segundo medio de pago" value={medio2} onChange={(e) => setSegundo(e.target.value as MedioPago)} className="campo w-auto min-w-0 py-1.5">
+                    {segundos.map((m) => (
+                      <option key={m.v} value={m.v}>
+                        {m.t}
+                      </option>
+                    ))}
+                  </select>
+                  <b className="text-sm whitespace-nowrap" role="status">
+                    {monto2 == null ? "el resto" : plataExacta(monto2)}
+                  </b>
+                </div>
+                {parte && monto2 == null ? <p className="mt-1.5 font-semibold text-[#c92a2a]">Tiene que ser más que cero y menos que {plataExacta(total)}.</p> : null}
+              </div>
+            ) : (
+              <button type="button" onClick={() => setSegundo(segundos[0].v)} className="mt-2 text-xs underline">
+                + Paga con dos medios
+              </button>
+            )
+          ) : null}
+
+          {(medio2 ? enEfectivo > 0 : medio === "efectivo" && total > 0) ? (
             <div className="mt-3 rounded-xl border border-(--t-borde) bg-white/60 p-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-1.5">
-                <label htmlFor="paga-con">¿Con cuánto paga?</label>
+                <label htmlFor="paga-con">{medio2 ? `¿Con cuánto paga los ${plataExacta(enEfectivo)}?` : "¿Con cuánto paga?"}</label>
                 <input
                   id="paga-con"
                   value={pagaCon}
@@ -1287,10 +1368,10 @@ function MostradorAdentro({
                   placeholder="$"
                   className="campo w-24 px-2 py-1.5 text-right"
                 />
-                <button type="button" onClick={() => setPagaCon(String(Math.ceil(aCobrar)))} className={`rounded-lg border px-2 py-1.5 font-semibold ${Number(pagaCon) === Math.ceil(aCobrar) ? "border-naranja-vivo bg-naranja/25" : "border-(--t-borde) hover:bg-(--t-capa-2)"}`}>
+                <button type="button" onClick={() => setPagaCon(String(Math.ceil(enEfectivo)))} className={`rounded-lg border px-2 py-1.5 font-semibold ${Number(pagaCon) === Math.ceil(enEfectivo) ? "border-naranja-vivo bg-naranja/25" : "border-(--t-borde) hover:bg-(--t-capa-2)"}`}>
                   Justo
                 </button>
-                {pagosSugeridos(aCobrar).map((m) => (
+                {pagosSugeridos(enEfectivo).map((m) => (
                   <button key={m} type="button" onClick={() => setPagaCon(String(m))} className={`rounded-lg border px-2 py-1.5 font-semibold ${Number(pagaCon) === m ? "border-naranja-vivo bg-naranja/25" : "border-(--t-borde) hover:bg-(--t-capa-2)"}`}>
                     {plataExacta(m)}
                   </button>
@@ -1303,8 +1384,8 @@ function MostradorAdentro({
                   </p>
                 ) : (
                   <div className="mt-2">
-                    <p className="font-semibold text-[#c92a2a]">Faltan {plataExacta(aCobrar - Number(pagaCon))}.</p>
-                    {aCobrar - Number(pagaCon) <= Math.max(500, total * 0.1) ? (
+                    <p className="font-semibold text-[#c92a2a]">Faltan {plataExacta(enEfectivo - Number(pagaCon))}.</p>
+                    {!medio2 && aCobrar - Number(pagaCon) <= Math.max(500, total * 0.1) ? (
                       <button type="button" onClick={() => setAbsorbido(String(Math.round((nSinCambio + aCobrar - Number(pagaCon)) * 100) / 100))} className="mt-1 text-left underline">
                         ¿No tiene más? Que el comercio absorba esos {plataExacta(aCobrar - Number(pagaCon))}
                       </button>
@@ -1312,7 +1393,7 @@ function MostradorAdentro({
                   </div>
                 )
               ) : null}
-              <details className="mt-2" open={!!absorbido}>
+              <details className="mt-2" open={!!absorbido} hidden={!!medio2}>
                 <summary className="cursor-pointer text-(--t-suave)">¿No tenés cambio? Anotá lo que absorbe el comercio</summary>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <label htmlFor="absorbido">El comercio absorbe</label>
@@ -1404,6 +1485,8 @@ function MostradorAdentro({
                 setLineas([]);
                 setPagaCon("");
                 setAbsorbido("");
+                setSegundo(null);
+                setParte("");
               }}
               className="mt-2 w-full text-xs text-(--t-suave) underline"
             >
@@ -1469,7 +1552,7 @@ function MostradorAdentro({
                   <p className="mt-0.5 line-clamp-2 text-(--t-suave)">{v.detalle}</p>
                   <div className="mt-1 flex items-center justify-between gap-2">
                     <span className="text-(--t-tenue)">
-                      {v.anulada ? "Anulada" : nombreMedio(v.medio)}
+                      {v.anulada ? "Anulada" : nombrePago({ total: v.total, medio_pago: v.medio, medio2: v.medio2, monto2: v.monto2 })}
                       {v.cliente ? ` · ${v.cliente}` : ""}
                       {v.absorbido ? ` · sin cobrar ${plataExacta(v.absorbido)}` : ""}
                       {verVendedor && v.vendedor ? ` · vendió ${v.vendedor}` : ""}
@@ -1609,7 +1692,7 @@ function Comprobante({ ultima, comercio, conFactura, alImprimir }: { ultima: Ult
     `${ultima.cliente ? `¡Hola ${ultima.cliente.nombre.split(" ")[0]}! ` : ""}Te paso el comprobante de tu compra en ${comercio}:\n` +
     `Comprobante N.º ${n} · ${ahora}\n` +
     ultima.lineas.map((l) => `• ${cantidadDe(l.cantidad, l.unidad, l.nombre)}: ${plataExacta(l.importe)}`).join("\n") +
-    `\n${ultima.absorbido ? `Redondeo a tu favor: -${plataExacta(ultima.absorbido)}\n` : ""}Total: ${plataExacta(ultima.total - ultima.absorbido)} (${nombreMedio(ultima.medio)})\n¡Gracias!`;
+    `\n${ultima.absorbido ? `Redondeo a tu favor: -${plataExacta(ultima.absorbido)}\n` : ""}Total: ${plataExacta(ultima.total - ultima.absorbido)} (${textoPartes(ultima.pagos)})\n¡Gracias!`;
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
       <span className="text-(--t-suave)">Comprobante:</span>

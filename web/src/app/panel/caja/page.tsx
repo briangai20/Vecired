@@ -6,6 +6,7 @@ import { BotonEnviar } from "@/components/boton-enviar";
 import { ElegirDia } from "@/components/panel/elegir-dia";
 import { Bloqueado, Dato, Encabezado } from "@/components/panel/partes";
 import { fechaAR, plata, plataExacta } from "@/lib/formato";
+import { nombrePago, partesPago } from "@/lib/panel/pagos";
 import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { cuentaHasta, cuentaPorDia, cuentaTurno, finDelDia, type DatosTurno } from "@/lib/panel/caja";
 import { MEDIOS, nombreMedio } from "@/lib/panel/gestion";
@@ -59,24 +60,24 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
   const [{ data: ventasDia }, { data: ventasTurno }, { data: cobros }, { data: movsCaja }, { data: semana }, { data: cierres }, { data: devueltas }, { data: anuladas }] = await Promise.all([
     supabase
       .from("ventas")
-      .select("id, numero, total, medio_pago, creada_en, anulada_en, absorbido, autor_id, cliente:clientes(nombre), venta_items(nombre, cantidad, unidad), devoluciones(total)")
+      .select("id, numero, total, medio_pago, medio2, monto2, creada_en, anulada_en, absorbido, autor_id, cliente:clientes(nombre), venta_items(nombre, cantidad, unidad), devoluciones(total)")
       .eq("comercio_id", c)
       .gte("creada_en", inicioDia)
       .lt("creada_en", finDia)
       .order("creada_en", { ascending: false })
       .limit(1000),
-    paginado((d, h) => supabase.from("ventas").select("total, medio_pago, absorbido, creada_en, cliente:clientes(nombre)").eq("comercio_id", c).gte("creada_en", desde).is("anulada_en", null).order("id").range(d, h)),
+    paginado((d, h) => supabase.from("ventas").select("total, medio_pago, medio2, monto2, absorbido, creada_en, cliente:clientes(nombre)").eq("comercio_id", c).gte("creada_en", desde).is("anulada_en", null).order("id").range(d, h)),
     paginado((d, h) => supabase.from("cuenta_movimientos").select("monto, medio_pago, creado_en, cliente:clientes(nombre)").eq("comercio_id", c).eq("tipo", "pago").gte("creado_en", desde).order("id").range(d, h)),
     supabase.from("caja_movimientos").select("id, tipo, monto, medio_pago, concepto, creado_en").eq("comercio_id", c).gte("creado_en", desde).order("creado_en", { ascending: false }),
     paginado((d, h) => supabase.from("ventas").select("total, creada_en").eq("comercio_id", c).gte("creada_en", hace7).is("anulada_en", null).order("id").range(d, h)),
     supabase.from("caja_cierres").select("id, hasta, total_ventas, efectivo_esperado, efectivo_contado, nota, cajero").eq("comercio_id", c).order("hasta", { ascending: false }).limit(10),
     paginado((d, h) => supabase.from("devoluciones").select("total, medio_pago, creada_en").eq("comercio_id", c).gte("creada_en", desde).order("id").range(d, h)),
     // Ventas de antes que se anularon en este turno: la plata salió ahora de la caja.
-    paginado((d, h) => supabase.from("ventas").select("total, absorbido, medio_pago, anulada_en").eq("comercio_id", c).lt("creada_en", desde).gte("anulada_en", desde).neq("medio_pago", "fiado").order("id").range(d, h)),
+    paginado((d, h) => supabase.from("ventas").select("total, absorbido, medio_pago, medio2, monto2, anulada_en").eq("comercio_id", c).lt("creada_en", desde).gte("anulada_en", desde).neq("medio_pago", "fiado").order("id").range(d, h)),
   ]);
   const devolucionesTurno = [
     ...(devueltas ?? []),
-    ...(anuladas ?? []).map((v) => ({ total: Number(v.total) - Number(v.absorbido), medio_pago: v.medio_pago as string, creada_en: v.anulada_en! })),
+    ...(anuladas ?? []).flatMap((v) => partesPago(v).map((p, i) => ({ total: i ? p.monto : p.monto - Number(v.absorbido), medio_pago: p.medio, creada_en: v.anulada_en! }))),
   ];
   // Quién vendió cada cosa: solo lo ve el dueño.
   const esDueno = a.rol === "dueno";
@@ -181,7 +182,7 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
                       </div>
                       <p className="line-clamp-2 text-xs text-marino/60">{v.venta_items.map((i) => cantidadDe(i.cantidad, i.unidad, i.nombre)).join(", ")}</p>
                       <p className="text-xs text-marino/50">
-                        {v.anulada_en ? "Anulada" : nombreMedio(v.medio_pago)}
+                        {v.anulada_en ? "Anulada" : nombrePago(v)}
                         {v.cliente ? ` · ${v.cliente.nombre}` : ""}
                         {Number(v.absorbido) ? <span className="text-[#b45309]"> · sin cobrar {plataExacta(Number(v.absorbido))}</span> : null}
                         {esDueno && v.autor_id ? ` · vendió ${nombreDe.get(v.autor_id) ?? "otra cuenta"}` : ""}

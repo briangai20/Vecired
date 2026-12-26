@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AvisoCorreccion } from "@/components/aviso-correccion";
 import { ConVoz } from "@/components/con-voz";
+import { nombrePago } from "@/lib/panel/pagos";
 import { buscarClientes } from "@/lib/panel/buscar-clientes";
 import { todas } from "@/lib/supabase/todas";
 import { VerMas } from "@/components/panel/ver-mas";
@@ -64,7 +65,7 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
     elegidoId
       ? supabase
           .from("ventas")
-          .select("id, numero, total, medio_pago, creada_en, anulada_en, devoluciones(id, total, medio_pago, creada_en)")
+          .select("id, numero, total, medio_pago, medio2, monto2, creada_en, anulada_en, devoluciones(id, total, medio_pago, creada_en)")
           .eq("comercio_id", c0)
           .eq("cliente_id", elegidoId)
           .order("creada_en", { ascending: false })
@@ -251,7 +252,7 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
                         <Link href={`/panel/comprobante/${v.numero}`} className="flex items-center gap-2 rounded-lg px-1 py-1.5 text-xs hover:bg-marino/5">
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-semibold">
-                              N.º {String(v.numero).padStart(5, "0")} · {nombreMedio(v.medio_pago)}
+                              N.º {String(v.numero).padStart(5, "0")} · {nombrePago(v)}
                               {v.anulada_en ? " · anulada" : ""}
                             </span>
                             <span className="text-marino/55">{fecha(v.creada_en)}</span>

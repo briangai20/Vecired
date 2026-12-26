@@ -5,6 +5,7 @@ import { Dato, Encabezado } from "@/components/panel/partes";
 import { IconoPanel } from "@/components/panel/iconos";
 import { PrimerosPasos, type Paso } from "@/components/panel/primeros-pasos";
 import { disponibilidad, fechaAR, plata } from "@/lib/formato";
+import { partesPago } from "@/lib/panel/pagos";
 import { accesoPanel, estadoSeccion, puede, usa } from "@/lib/panel/acceso";
 import { diasParaVencer } from "@/lib/panel/revisar-stock";
 import { novedades } from "@/lib/panel/modulos";
@@ -59,16 +60,19 @@ export default async function Resumen() {
     ]);
     const desde = turno ? turno.abierto_en : ultimo ? ultimo.hasta : inicioHoy;
     const [{ data: v }, { data: cobros }, { data: movs }, { data: devs }, { data: anuladas }] = await Promise.all([
-      paginado((d, h) => supabase.from("ventas").select("total, absorbido").eq("comercio_id", c.id).eq("medio_pago", "efectivo").is("anulada_en", null).gte("creada_en", desde).order("id").range(d, h)),
+      paginado((d, h) => supabase.from("ventas").select("total, absorbido, medio_pago, medio2, monto2").eq("comercio_id", c.id).or("medio_pago.eq.efectivo,medio2.eq.efectivo").is("anulada_en", null).gte("creada_en", desde).order("id").range(d, h)),
       paginado((d, h) => supabase.from("cuenta_movimientos").select("monto").eq("comercio_id", c.id).eq("tipo", "pago").eq("medio_pago", "efectivo").gte("creado_en", desde).order("id").range(d, h)),
       supabase.from("caja_movimientos").select("tipo, monto").eq("comercio_id", c.id).eq("medio_pago", "efectivo").gte("creado_en", desde),
       supabase.from("devoluciones").select("total").eq("comercio_id", c.id).eq("medio_pago", "efectivo").gte("creada_en", desde),
-      supabase.from("ventas").select("total, absorbido").eq("comercio_id", c.id).eq("medio_pago", "efectivo").lt("creada_en", desde).gte("anulada_en", desde),
+      supabase.from("ventas").select("total, absorbido, medio_pago, medio2, monto2").eq("comercio_id", c.id).or("medio_pago.eq.efectivo,medio2.eq.efectivo").lt("creada_en", desde).gte("anulada_en", desde),
     ]);
+    // Con dos medios de pago, solo la parte en efectivo.
+    const enEfectivo = (x: { total: number; absorbido: number; medio_pago: string; medio2: string | null; monto2: number | null }) =>
+      partesPago(x).reduce((t, p) => t + (p.medio === "efectivo" ? p.monto : 0), 0) - Number(x.absorbido);
     const efectivo =
       Number(turno ? turno.fondo : (ultimo?.deja_en_caja ?? 0)) +
-      (v ?? []).reduce((t, x) => t + Number(x.total) - Number(x.absorbido), 0) -
-      (anuladas ?? []).reduce((t, x) => t + Number(x.total) - Number(x.absorbido), 0) -
+      (v ?? []).reduce((t, x) => t + enEfectivo(x), 0) -
+      (anuladas ?? []).reduce((t, x) => t + enEfectivo(x), 0) -
       (cobros ?? []).reduce((t, x) => t + Number(x.monto), 0) +
       (movs ?? []).reduce((t, x) => t + (x.tipo === "ingreso" ? 1 : -1) * Number(x.monto), 0) -
       (devs ?? []).reduce((t, x) => t + Number(x.total), 0);

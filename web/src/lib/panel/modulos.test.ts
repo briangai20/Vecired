@@ -14,11 +14,11 @@ describe("mi gestión", () => {
   });
 
   it("sugiere según el rubro", () => {
-    expect(sugeridos("Kiosco", false)).toEqual(["ticket", "turnos", "mas_vendidos", "ventas_espera", "peso", "redondeo", "promos", "clientes", "compras", "maximo", "revision", "espera", "baja_precio", "vencimientos", "perdidas"]);
-    expect(sugeridos("Ferretería", false)).toEqual(["mas_vendidos", "ventas_espera", "peso", "redondeo", "presupuestos", "listas", "clientes", "compras", "revision", "espera", "baja_precio"]);
-    expect(sugeridos("Mercería", false)).toEqual(["mas_vendidos", "ventas_espera", "peso", "redondeo", "presupuestos", "promos", "listas", "clientes", "compras", "revision", "espera", "baja_precio"]);
-    expect(sugeridos("Mascotas", false)).toEqual(["mas_vendidos", "ventas_espera", "peso", "redondeo", "promos", "clientes", "compras", "maximo", "revision", "espera", "baja_precio", "vencimientos", "perdidas"]);
-    expect(sugeridos("Juguetería", false)).toEqual(["mas_vendidos", "ventas_espera", "presupuestos", "promos", "clientes", "compras", "revision", "espera", "baja_precio"]);
+    expect(sugeridos("Kiosco", false)).toEqual(["ticket", "turnos", "mas_vendidos", "ventas_espera", "dos_medios", "peso", "redondeo", "promos", "clientes", "compras", "maximo", "revision", "espera", "baja_precio", "vencimientos", "perdidas"]);
+    expect(sugeridos("Ferretería", false)).toEqual(["mas_vendidos", "ventas_espera", "dos_medios", "peso", "redondeo", "presupuestos", "listas", "clientes", "compras", "revision", "espera", "baja_precio"]);
+    expect(sugeridos("Mercería", false)).toEqual(["mas_vendidos", "ventas_espera", "dos_medios", "peso", "redondeo", "presupuestos", "promos", "listas", "clientes", "compras", "revision", "espera", "baja_precio"]);
+    expect(sugeridos("Mascotas", false)).toEqual(["mas_vendidos", "ventas_espera", "dos_medios", "peso", "redondeo", "promos", "clientes", "compras", "maximo", "revision", "espera", "baja_precio", "vencimientos", "perdidas"]);
+    expect(sugeridos("Juguetería", false)).toEqual(["mas_vendidos", "ventas_espera", "dos_medios", "presupuestos", "promos", "clientes", "compras", "revision", "espera", "baja_precio"]);
   });
 
   it("el pago online se ofrece solo si Mercado Pago está habilitado", () => {

@@ -925,6 +925,7 @@ export async function registrarVenta(
   lista?: number | null, // lista de precios con la que se cobró (supabase/54_listas_de_precios.sql)
   encargo?: CobroDeEncargo | null,
   presupuesto?: number | null, // el que aceptó el cliente (supabase/69_presupuestos_y_horario_del_equipo.sql)
+  segundo?: { medio: MedioPago; monto: number } | null, // la parte que pagó con otro medio (supabase/79_dos_medios_y_aviso_reserva.sql)
 ): Promise<{ numero?: number; total?: number; faltantes?: number; error?: string }> {
   const supabase = await comerciante();
   if (!items.length) return { error: "Agregá al menos un producto." };
@@ -955,6 +956,7 @@ export async function registrarVenta(
     p_cliente: cliente ?? null,
     p_absorbido: Number.isFinite(absorbido) && absorbido > 0 ? Math.round(absorbido * 100) / 100 : 0,
     p_lista: lista && Number.isInteger(lista) ? lista : null,
+    ...(segundo ? { p_medio2: segundo.medio, p_monto2: segundo.monto } : {}),
   };
   const { data, error } = encargo
     ? await supabase.rpc("cobrar_encargo", { p_encargo: encargo.id, p_entregado: encargo.entregado, ...comun })
