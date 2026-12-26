@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { DIAS_STOCK, disponibilidad } from "@/lib/formato";
+import { esperasDe } from "@/lib/panel/esperas";
 import { diasParaVencer } from "@/lib/panel/revisar-stock";
 import { connection } from "next/server";
 import { supabaseServidor } from "@/lib/supabase/servidor";
@@ -25,6 +26,7 @@ export async function SeccionProductos({
   inicial,
   conPeso = false,
   conRevision = false,
+  conEspera = false,
 }: {
   comercio: { id: number };
   conTitulo?: boolean;
@@ -32,11 +34,15 @@ export async function SeccionProductos({
   inicial?: InicialProducto;
   conPeso?: boolean; // usa la venta por peso (Mi gestión)
   conRevision?: boolean; // usa el aviso para revisar el stock (Mi gestión)
+  conEspera?: boolean; // usa "Avisame cuando haya" (Mi gestión)
 }) {
   await connection(); // usa la hora actual: siempre en el momento del pedido
   const supabase = await supabaseServidor();
   const ahora = new Date();
-  const { data: productos } = await supabase.from("productos").select("*").eq("comercio_id", comercio.id).order("nombre");
+  const [{ data: productos }, esperas] = await Promise.all([
+    supabase.from("productos").select("*").eq("comercio_id", comercio.id).order("nombre"),
+    conEspera ? esperasDe(supabase, comercio.id) : new Map<number, number>(),
+  ]);
   const porRevisar = conRevision ? (productos ?? []).filter((p) => p.activo && diasParaVencer(p, ahora) != null).length : 0;
 
   return (
@@ -114,7 +120,7 @@ export async function SeccionProductos({
                 {(productos ?? []).map((p) => (
                   // La clave cambia con los datos guardados: así, al guardar (uno, varios o
                   // en bloque) los campos muestran enseguida lo nuevo, sin recargar.
-                  <ProductoFila key={claveProducto(p)} p={p} comercioId={comercio.id} ahora={ahora} conPeso={conPeso} />
+                  <ProductoFila key={claveProducto(p)} p={p} esperan={esperas.get(p.id)} comercioId={comercio.id} ahora={ahora} conPeso={conPeso} />
                 ))}
               </HerramientasProductos>
             </div>

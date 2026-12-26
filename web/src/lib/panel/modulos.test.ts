@@ -14,11 +14,11 @@ describe("mi gestión", () => {
   });
 
   it("sugiere según el rubro", () => {
-    expect(sugeridos("Kiosco", false)).toEqual(["ticket", "turnos", "peso", "redondeo", "promos", "clientes", "compras", "maximo", "revision", "vencimientos", "perdidas"]);
-    expect(sugeridos("Ferretería", false)).toEqual(["peso", "redondeo", "presupuestos", "listas", "clientes", "compras", "revision"]);
-    expect(sugeridos("Mercería", false)).toEqual(["peso", "redondeo", "presupuestos", "promos", "listas", "clientes", "compras", "revision"]);
-    expect(sugeridos("Mascotas", false)).toEqual(["peso", "redondeo", "promos", "clientes", "compras", "maximo", "revision", "vencimientos", "perdidas"]);
-    expect(sugeridos("Juguetería", false)).toEqual(["presupuestos", "promos", "clientes", "compras", "revision"]);
+    expect(sugeridos("Kiosco", false)).toEqual(["ticket", "turnos", "peso", "redondeo", "promos", "clientes", "compras", "maximo", "revision", "espera", "vencimientos", "perdidas"]);
+    expect(sugeridos("Ferretería", false)).toEqual(["peso", "redondeo", "presupuestos", "listas", "clientes", "compras", "revision", "espera"]);
+    expect(sugeridos("Mercería", false)).toEqual(["peso", "redondeo", "presupuestos", "promos", "listas", "clientes", "compras", "revision", "espera"]);
+    expect(sugeridos("Mascotas", false)).toEqual(["peso", "redondeo", "promos", "clientes", "compras", "maximo", "revision", "espera", "vencimientos", "perdidas"]);
+    expect(sugeridos("Juguetería", false)).toEqual(["presupuestos", "promos", "clientes", "compras", "revision", "espera"]);
   });
 
   it("el pago online se ofrece solo si Mercado Pago está habilitado", () => {

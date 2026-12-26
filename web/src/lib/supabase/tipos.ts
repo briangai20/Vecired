@@ -1093,6 +1093,9 @@ export type Database = {
       cancelar_cambio_nombre: { Args: { p_comercio: number }; Returns: undefined }
       resolver_cambio_nombre: { Args: { p_cambio: number; p_aprobar: boolean; p_motivo?: string }; Returns: undefined }
       es_comerciante: { Args: never; Returns: boolean }
+      espera_de: { Args: { p_producto: number }; Returns: { se_ofrece: boolean; anotado: boolean }[] }
+      esperar_stock: { Args: { p_producto: number; p_quiero: boolean }; Returns: boolean }
+      esperas_del_comercio: { Args: { p_comercio: number }; Returns: { producto_id: number; cuantos: number }[] }
       es_dueno: { Args: { p_comercio: number }; Returns: boolean }
       es_dueno_carpeta: { Args: { p_carpeta: string }; Returns: boolean }
       invitar_miembro: { Args: { p_comercio: number; p_email: string; p_rol: string; p_permisos: string[] }; Returns: string }

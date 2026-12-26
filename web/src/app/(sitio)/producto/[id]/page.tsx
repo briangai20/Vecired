@@ -15,6 +15,7 @@ import { AgregarCarrito } from "@/components/agregar-carrito";
 import { usuarioActual } from "@/lib/sesion";
 import { FormReserva } from "./form-reserva";
 import { FormPregunta } from "./form-pregunta";
+import { Avisame } from "./avisame";
 import { borrarPregunta } from "./acciones";
 import { BotonEnviar } from "@/components/boton-enviar";
 import { supabaseServidor } from "@/lib/supabase/servidor";
@@ -297,9 +298,14 @@ async function Producto({ params }: Pick<Props, "params">) {
               />
             </Suspense>
           ) : (
-            <button type="button" disabled className="boton mt-5 w-full rounded-xl px-4 py-3 text-sm font-semibold">
-              {textoBoton}
-            </button>
+            <>
+              <button type="button" disabled className="boton mt-5 w-full rounded-xl px-4 py-3 text-sm font-semibold">
+                {textoBoton}
+              </button>
+              <Suspense fallback={null}>
+                <Espera productoId={p.id} />
+              </Suspense>
+            </>
           )}
           {whatsapp ? (
             <a
@@ -463,6 +469,16 @@ async function Reserva(props: React.ComponentProps<typeof FormReserva>) {
     );
   }
   return <FormReserva {...props} />;
+}
+
+// "Avisame cuando haya": solo si el comercio usa esa función (y no es el suyo).
+async function Espera({ productoId }: { productoId: number }) {
+  const usuario = await usuarioActual();
+  const supabase = await supabaseServidor();
+  const { data } = await supabase.rpc("espera_de", { p_producto: productoId });
+  const e = data?.[0];
+  if (!e?.se_ofrece) return null;
+  return <Avisame productoId={productoId} anotado={e.anotado} conSesion={!!usuario} />;
 }
 
 // Preguntas públicas con sus respuestas, y el formulario para preguntar.

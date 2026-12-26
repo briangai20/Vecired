@@ -44,6 +44,10 @@ export default function PaginaPrivacidad() {
             favoritos.
           </li>
           <li>
+            <strong>Productos que esperás:</strong> si tocás “Avisame cuando haya”, guardamos qué producto esperás para avisarte
+            cuando vuelva. Se borra cuando te avisamos o si lo cancelás. El comercio ve cuántas personas lo esperan, no quiénes son.
+          </li>
+          <li>
             <strong>Avisos:</strong> los avisos que te mandamos dentro de VeciRed (se borran solos a los 7 días) y, si activás los
             avisos en tu celular o compu, los datos técnicos que tu navegador nos da para poder mandártelos.
           </li>

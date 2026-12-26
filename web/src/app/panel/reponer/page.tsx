@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { ultimosCostos } from "@/lib/panel/consultas";
+import { esperasDe } from "@/lib/panel/esperas";
 import { hayQueReponer, hoyAR, textoDias } from "@/lib/panel/gestion";
 import { plata } from "@/lib/formato";
 import { deMas, planReposicion, textoDura, textoRitmo, visitas } from "@/lib/panel/reposicion";
@@ -28,7 +29,7 @@ export default async function PaginaReponer() {
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
   const supabase = await supabaseServidor();
   const hace30 = new Date(new Date(`${hoyAR().fecha}T00:00:00-03:00`).getTime() - 30 * 86_400_000).toISOString();
-  const [{ data: productos }, { data: proveedores }, { data: compras }, { data: pedidos }, { data: vendidos }, { data: retiradas }, costos, { data: usados }, { data: recetas }] = await Promise.all([
+  const [{ data: productos }, { data: proveedores }, { data: compras }, { data: pedidos }, { data: vendidos }, { data: retiradas }, costos, { data: usados }, { data: recetas }, esperas] = await Promise.all([
     paginado((d, h) => supabase.from("productos").select("id, nombre, codigo, stock, stock_minimo, stock_maximo, unidad, modo, proveedor_id, activo").eq("comercio_id", a.comercio.id).eq("modo", "exacto").order("nombre").range(d, h)),
     supabase.from("proveedores").select("id, nombre, contacto, whatsapp, dias").eq("comercio_id", a.comercio.id).order("nombre"),
     // La última compra de cada proveedor: al cargarla se borra el "Ya lo pedí".
@@ -65,6 +66,8 @@ export default async function PaginaReponer() {
     usa(a, "recetas") ? paginado((d, h) => supabase.from("insumos_usados").select("insumo_id, cantidad").eq("comercio_id", a.comercio.id).gte("creada_en", hace30).order("id").range(d, h)) : Promise.resolve({ data: [] }),
     // Lo que se elabora en el local no se le pide a un proveedor.
     usa(a, "recetas") ? supabase.from("recetas").select("producto_id").eq("comercio_id", a.comercio.id).eq("forma", "tanda").limit(1000) : Promise.resolve({ data: [] }),
+    // Cuántos clientes esperan lo agotado ("Avisame cuando haya").
+    usa(a, "espera") ? esperasDe(supabase, a.comercio.id) : new Map<number, number>(),
   ]);
   const vendido30 = new Map<number, number>();
   const deRecetas = (usados ?? []).map((u) => ({ producto_id: u.insumo_id, cantidad: u.cantidad }));
@@ -111,6 +114,7 @@ export default async function PaginaReponer() {
       costo: costos.get(p.id) ?? null,
       ritmo: x.porDia ? [textoRitmo(x.porDia, p.unidad), textoDura(x.duraDias)].filter(Boolean).join(" · ") : null,
       seTermina: !hayQueReponer(p) && x.seTermina,
+      esperan: esperas.get(p.id) ?? 0,
     };
   };
   const catalogo = ps.map((p) => ({ ...item(p), proveedor: p.proveedor_id }));

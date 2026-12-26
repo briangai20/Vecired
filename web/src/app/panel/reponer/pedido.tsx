@@ -12,6 +12,7 @@ import { plataExacta } from "@/lib/formato";
 import { costoPedido, cuandoPedido, pedidoVigente, type PedidoAnotado } from "@/lib/panel/pedidos";
 import { anotarPedido, desmarcarPedido } from "../gestion-acciones";
 import { ElegirProveedor, type Proveedor } from "./elegir-proveedor";
+import { textoEsperan } from "@/lib/panel/esperas";
 import { ajustar, cantidadDe, redondear3, textoCantidad, unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
 
 export type ItemPedido = {
@@ -27,6 +28,7 @@ export type ItemPedido = {
   sugerido: number;
   costo?: number | null; // último precio de compra
   ritmo?: string | null; // "vendés 2 por día · alcanza para 3 días"
+  esperan?: number; // clientes que tocaron "Avisame cuando haya"
   seTermina?: boolean; // no bajó del mínimo, pero no llega a la entrega siguiente
 };
 // Cualquier producto con cantidad exacta, para sumar al pedido aunque no esté bajo.
@@ -201,6 +203,7 @@ export function PedidoProveedor({
                   {p.activo ? "" : " · oculto en la web"}
                   {pedido?.items[p.id] ? <b className="text-[#15803d]"> · pedido: {textoCantidad(pedido.items[p.id], p.unidad)}</b> : null}
                 </p>
+                {p.esperan ? <p className="text-xs font-semibold text-[#b45309]">{textoEsperan(p.esperan)}</p> : null}
                 {p.ritmo || p.seTermina ? (
                   <p className="text-xs text-marino/60">
                     {p.seTermina ? <b className="text-[#b45309]">Se termina antes de que vuelva el proveedor</b> : null}

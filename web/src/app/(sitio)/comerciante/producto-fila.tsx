@@ -4,6 +4,7 @@ import { FotoProducto } from "@/components/foto-producto";
 import { Stock } from "@/components/insignias";
 import { confirmarStock, guardarProducto } from "./acciones";
 import { BotonGuardar } from "./boton-guardar";
+import { textoEsperan } from "@/lib/panel/esperas";
 import { porUnidad, vaSuelto } from "@/lib/panel/peso";
 import { CampoCodigo } from "./campo-codigo";
 import { CampoUnidad } from "./campo-unidad";
@@ -19,7 +20,7 @@ const SOLO_SEMAFORO = "group-has-[option[value=exacto]:checked]:hidden group-has
 // inicial: datos para el alta (el código que leyó el lector y lo que se sabe de él).
 export type InicialProducto = { codigo?: string; nombre?: string; marca?: string };
 
-export function ProductoFila({ p, comercioId, ahora, inicial, conPeso = false }: { conPeso?: boolean; p?: Tabla<"productos">; comercioId: number; ahora: Date; inicial?: InicialProducto }) {
+export function ProductoFila({ p, comercioId, ahora, inicial, conPeso = false, esperan = 0 }: { conPeso?: boolean; esperan?: number; p?: Tabla<"productos">; comercioId: number; ahora: Date; inicial?: InicialProducto }) {
   const d = p ? disponibilidad(p, ahora) : null;
   // Se puede elegir por kilo, metro o litro (o ya estaba así).
   const eligeUnidad = conPeso || vaSuelto(p?.unidad);
@@ -50,6 +51,7 @@ export function ProductoFila({ p, comercioId, ahora, inicial, conPeso = false }:
                 {plata(p.precio)}
                 {porUnidad(p.unidad)} · {p.activo ? "Publicado" : "Oculto"}
               </p>
+              {esperan ? <p className="text-xs font-semibold text-[#b45309]">{textoEsperan(esperan)}</p> : null}
               <div className={`mt-1 ${SOLO_ABIERTO}`}>
                 <SubirFoto productoId={p.id} comercioId={comercioId} tieneFoto={!!p.foto_url} />
                 <FotosExtra productoId={p.id} comercioId={comercioId} fotos={p.fotos ?? []} />
