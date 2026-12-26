@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
+import { ConVoz } from "@/components/con-voz";
 import { AvisoCorreccion } from "@/components/aviso-correccion";
 import { buscarCorrigiendo, normalizar } from "@/lib/busqueda";
 import { agregarVencimiento } from "../gestion-acciones";
@@ -49,24 +50,26 @@ export function NuevoVencimiento({ productos, hoy }: { productos: Producto[]; ho
             </button>
           </div>
         ) : (
-          <input
-            id="venc-producto"
-            type="search"
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                if (sugeridos.length === 1 && !hallado.aprox) {
-                  setElegido(sugeridos[0]);
-                  setBusca("");
+          <ConVoz className="mt-1">
+            <input
+              id="venc-producto"
+              type="search"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  if (sugeridos.length === 1 && !hallado.aprox) {
+                    setElegido(sugeridos[0]);
+                    setBusca("");
+                  }
                 }
-              }
-            }}
-            autoComplete="off"
-            placeholder="Nombre o código…"
-            className="campo mt-1 w-full"
-          />
+              }}
+              autoComplete="off"
+              placeholder="Nombre o código…"
+              className="campo pr-12"
+            />
+          </ConVoz>
         )}
         <input type="hidden" name="producto" value={elegido?.id ?? ""} />
         {!elegido && sugeridos.length ? (

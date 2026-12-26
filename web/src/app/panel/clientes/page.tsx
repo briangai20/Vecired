@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ConVoz } from "@/components/con-voz";
 import { VerMas } from "@/components/panel/ver-mas";
 import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import Link from "next/link";
@@ -105,7 +106,9 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
       <div className="mt-5 grid items-start gap-5 xl:grid-cols-[1fr_26rem]">
         <section className={`caja p-4 sm:p-5 ${elegido ? "order-2 xl:order-1" : ""}`}>
           <form className="flex flex-wrap items-center gap-2" action="/panel/clientes">
-            <input name="q" type="search" defaultValue={q} placeholder="Nombre o teléfono" aria-label="Buscar cliente" className="campo min-w-0 flex-1 py-2" />
+            <ConVoz enviar className="min-w-0 flex-1">
+              <input name="q" type="search" defaultValue={q} placeholder="Nombre o teléfono" aria-label="Buscar cliente" className="campo py-2 pr-12" />
+            </ConVoz>
             {ver ? <input type="hidden" name="ver" value={ver} /> : null}
             <button className="rounded-xl border border-marino/20 px-3 py-2 text-sm font-semibold hover:bg-marino/5">Buscar</button>
           </form>

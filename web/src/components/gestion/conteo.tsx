@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { ConVoz } from "@/components/con-voz";
 import { AvisoCorreccion } from "@/components/aviso-correccion";
 import { buscarCorrigiendo, normalizar } from "@/lib/busqueda";
 import { useConCodigo } from "@/components/panel/codigo";
@@ -260,15 +261,17 @@ export function Conteo({ comercioId, productos, propuestos = [], balanza = [] }:
               }
             }}
           >
-            <input
-              ref={campo}
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              enterKeyHint="go"
-              placeholder="Leé el código o buscá por nombre"
-              aria-label="Código o nombre del producto"
-              className="campo min-w-0 flex-1"
-            />
+            <ConVoz className="min-w-0 flex-1">
+              <input
+                ref={campo}
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                enterKeyHint="go"
+                placeholder="Leé el código o buscá por nombre"
+                aria-label="Código o nombre del producto"
+                className="campo pr-12"
+              />
+            </ConVoz>
             <BotonLector onCodigo={leer} etiqueta="Contar con la cámara" className="flex shrink-0 items-center gap-1.5 rounded-xl border border-(--t-borde) px-3 text-sm font-semibold hover:bg-(--t-capa-2)" />
           </form>
           {pesar ? (

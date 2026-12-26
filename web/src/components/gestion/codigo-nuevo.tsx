@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { ConVoz } from "@/components/con-voz";
 import { AvisoCorreccion } from "@/components/aviso-correccion";
 import { buscarCorrigiendo, normalizar } from "@/lib/busqueda";
 import { asignarCodigo, datosDeCodigo, type DatosCodigo } from "@/app/panel/gestion-acciones";
@@ -84,17 +85,19 @@ export function CodigoNuevo({
         <>
           <p className="mt-3 text-xs font-semibold">¿Es un producto que ya tenés cargado?</p>
           <div className="mt-1 flex flex-wrap gap-2">
-            <input
-              type="search"
-              value={busca}
-              onChange={(e) => {
-                setBusca(e.target.value);
-                setElegido(null);
-              }}
-              placeholder="Buscá el producto…"
-              aria-label="Buscar el producto que tiene este código"
-              className="campo min-w-0 basis-full py-1.5 sm:flex-1 sm:basis-auto"
-            />
+            <ConVoz className="min-w-0 basis-full sm:flex-1 sm:basis-auto">
+              <input
+                type="search"
+                value={busca}
+                onChange={(e) => {
+                  setBusca(e.target.value);
+                  setElegido(null);
+                }}
+                placeholder="Buscá el producto…"
+                aria-label="Buscar el producto que tiene este código"
+                className="campo py-1.5 pr-12"
+              />
+            </ConVoz>
             <select value={elegido ?? ""} onChange={(e) => setElegido(Number(e.target.value) || null)} aria-label="Producto" className="campo min-w-0 basis-full py-1.5 sm:flex-1 sm:basis-auto">
               <option value="">{candidatos.length ? "Elegí el producto" : "No hay coincidencias"}</option>
               {candidatos.map((p) => (

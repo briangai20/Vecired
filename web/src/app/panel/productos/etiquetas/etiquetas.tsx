@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { ConVoz } from "@/components/con-voz";
 import { AvisoCorreccion } from "@/components/aviso-correccion";
 import { buscarCorrigiendo } from "@/lib/busqueda";
 import { barras, codigoDeBarras } from "@/lib/panel/codigo-barras";
@@ -122,7 +123,9 @@ export function Etiquetas({
             </p>
           ) : null}
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
-            <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar por nombre, marca o código" aria-label="Buscar producto" className="campo sm:col-span-3" />
+            <ConVoz className="sm:col-span-3">
+              <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar por nombre, marca o código" aria-label="Buscar producto" className="campo pr-12" />
+            </ConVoz>
             <select value={proveedor} onChange={(e) => setProveedor(e.target.value)} aria-label="Proveedor" className="campo">
               <option value="">Todos los proveedores</option>
               {proveedores.map((p) => (

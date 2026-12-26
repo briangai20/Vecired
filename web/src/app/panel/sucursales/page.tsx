@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ConVoz } from "@/components/con-voz";
 import { AvisoCorreccion } from "@/components/aviso-correccion";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { buscarCorrigiendo } from "@/lib/busqueda";
@@ -174,7 +175,9 @@ export default async function PaginaSucursales({ searchParams }: { searchParams:
         <section className="caja mt-4 p-4 sm:p-5">
           <h2 className="text-lg font-black">¿En qué local hay?</h2>
           <form className="mt-2 flex gap-2">
-            <input name="q" defaultValue={q} placeholder="Nombre o código del producto" aria-label="Producto" className="campo min-w-0 flex-1" />
+            <ConVoz enviar className="min-w-0 flex-1">
+              <input name="q" defaultValue={q} placeholder="Nombre o código del producto" aria-label="Producto" className="campo pr-12" />
+            </ConVoz>
             <button className="boton shrink-0 rounded-xl px-4 text-sm font-semibold">Buscar</button>
           </form>
           {hallado?.aprox ? <AvisoCorreccion q={q} corregida={hallado.corregida} /> : null}

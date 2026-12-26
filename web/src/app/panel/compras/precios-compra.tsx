@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ConVoz } from "@/components/con-voz";
 import { AvisoCorreccion } from "@/components/aviso-correccion";
 import { buscarCorrigiendo } from "@/lib/busqueda";
 import { plataExacta } from "@/lib/formato";
@@ -34,7 +35,9 @@ export function PreciosCompra({ productos, proveedores }: { productos: PrecioCom
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar producto…" aria-label="Buscar producto" className="campo max-w-xs flex-1 basis-48 py-2" />
+        <ConVoz className="max-w-xs flex-1 basis-48">
+          <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar producto…" aria-label="Buscar producto" className="campo py-2 pr-12" />
+        </ConVoz>
         <select value={de} onChange={(e) => setDe(e.target.value)} aria-label="Proveedor" className="campo w-48 py-2 text-sm">
           <option value="">Todos los proveedores</option>
           {proveedores.map((p) => (

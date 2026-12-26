@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ConVoz } from "@/components/con-voz";
 import { AvisoCorreccion } from "@/components/aviso-correccion";
 import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import { ColumnaPegajosa } from "@/components/panel/columna-pegajosa";
@@ -106,7 +107,9 @@ export function ListaPrecios({
           <h2 className="text-base font-bold">1. Qué productos van</h2>
           <p className="mt-0.5 text-xs text-marino/60">Van los activos con precio. Filtrá por rubro o proveedor, o destildá los que no quieras mandar.</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar por nombre, marca o código" aria-label="Buscar producto" className="campo sm:col-span-2" />
+            <ConVoz className="sm:col-span-2">
+              <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar por nombre, marca o código" aria-label="Buscar producto" className="campo pr-12" />
+            </ConVoz>
             {grupos.length ? (
               <select value={grupo} onChange={(e) => setGrupo(e.target.value)} aria-label="Rubro" className="campo">
                 <option value="">Todos los rubros</option>

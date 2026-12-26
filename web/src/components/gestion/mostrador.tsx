@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ComponentProps } from "react";
+import { ConVoz } from "@/components/con-voz";
 import { AvisoCorreccion } from "@/components/aviso-correccion";
 import { buscarCorrigiendo, normalizar } from "@/lib/busqueda";
 import { plata, plataExacta } from "@/lib/formato";
@@ -775,29 +776,31 @@ function MostradorAdentro({
         {devolver ? <BuscarParaDevolver ventas={ventasHoy} alCerrar={() => setDevolver(false)} /> : null}
         {/* En el celular el buscador va solo en su fila (entra el texto de ayuda entero); Filtros y Cámara, debajo. */}
         <div className="mt-1 flex flex-wrap gap-2 sm:flex-nowrap">
-          <input
-            id="buscar-mostrador"
-            ref={campo}
-            type="search"
-            value={busca}
-            onChange={(e) => {
-              setBusca(e.target.value);
-              setCuantos(POR_TANDA);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
-                e.preventDefault();
-                enter();
-              } else if (e.key === "Escape" && busca) {
-                e.preventDefault();
-                setBusca("");
-              }
-            }}
-            aria-keyshortcuts="F2"
-            autoComplete="off"
-            placeholder="Nombre, marca, talle, color o código…"
-            className="campo min-w-0 basis-full text-base sm:flex-1 sm:basis-auto"
-          />
+          <ConVoz className="min-w-0 basis-full sm:flex-1 sm:basis-auto">
+            <input
+              id="buscar-mostrador"
+              ref={campo}
+              type="search"
+              value={busca}
+              onChange={(e) => {
+                setBusca(e.target.value);
+                setCuantos(POR_TANDA);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
+                  e.preventDefault();
+                  enter();
+                } else if (e.key === "Escape" && busca) {
+                  e.preventDefault();
+                  setBusca("");
+                }
+              }}
+              aria-keyshortcuts="F2"
+              autoComplete="off"
+              placeholder="Nombre, marca, talle, color o código…"
+              className="campo text-base pr-12"
+            />
+          </ConVoz>
           <button
             type="button"
             onClick={() => setVerFiltros(!verFiltros)}
@@ -1564,7 +1567,9 @@ function BuscarParaDevolver({ ventas, alCerrar }: { ventas: VentaHoy[]; alCerrar
         </button>
       </div>
       <div className="mt-2 flex flex-wrap gap-2">
-        <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Producto o cliente…" aria-label="Buscar la venta" className="campo min-w-0 flex-1 basis-40 py-1.5" />
+        <ConVoz className="min-w-0 flex-1 basis-40">
+          <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Producto o cliente…" aria-label="Buscar la venta" className="campo py-1.5 pr-12" />
+        </ConVoz>
         <form
           className="flex gap-1.5"
           onSubmit={(e) => {

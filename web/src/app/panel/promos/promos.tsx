@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { activarPromo, borrarPromo, guardarPromo, type DatosPromo } from "@/app/panel/gestion-acciones";
+import { ConVoz } from "@/components/con-voz";
 import { AvisoCorreccion } from "@/components/aviso-correccion";
 import { buscarCorrigiendo, normalizar } from "@/lib/busqueda";
 import { plata, plataExacta } from "@/lib/formato";
@@ -116,7 +117,9 @@ function ElegirProducto({ productos, alElegir, etiqueta }: { productos: Producto
     <div className="text-xs">
       <label className="block">
         {etiqueta}
-        <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscá por nombre…" className="campo mt-1" />
+        <ConVoz className="mt-1">
+          <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscá por nombre…" className="campo pr-12" />
+        </ConVoz>
       </label>
       {hallado.aprox ? <AvisoCorreccion q={texto} corregida={hallado.corregida} alCorregir={setTexto} className="mt-1" /> : null}
       {encontrados.length ? (

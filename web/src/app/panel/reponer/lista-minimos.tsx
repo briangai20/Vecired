@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { ConVoz } from "@/components/con-voz";
 import { BotonVerMas } from "@/components/panel/ver-mas";
 import { useConCodigo } from "@/components/panel/codigo";
 import { AvisoCorreccion } from "@/components/aviso-correccion";
@@ -123,17 +124,19 @@ export function ListaMinimos({ productos, proveedores, conMaximo }: { productos:
   return (
     <div className="mt-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <input
-          type="search"
-          value={busca}
-          onChange={(e) => {
-            setBusca(e.target.value);
-            setCuantos(POR_TANDA);
-          }}
-          placeholder="Buscar producto…"
-          aria-label="Buscar producto"
-          className="campo max-w-xs flex-1 basis-48 py-2"
-        />
+        <ConVoz className="max-w-xs flex-1 basis-48">
+          <input
+            type="search"
+            value={busca}
+            onChange={(e) => {
+              setBusca(e.target.value);
+              setCuantos(POR_TANDA);
+            }}
+            placeholder="Buscar producto…"
+            aria-label="Buscar producto"
+            className="campo py-2 pr-12"
+          />
+        </ConVoz>
         <label className="flex items-center gap-1.5 text-sm">
           <input type="checkbox" checked={sinProveedor} onChange={(e) => setSinProveedor(e.target.checked)} /> Sin proveedor
         </label>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ConVoz } from "@/components/con-voz";
 import { VerMas } from "@/components/panel/ver-mas";
 import { AvisoCorreccion } from "@/components/aviso-correccion";
 import { buscarCorrigiendo } from "@/lib/busqueda";
@@ -49,7 +50,9 @@ export function HistorialStock({ movimientos }: { movimientos: Movimiento[] }) {
   return (
     <div>
       <div className="flex flex-wrap gap-2">
-        <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar un producto…" aria-label="Buscar en el historial" className="campo min-w-0 flex-1 basis-48" />
+        <ConVoz className="min-w-0 flex-1 basis-48">
+          <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar un producto…" aria-label="Buscar en el historial" className="campo pr-12" />
+        </ConVoz>
         <select value={motivo} onChange={(e) => setMotivo(e.target.value as typeof motivo)} aria-label="Filtrar por motivo" className="campo w-auto">
           <option value="">Todos los motivos</option>
           {Object.entries(MOTIVOS).map(([k, t]) => (

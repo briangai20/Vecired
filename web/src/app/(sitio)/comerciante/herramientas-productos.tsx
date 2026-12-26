@@ -2,6 +2,7 @@
 
 import { useConCodigo } from "@/components/panel/codigo";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { ConVoz } from "@/components/con-voz";
 import { buscarCorrigiendo } from "@/lib/busqueda";
 import { cambiarEnBloque, guardarVarios, type AccionLote } from "./acciones";
 
@@ -136,18 +137,20 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
       {/* Buscador y filtros */}
       <div className="space-y-2 rounded-2xl border border-(--t-borde) p-3">
         <div className="flex items-center gap-2">
-          <input
-            type="search"
-            value={texto}
-            onChange={(e) => {
-              setTexto(e.target.value);
-              setCuantos(DE_A);
-            }}
-            aria-label="Buscar un producto"
-            placeholder="Nombre, marca o código"
-            className="campo min-w-0 flex-1"
-            autoComplete="off"
-          />
+          <ConVoz className="min-w-0 flex-1">
+            <input
+              type="search"
+              value={texto}
+              onChange={(e) => {
+                setTexto(e.target.value);
+                setCuantos(DE_A);
+              }}
+              aria-label="Buscar un producto"
+              placeholder="Nombre, marca o código"
+              className="campo pr-12"
+              autoComplete="off"
+            />
+          </ConVoz>
           {/* En el celular los filtros se abren con este botón; en la compu se ven siempre. */}
           <button
             type="button"

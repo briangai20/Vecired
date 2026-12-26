@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ConVoz } from "@/components/con-voz";
 import { VerMas } from "@/components/panel/ver-mas";
 import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import { useState, useTransition } from "react";
@@ -239,14 +240,16 @@ export function PedidoProveedor({
 
       {/* Sumar algo que no está bajo (por ejemplo, para aprovechar el viaje del proveedor). */}
       <div className="relative mt-2">
-        <input
-          type="search"
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-          placeholder="+ Sumar otro producto al pedido…"
-          aria-label="Sumar otro producto al pedido"
-          className="campo py-1.5 text-sm"
-        />
+        <ConVoz>
+          <input
+            type="search"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="+ Sumar otro producto al pedido…"
+            aria-label="Sumar otro producto al pedido"
+            className="campo py-1.5 text-sm pr-12"
+          />
+        </ConVoz>
         {buscando ? (
           <ul className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-auto rounded-xl bg-white text-sm shadow-lg ring-1 ring-marino/15">
             {hallado?.aprox ? (

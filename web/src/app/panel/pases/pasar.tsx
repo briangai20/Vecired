@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { enviarMercaderia, pedirMercaderia } from "@/app/panel/gestion-acciones";
+import { ConVoz } from "@/components/con-voz";
 import { BotonLector } from "@/components/gestion/lector-codigo";
 import { useConCodigo } from "@/components/panel/codigo";
 import { AvisoCorreccion } from "@/components/aviso-correccion";
@@ -104,20 +105,22 @@ export function NuevoPase({ local, otras, catalogos, propios }: { local: string;
 
       <div className="mt-3">
         <div className="flex gap-2">
-          <input
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter") return;
-              e.preventDefault();
-              const p = buscarPorCodigo(productos, busca) ?? (encontrados.length === 1 && !hallado.aprox ? encontrados[0] : null);
-              if (p) sumar(p);
-            }}
-            disabled={modo === "pedir" && !otra}
-            placeholder={modo === "pedir" ? `Producto de ${otra ? nombreOtra : "la otra sucursal"}` : "Producto o código"}
-            aria-label="Sumar producto"
-            className="campo min-w-0 flex-1"
-          />
+          <ConVoz apagado={modo === "pedir" && !otra} className="min-w-0 flex-1">
+            <input
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                const p = buscarPorCodigo(productos, busca) ?? (encontrados.length === 1 && !hallado.aprox ? encontrados[0] : null);
+                if (p) sumar(p);
+              }}
+              disabled={modo === "pedir" && !otra}
+              placeholder={modo === "pedir" ? `Producto de ${otra ? nombreOtra : "la otra sucursal"}` : "Producto o código"}
+              aria-label="Sumar producto"
+              className="campo pr-12"
+            />
+          </ConVoz>
           <BotonLector
             onCodigo={(c) => {
               const p = buscarPorCodigo(productos, c);

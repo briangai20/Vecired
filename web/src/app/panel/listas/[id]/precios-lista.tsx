@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { listaDeCliente, precioFijoEnLista } from "@/app/panel/gestion-acciones";
+import { ConVoz } from "@/components/con-voz";
 import { AvisoCorreccion } from "@/components/aviso-correccion";
 import { buscarCorrigiendo } from "@/lib/busqueda";
 import { plata } from "@/lib/formato";
@@ -26,7 +27,9 @@ export function PreciosLista({ lista, productos, fijos: fijosIniciales, clientes
       <section className="caja @container p-4 sm:p-5">
         <h2 className="text-lg font-black">Precios en esta lista</h2>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <input value={busca} onChange={(e) => { setBusca(e.target.value); setMostrar(POR_PAGINA); }} placeholder="Buscar producto o código" aria-label="Buscar producto" className="campo min-w-0 flex-1" />
+          <ConVoz className="min-w-0 flex-1">
+            <input value={busca} onChange={(e) => { setBusca(e.target.value); setMostrar(POR_PAGINA); }} placeholder="Buscar producto o código" aria-label="Buscar producto" className="campo pr-12" />
+          </ConVoz>
           <label className="flex items-center gap-1.5 text-sm">
             <input type="checkbox" checked={soloFijos} onChange={(e) => setSoloFijos(e.target.checked)} className="h-4 w-4 accent-naranja" />
             Solo con precio fijo ({cuantosFijos})

@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { borrarReceta, deshacerTanda, elaborarTanda, guardarReceta } from "@/app/panel/gestion-acciones";
+import { ConVoz } from "@/components/con-voz";
 import { useConCodigo } from "@/components/panel/codigo";
 import { AvisoCorreccion } from "@/components/aviso-correccion";
 import { buscarCorrigiendo, normalizar } from "@/lib/busqueda";
@@ -382,18 +383,20 @@ function Buscador({ etiqueta, ayuda, productos, alElegir }: { etiqueta: string; 
     <div>
       <label className="block text-xs">
         {etiqueta}
-        <input
-          type="search"
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter") return;
-            e.preventDefault();
-            if (encontrados.length === 1 && !hallado.aprox) elegir(encontrados[0]);
-          }}
-          placeholder="Buscá el producto…"
-          className="campo mt-1"
-        />
+        <ConVoz className="mt-1">
+          <input
+            type="search"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              if (encontrados.length === 1 && !hallado.aprox) elegir(encontrados[0]);
+            }}
+            placeholder="Buscá el producto…"
+            className="campo pr-12"
+          />
+        </ConVoz>
       </label>
       {hallado.aprox ? <AvisoCorreccion q={busca} corregida={hallado.corregida} alCorregir={setBusca} className="mt-1" /> : null}
       {encontrados.length ? (

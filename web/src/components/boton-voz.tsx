@@ -10,12 +10,14 @@ const nada = () => () => {};
 export function BotonVoz({
   alEscuchar,
   alTerminar,
+  apagado = false,
   className = "",
 }: {
   /** Lo que va entendiendo, mientras se habla. */
   alEscuchar: (texto: string) => void;
   /** Lo que se dijo, cuando termina. */
   alTerminar: (texto: string) => void;
+  apagado?: boolean;
   className?: string;
 }) {
   const hay = useSyncExternalStore(nada, () => !!claseReconocedor(), () => false);
@@ -96,10 +98,11 @@ export function BotonVoz({
       <button
         type="button"
         onClick={tocar}
+        disabled={apagado}
         aria-label={escuchando ? "Terminar de hablar" : "Buscar hablando"}
         aria-pressed={escuchando}
         title={escuchando ? "Terminar de hablar" : "Buscar hablando"}
-        className={`grid h-9 w-9 place-items-center rounded-lg transition ${escuchando ? "animate-pulse bg-naranja text-white" : "text-marino/70 hover:bg-marino/10 hover:text-marino"} ${className}`}
+        className={`grid h-9 w-9 place-items-center rounded-lg transition disabled:opacity-40 ${escuchando ? "animate-pulse bg-naranja text-white" : "text-marino/70 hover:bg-marino/10 hover:text-marino"} ${className}`}
       >
         <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -107,9 +110,9 @@ export function BotonVoz({
         </svg>
       </button>
       {escuchando || aviso ? (
-        <p role="status" className="absolute inset-x-0 top-full z-50 mt-1 rounded-xl border border-marino/10 bg-white px-4 py-2.5 text-sm text-marino shadow-xl shadow-black/30">
+        <span role="status" className="absolute inset-x-0 top-full z-50 mt-1 block rounded-xl border border-marino/10 bg-white px-4 py-2.5 text-sm text-marino shadow-xl shadow-black/30">
           {escuchando ? "🎙️ Te escuchamos… decí qué estás buscando." : aviso}
-        </p>
+        </span>
       ) : null}
     </>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { ConVoz } from "@/components/con-voz";
 import { AvisoCorreccion } from "@/components/aviso-correccion";
 import { buscarCorrigiendo, normalizar } from "@/lib/busqueda";
 import { plata } from "@/lib/formato";
@@ -110,21 +111,23 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [], conV
         Producto: escribí el nombre o el código, o leelo con la pistola o la cámara
       </label>
       <div className="relative mt-1 flex flex-wrap gap-2">
-        <input
-          id="buscar-compra"
-          type="search"
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              if (sugeridos.length === 1 && !hallado.aprox) sumar(sugeridos[0]);
-            }
-          }}
-          autoComplete="off"
-          placeholder="Ej.: yerba o 7790…"
-          className="campo min-w-0 flex-1"
-        />
+        <ConVoz className="min-w-0 flex-1">
+          <input
+            id="buscar-compra"
+            type="search"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                if (sugeridos.length === 1 && !hallado.aprox) sumar(sugeridos[0]);
+              }
+            }}
+            autoComplete="off"
+            placeholder="Ej.: yerba o 7790…"
+            className="campo pr-12"
+          />
+        </ConVoz>
         <BotonLector onCodigo={porCamara} className="flex shrink-0 items-center gap-1.5 rounded-xl border border-marino/20 bg-white px-3 text-sm font-semibold text-marino hover:bg-marino/5" />
         {sugeridos.length ? (
           <ul className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-xl border border-marino/15 bg-white py-1 text-sm text-marino shadow-xl">

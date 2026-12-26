@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ConVoz } from "@/components/con-voz";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { VerMas } from "@/components/panel/ver-mas";
 import { fechaAR, plataExacta } from "@/lib/formato";
@@ -54,7 +55,9 @@ export default async function PaginaPresupuestos({ searchParams }: { searchParam
         <section className="caja p-4 sm:p-5">
           <form action="/panel/presupuestos" className="flex gap-2">
             {ver ? <input type="hidden" name="ver" value={ver} /> : null}
-            <input name="q" defaultValue={q} placeholder="Cliente, producto o número" aria-label="Buscar" className="campo min-w-0 flex-1" />
+            <ConVoz enviar className="min-w-0 flex-1">
+              <input name="q" defaultValue={q} placeholder="Cliente, producto o número" aria-label="Buscar" className="campo pr-12" />
+            </ConVoz>
             <button className="boton shrink-0 rounded-xl px-4 text-sm font-semibold">Buscar</button>
           </form>
           <div className="mt-3 flex flex-wrap gap-1.5 text-xs" role="group" aria-label="Cuáles ver">
