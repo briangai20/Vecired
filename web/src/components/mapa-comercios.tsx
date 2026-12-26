@@ -9,6 +9,7 @@ import { enlaceComoLlegar } from "@/lib/ubicacion";
 import { abrirComoLlegar } from "@/components/como-llegar";
 import { EVENTO_ELEGIDO } from "@/components/comercio-al-instante";
 import { iniciales } from "@/lib/formato";
+import { reportarError } from "@/lib/reportar-error";
 
 export type PuntoComercio = {
   id: number;
@@ -90,6 +91,7 @@ export function MapaComercios({
   const mapa = useRef<MapaMapLibre | null>(null);
   const marcadores = useRef<Marker[]>([]);
   const [listo, setListo] = useState(false);
+  const [sinMapa, setSinMapa] = useState(false);
   // Último encuadre aplicado: solo se vuelve a encuadrar si cambian el centro o el radio,
   // así elegir un comercio no mueve el mapa que la persona acercó o corrió.
   const encuadre = useRef("");
@@ -153,6 +155,10 @@ export function MapaComercios({
       });
       mapa.current = m;
       m.on("load", () => setListo(true));
+    }).catch((e) => {
+      if (cancelado) return;
+      setSinMapa(true);
+      reportarError(e, "No cargó el mapa");
     });
     return () => {
       cancelado = true;
@@ -272,10 +278,15 @@ export function MapaComercios({
     <>
       <div
         ref={contenedor}
-        className={`w-full overflow-hidden rounded-2xl border border-white/20 bg-[#d8d1c4] ${className}`}
+        className={`w-full overflow-hidden rounded-2xl border border-white/20 bg-[#d8d1c4] ${sinMapa ? "hidden" : ""} ${className}`}
         role="region"
         aria-label="Mapa de comercios"
       />
+      {sinMapa ? (
+        <div className={`grid w-full place-items-center rounded-2xl border border-white/20 bg-[#d8d1c4] p-6 text-center text-sm font-semibold text-marino ${className}`}>
+          No pudimos cargar el mapa en este navegador.
+        </div>
+      ) : null}
       {/* Crédito de los datos del mapa (lo pide la licencia de OpenStreetMap): debajo, no adentro. */}
       <p className="mt-1 text-right text-[10px] text-white/45">
         Mapa: ©{" "}

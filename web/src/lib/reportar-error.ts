@@ -3,6 +3,12 @@
 let enviados = 0;
 const vistos = new Set<string>();
 
+// Lo que no es una falla de VeciRed: extensiones del navegador, scripts ajenos y
+// navegadores sin WebGL2 (no pueden dibujar el mapa; ahí se muestra un mensaje).
+export function esRuido(texto: string) {
+  return /ResizeObserver loop|Script error\.?$|chrome-extension|moz-extension|WebGL2 is required/i.test(texto);
+}
+
 export function reportarError(error: unknown, extra?: string) {
   try {
     if (process.env.NODE_ENV !== "production" || enviados >= 3) return;
@@ -10,8 +16,7 @@ export function reportarError(error: unknown, extra?: string) {
     // Los errores del servidor ya se avisan desde el servidor.
     if ("digest" in e && e.digest) return;
     const mensaje = e.message || "Error sin mensaje";
-    // Ruido de extensiones del navegador o de scripts ajenos.
-    if (/ResizeObserver loop|Script error\.?$|chrome-extension|moz-extension/i.test(mensaje + (e.stack ?? ""))) return;
+    if (esRuido(mensaje + (e.stack ?? ""))) return;
     if (vistos.has(mensaje)) return;
     vistos.add(mensaje);
     enviados++;
