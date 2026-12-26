@@ -431,6 +431,12 @@ export type Database = {
         Update: never
         Relationships: []
       }
+      proveedor_cuenta: {
+        Row: { id: number; comercio_id: number; proveedor_id: number | null; tipo: "pago" | "deuda"; monto: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "cheque" | "otro" | null; compra_id: number | null; deuda_id: number | null; caja_id: number | null; vence: string | null; nota: string | null; autor_id: string | null; creado_en: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       registro_cambios: {
         Row: { id: number; comercio_id: number; usuario_id: string | null; autorizo: "dueno" | "encargado" | null; accion: string; detalle: string | null; creado_en: string }
         Insert: never
@@ -1028,6 +1034,9 @@ export type Database = {
       corregir_busqueda: { Args: { p_texto: string }; Returns: string | null }
       mis_preguntas: { Args: { p_producto: number }; Returns: number[] }
       guardar_suscripcion_push: { Args: { p_endpoint: string; p_p256dh: string; p_auth: string }; Returns: undefined }
+      pagar_proveedor: { Args: { p_comercio: number; p_proveedor: number | null; p_monto: number; p_medio: string; p_caja?: boolean; p_compra?: number | null; p_deuda?: number | null; p_nota?: string | null }; Returns: number }
+      anotar_deuda_proveedor: { Args: { p_comercio: number; p_proveedor: number; p_monto: number; p_vence?: string | null; p_nota?: string | null }; Returns: undefined }
+      borrar_de_proveedor: { Args: { p_id: number }; Returns: boolean }
       tiempo_de_respuesta: { Args: { p_comercio: number }; Returns: number | null }
       dias_cerrados: {
         Args: { p_comercio: number; p_desde: string; p_hasta: string }

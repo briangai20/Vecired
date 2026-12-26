@@ -10,10 +10,12 @@ const TEXTOS: Record<string, { nombre?: string; detalle: string }> = {
   perdidas: { detalle: "Lo que se rompe, falta o vence" },
   historial: { detalle: "Cada cambio y su motivo" },
   promos: { detalle: "Se aplican solas al cobrar en el local" },
+  compras: { nombre: "Compras", detalle: "Lo que llega y tus proveedores" },
+  deudas: { nombre: "Cuánto les debo", detalle: "Qué vence y los pagos" },
   ofertas: { nombre: "Ofertas en VeciRed", detalle: "Las ven los vecinos en la página" },
 };
 
-// Las partes de una sección del menú (Productos y stock, Ofertas), para pasar de
+// Las partes de una sección del menú (Productos y stock, Ofertas, Compras), para pasar de
 // una a otra. Las que la persona no puede ver o el comercio apagó no aparecen.
 export function PartesSeccion({ acceso, actual }: { acceso: Acceso; actual: string }) {
   const partes = seccionConPartes(actual)

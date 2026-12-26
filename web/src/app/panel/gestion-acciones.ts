@@ -160,6 +160,53 @@ export async function guardarFactura(compra: number, remito: string, factura: Pa
 }
 
 // ---------------------------------------------------------------------
+// Cuánto les debo a mis proveedores (supabase/82_deudas_con_proveedores.sql)
+// ---------------------------------------------------------------------
+
+export async function pagarProveedor(d: { proveedor: number | null; monto: number; medio: string; caja: boolean; compra?: number; deuda?: number; nota: string }): Promise<Resultado> {
+  const { a, supabase } = await con("productos");
+  if (!(d.monto > 0)) return { error: "Poné cuánto pagaste." };
+  const { data, error } = await supabase.rpc("pagar_proveedor", {
+    p_comercio: a.comercio.id,
+    p_proveedor: d.proveedor,
+    p_monto: d.monto,
+    p_medio: String(d.medio),
+    p_caja: d.caja === true,
+    p_compra: d.compra ?? null,
+    p_deuda: d.deuda ?? null,
+    p_nota: String(d.nota ?? "").slice(0, 120),
+  });
+  if (error) return { error: motivo(error, "anotar el pago") };
+  refresh();
+  return { ok: `Pago anotado${d.caja ? ", también en la caja" : ""}. ${Number(data) > 0 ? `Le seguís debiendo ${plataExacta(Number(data))}.` : "Ya no le debés nada."}` };
+}
+
+export async function anotarDeudaProveedor(d: { proveedor: number; monto: number; vence: string; nota: string }): Promise<Resultado> {
+  const { a, supabase } = await con("productos");
+  if (!esId(d.proveedor)) return { error: "Elegí el proveedor." };
+  if (!(d.monto > 0)) return { error: "Poné cuánto debés." };
+  const { error } = await supabase.rpc("anotar_deuda_proveedor", {
+    p_comercio: a.comercio.id,
+    p_proveedor: d.proveedor,
+    p_monto: d.monto,
+    p_vence: /^\d{4}-\d{2}-\d{2}$/.test(d.vence) ? d.vence : null,
+    p_nota: String(d.nota ?? "").slice(0, 120),
+  });
+  if (error) return { error: motivo(error, "anotar la deuda") };
+  refresh();
+  return { ok: "Deuda anotada." };
+}
+
+export async function borrarDeProveedor(id: number): Promise<Resultado> {
+  const { supabase } = await con("productos");
+  if (!esId(id)) return { error: "No encontramos lo que querés borrar." };
+  const { data, error } = await supabase.rpc("borrar_de_proveedor", { p_id: id });
+  if (error) return { error: motivo(error, "borrarlo") };
+  refresh();
+  return { ok: data ? "Borrado. El gasto queda en la caja, porque esa caja ya se cerró." : "Borrado." };
+}
+
+// ---------------------------------------------------------------------
 // Reponer: stock mínimo y proveedor de cada producto
 // ---------------------------------------------------------------------
 

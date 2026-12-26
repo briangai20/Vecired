@@ -14,11 +14,11 @@ describe("mi gestión", () => {
   });
 
   it("sugiere según el rubro", () => {
-    expect(sugeridos("Kiosco", false)).toEqual(["ticket", "turnos", "mas_vendidos", "ventas_espera", "dos_medios", "cambios", "peso", "redondeo", "promos", "clientes", "compras", "maximo", "revision", "espera", "baja_precio", "responde", "vencimientos", "perdidas"]);
-    expect(sugeridos("Ferretería", false)).toEqual(["mas_vendidos", "ventas_espera", "dos_medios", "cambios", "peso", "redondeo", "presupuestos", "listas", "clientes", "compras", "revision", "espera", "baja_precio", "responde"]);
-    expect(sugeridos("Mercería", false)).toEqual(["mas_vendidos", "ventas_espera", "dos_medios", "cambios", "peso", "redondeo", "presupuestos", "promos", "listas", "clientes", "compras", "revision", "espera", "baja_precio", "responde"]);
-    expect(sugeridos("Mascotas", false)).toEqual(["mas_vendidos", "ventas_espera", "dos_medios", "cambios", "peso", "redondeo", "promos", "clientes", "compras", "maximo", "revision", "espera", "baja_precio", "responde", "vencimientos", "perdidas"]);
-    expect(sugeridos("Juguetería", false)).toEqual(["mas_vendidos", "ventas_espera", "dos_medios", "cambios", "presupuestos", "promos", "clientes", "compras", "revision", "espera", "baja_precio", "responde"]);
+    expect(sugeridos("Kiosco", false)).toEqual(["ticket", "turnos", "mas_vendidos", "ventas_espera", "dos_medios", "cambios", "peso", "redondeo", "promos", "clientes", "compras", "deudas", "maximo", "revision", "espera", "baja_precio", "responde", "vencimientos", "perdidas"]);
+    expect(sugeridos("Ferretería", false)).toEqual(["mas_vendidos", "ventas_espera", "dos_medios", "cambios", "peso", "redondeo", "presupuestos", "listas", "clientes", "compras", "deudas", "revision", "espera", "baja_precio", "responde"]);
+    expect(sugeridos("Mercería", false)).toEqual(["mas_vendidos", "ventas_espera", "dos_medios", "cambios", "peso", "redondeo", "presupuestos", "promos", "listas", "clientes", "compras", "deudas", "revision", "espera", "baja_precio", "responde"]);
+    expect(sugeridos("Mascotas", false)).toEqual(["mas_vendidos", "ventas_espera", "dos_medios", "cambios", "peso", "redondeo", "promos", "clientes", "compras", "deudas", "maximo", "revision", "espera", "baja_precio", "responde", "vencimientos", "perdidas"]);
+    expect(sugeridos("Juguetería", false)).toEqual(["mas_vendidos", "ventas_espera", "dos_medios", "cambios", "presupuestos", "promos", "clientes", "compras", "deudas", "revision", "espera", "baja_precio", "responde"]);
   });
 
   it("el pago online se ofrece solo si Mercado Pago está habilitado", () => {
@@ -38,6 +38,9 @@ describe("mi gestión", () => {
     expect(seccionApagada([], "promos")).toBe(true);
     expect(seccionApagada(["compras"], "reponer")).toBe(false);
     expect(seccionApagada([], "reponer")).toBe(true);
+    expect(seccionApagada(["deudas"], "deudas")).toBe(true);
+    expect(seccionApagada(["deudas", "compras"], "deudas")).toBe(false);
+    expect(seccionApagada(["compras"], "deudas")).toBe(true);
     for (const id of ["resumen", "mostrador", "productos", "reservas", "caja", "gestion"]) expect(seccionApagada([], id)).toBe(false);
   });
 

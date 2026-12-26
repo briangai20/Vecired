@@ -4,6 +4,7 @@ import { VerMas } from "@/components/panel/ver-mas";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
+import { PartesSeccion } from "@/components/panel/partes-seccion";
 import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { pedidosDeCompras, ultimosCostos } from "@/lib/panel/consultas";
 import { hayQueReponer, textoDias } from "@/lib/panel/gestion";
@@ -63,6 +64,7 @@ export default async function PaginaCompras({ searchParams }: { searchParams: Pr
   return (
     <>
       <Encabezado titulo="Compras y proveedores" detalle="Cuando llega el proveedor, cargás lo que trajo y el stock sube solo, también en la web." />
+      <PartesSeccion acceso={a} actual="compras" />
 
       <div className="grid items-start gap-5 xl:grid-cols-[1fr_24rem]">
         <ColumnaPegajosa desde="xl">

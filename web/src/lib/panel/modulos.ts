@@ -42,6 +42,7 @@ export const MODULOS: Modulo[] = [
   { id: "listas", nombre: "Listas de precios", detalle: "Precio mayorista o especial para algunos clientes.", icono: "plata", secciones: ["listas"], rubros: ["ferreteria", "merceria"] },
   { id: "clientes", nombre: "Clientes y cuenta corriente", detalle: "Tus clientes, lo que te deben y sus pagos.", icono: "fiado", secciones: ["clientes"], rubros: TODOS },
   { id: "compras", nombre: "Compras y qué reponer", detalle: "Proveedores, compras con su costo, pedidos y aviso de lo que se termina.", icono: "camion", secciones: ["compras", "reponer"], rubros: TODOS },
+  { id: "deudas", nombre: "Cuánto les debo a mis proveedores", detalle: "Lo que compraste a pagar, qué vence y los pagos, enteros o en partes. Se usa junto con Compras y qué reponer.", icono: "plata", secciones: ["deudas"], rubros: TODOS },
   { id: "maximo", nombre: "Stock máximo", detalle: "Un tope por producto en Qué reponer, para no comprar de más. Se usa junto con Compras y qué reponer.", icono: "alerta", secciones: [], rubros: ["almacen", "mascotas"], desde: "2026-12-23T15:28:00-03:00" },
   { id: "revision", nombre: "Aviso para revisar el stock", detalle: "Te avisa antes de que un producto figure \"Stock sin confirmar\", para decir si sigue igual o cuánto queda.", icono: "tilde", secciones: [], rubros: TODOS },
   { id: "espera", nombre: "Avisame cuando haya", detalle: "En lo que tenés agotado, el cliente se anota y le avisamos cuando lo repongas. Vos ves cuántos lo esperan.", icono: "gente", secciones: [], rubros: TODOS },
@@ -103,7 +104,9 @@ export function novedades(funciones: string[] | null, elegidoEn: string | null, 
 }
 
 // ¿Esta sección del panel está apagada?
-export const seccionApagada = (funciones: string[] | null, seccion: string) => {
+export const seccionApagada = (funciones: string[] | null, seccion: string): boolean => {
+  // Las deudas salen de las compras: sin compras, tampoco están.
+  if (seccion === "deudas" && seccionApagada(funciones, "compras")) return true;
   const m = MODULOS.find((x) => x.secciones.includes(seccion));
   return !!m && !usaFuncion(funciones, m.id);
 };

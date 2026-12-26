@@ -11,6 +11,8 @@ import { diasParaVencer } from "@/lib/panel/revisar-stock";
 import { novedades } from "@/lib/panel/modulos";
 import { descartarNovedades } from "./gestion/acciones";
 import { hayQueReponer, hoyAR, tocaHoy, type TareaFija } from "@/lib/panel/gestion";
+import { cuentasProveedores, resumenDeudas } from "@/lib/panel/deudas";
+import { traerDeudas } from "./compras/deudas/datos";
 import { DIAS_FIADO_VIEJO, deudores } from "@/lib/panel/fiado";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { DIAS_AVISO, sumarDias } from "@/lib/panel/vencimientos";
@@ -104,6 +106,7 @@ export default async function Resumen() {
     deudas,
     { count: ventasTotales },
     { data: vencen },
+    aProveedores,
   ] = await Promise.all([
     supabase.from("ventas").select("total, anulada_en").eq("comercio_id", c.id).gte("creada_en", inicioHoy),
     // El mismo día de la semana pasada, hasta esta misma hora: para comparar.
@@ -136,6 +139,7 @@ export default async function Resumen() {
     verClientes ? deudores(supabase, c.id) : null,
     supabase.from("ventas").select("id", { count: "exact", head: true }).eq("comercio_id", c.id),
     ver("vencimientos") ? supabase.from("vencimientos").select("vence").eq("comercio_id", c.id).is("retirado_en", null).lte("vence", sumarDias(h.fecha, DIAS_AVISO)).limit(1000) : nada,
+    ver("deudas") ? traerDeudas(supabase, c.id) : null,
   ]);
   const tot = siempre?.[0];
   const sem = semana?.[0];
@@ -172,6 +176,8 @@ export default async function Resumen() {
   const deuda = (saldos ?? []).reduce((t, s) => t + Number(s.saldo), 0);
   const viejos = [...(deudas?.values() ?? [])].filter((d) => d.dias >= DIAS_FIADO_VIEJO);
   const pasados = (saldos ?? []).filter((s) => limite.has(s.cliente_id) && Number(s.saldo) > (limite.get(s.cliente_id) ?? Infinity)).length;
+
+  const debo = aProveedores ? resumenDeudas(cuentasProveedores(aProveedores.compras, aProveedores.movimientos), h.fecha) : null;
 
   // Tareas de hoy
   const deHoy = ((tareas ?? []) as TareaFija[]).filter((t) => tocaHoy(t, h));
@@ -236,6 +242,14 @@ export default async function Resumen() {
             urgente: vencidos > 0,
           };
         })()
+      : null,
+    debo && debo.vencidas + debo.enSemana
+      ? {
+          texto: debo.vencidas ? `Pagar a proveedores: ${plata(debo.vencido)} ya ${debo.vencidas === 1 ? "venció" : "vencieron"}` : `Pagar a proveedores: ${plata(debo.semana)} esta semana`,
+          detalle: debo.vencidas && debo.enSemana ? `Y ${plata(debo.semana)} vencen en los próximos 7 días` : "Mirá a quién y cuándo",
+          href: "/panel/compras/deudas",
+          urgente: debo.vencidas > 0,
+        }
       : null,
     pasados ? { texto: `Cobrar a ${pasados === 1 ? "1 cliente" : `${pasados} clientes`}`, detalle: "Pasaron su límite de cuenta corriente", href: "/panel/clientes?ver=deben", urgente: true } : null,
     viejos.length

@@ -26,6 +26,7 @@ const PALABRAS: Record<string, string> = {
   reponer: "faltantes pedido proveedor stock mínimo comprar",
   vencimientos: "vencidos fecha lotes",
   compras: "proveedor remito costo factura de compra",
+  deudas: "deuda debo pagar pagos cuenta corriente cheque vence factura",
   estadisticas: "ventas gráficos números visitas",
   ganancia: "margen costo rentabilidad",
   caja: "cierre arqueo turno gastos retiros excel planilla efectivo",
