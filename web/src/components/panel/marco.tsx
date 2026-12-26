@@ -6,7 +6,7 @@ import { IconoPanel } from "./iconos";
 import { BarraRapida, MenuPanel, type SeccionMenu } from "./menu-panel";
 import { SelectorLocal } from "./selector-local";
 
-// Marco del panel: menú azul marino (al costado en la compu, pestañas en el
+// Marco del panel: menú azul marino (al costado en la compu, abajo en el
 // celular) y la parte de trabajo clara con tarjetas blancas.
 export function MarcoPanel({
   yo,
@@ -49,7 +49,7 @@ export function MarcoPanel({
         </div>
         {fijo ? <p className="-mt-2 px-2 text-[11px] text-white/60">📌 Equipo fijo en esta sucursal</p> : null}
         {varios ? <SelectorLocal locales={locales} actual={c.id} className="-mt-2 px-1" /> : null}
-        <MenuPanel secciones={secciones} forma="lateral" />
+        <MenuPanel secciones={secciones} />
         <div className="mt-auto flex flex-col gap-0.5 border-t border-white/10 pt-3 text-sm">
           <Link href={`/comercio/${c.id}`} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-white/75 hover:bg-white/10 hover:text-white">
             <IconoPanel nombre="web" /> Ver mi página
@@ -66,7 +66,7 @@ export function MarcoPanel({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Celular: encabezado con el comercio y pestañas */}
+        {/* Celular: encabezado con el comercio (las secciones van abajo, en BarraRapida) */}
         {/* iPhone: el contenido baja debajo de la franja que el sistema difumina bajo la hora (igual que en el sitio). */}
         <header className="sticky top-0 z-30 bg-marino pt-[calc(env(safe-area-inset-top)+min(env(safe-area-inset-top),2.25rem))] text-white shadow-lg shadow-black/20 lg:hidden print:hidden">
           <div className="flex items-center gap-2.5 px-4 py-2.5">
@@ -88,7 +88,6 @@ export function MarcoPanel({
             </Link>
             <CampanitaPanel yo={yo} lugar="celular" />
           </div>
-          <MenuPanel secciones={secciones} forma="pestanas" />
         </header>
         <main className="mx-auto w-full max-w-6xl px-4 py-5 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:px-8 lg:py-8 lg:pb-8 print:p-0">{children}</main>
         <BarraRapida secciones={secciones} />

@@ -241,7 +241,7 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
 
       {/* Cambios en bloque y "Guardar todo": siempre a la vista y compacto. En la
           compu queda pegado arriba al bajar; en el celular no, para no tapar la lista. */}
-      <div className="-mx-2 my-2 rounded-2xl border-2 border-naranja-vivo/70 bg-(--t-hundido) px-3 py-2.5 shadow-lg shadow-black/30 sm:sticky sm:top-28 sm:z-20 lg:top-20">
+      <div className="-mx-2 my-2 rounded-2xl border-2 border-naranja-vivo/70 bg-(--t-hundido) px-3 py-2.5 shadow-lg shadow-black/30 sm:sticky sm:top-20 sm:z-20">
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-bold">✏️ Cambiar stock o precio</p>
           {cambiados ? (

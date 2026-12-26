@@ -53,6 +53,11 @@ const FILTROS: [Filtro, string][] = [
 ];
 const pasa = (n: Notificacion, f: Filtro) => (f === "todas" ? true : f === "destacadas" ? destacada(n) : categoriaDe(n) === f);
 
+// Cada campanita que se arma usa un canal con nombre propio: el anterior tarda en
+// cerrarse y, con el mismo nombre (al pasar del sitio al panel, o al girar la
+// tablet), la conexión nueva daba error y se caía la página.
+let conexion = 0;
+
 const SIN_SONIDO = "vecired-sin-sonido";
 
 // "Ding" corto de dos notas, armado en el navegador (sin archivos de audio).
@@ -134,7 +139,7 @@ export function Campanita({ yo, lugar = "sitio" }: { yo: string; lugar?: "sitio"
 
     const supabase = supabaseNavegador();
     const canal = supabase
-      .channel(`notificaciones-${yo}`)
+      .channel(`notificaciones-${yo}-${++conexion}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notificaciones", filter: `usuario_id=eq.${yo}` }, (p) => {
         const n = p.new as Notificacion;
         setLista((l) => (l.some((x) => x.id === n.id) ? l : [n, ...l]));

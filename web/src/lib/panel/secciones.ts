@@ -29,7 +29,7 @@ export type Icono = "inicio" | "reservas" | "mostrador" | "preguntas" | "resenas
 export type Seccion = {
   id: string;
   nombre: string;
-  corto?: string; // para las pestañas del celular
+  corto?: string; // para el menú del celular
   icono: Icono;
   grupo: "Vender" | "Mercadería" | "Números" | "Cuenta";
   href: string;

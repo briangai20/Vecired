@@ -18,7 +18,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 export const metadata: Metadata = { title: { default: "Panel del comercio", template: "%s · Panel | VeciRed" }, robots: { index: false } };
 
 // El panel del comercio: otra cara de VeciRed, separada de la del vecino.
-// Menú azul marino (al costado en la compu, pestañas en el celular) y la parte
+// Menú azul marino (al costado en la compu, abajo en el celular) y la parte
 // de trabajo clara con tarjetas blancas, como el prototipo de gestión.
 export default function LayoutPanel({ children }: { children: React.ReactNode }) {
   return (
