@@ -4,6 +4,7 @@ import { useConCodigo } from "@/components/panel/codigo";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { ConVoz } from "@/components/con-voz";
 import { buscarCorrigiendo } from "@/lib/busqueda";
+import { VER_PRODUCTO } from "./aviso-repetido";
 import { cambiarEnBloque, guardarVarios, type AccionLote } from "./acciones";
 
 const ACCIONES: { valor: AccionLote; texto: string; numero?: string }[] = [
@@ -84,6 +85,22 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
     const visibles = new Set(claveVisibles.split(",").filter(Boolean));
     for (const f of lista.current?.querySelectorAll<HTMLFormElement>("form[data-producto]") ?? []) f.hidden = !visibles.has(f.dataset.producto ?? "");
   }, [claveVisibles, children]);
+
+  // "Ir a ese", del aviso de producto repetido: abre esta parte y lo busca, sin
+  // tocar lo que ya se escribió en el producto nuevo.
+  useEffect(() => {
+    const ver = (e: Event) => {
+      const { id, nombre } = (e as CustomEvent<{ id: number; nombre: string }>).detail;
+      const caja = lista.current?.closest("details");
+      if (caja) caja.open = true;
+      setFiltros(SIN_FILTROS);
+      setTexto(nombre);
+      setCuantos(200);
+      setTimeout(() => lista.current?.querySelector(`form[data-producto="${id}"]`)?.scrollIntoView({ block: "center" }), 150);
+    };
+    window.addEventListener(VER_PRODUCTO, ver);
+    return () => window.removeEventListener(VER_PRODUCTO, ver);
+  }, []);
 
   function tildarTodos(si: boolean) {
     // "Tildar todos" toma solo los que se ven con la búsqueda y los filtros.

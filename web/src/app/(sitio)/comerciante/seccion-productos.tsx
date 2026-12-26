@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DIAS_STOCK, disponibilidad } from "@/lib/formato";
+import { DIAS_STOCK, disponibilidad, plata } from "@/lib/formato";
 import { esperasDe } from "@/lib/panel/esperas";
 import { diasParaVencer } from "@/lib/panel/revisar-stock";
 import { connection } from "next/server";
@@ -114,7 +114,21 @@ export async function SeccionProductos({
         <details className="mt-4 scroll-mt-4 border-t border-(--t-borde) pt-4" id="nuevo" open={nuevo || !!copia || !(productos ?? []).length}>
           <summary className="cursor-pointer font-semibold">➕ Agregar un producto a mano</summary>
           {original ? <AlDuplicar key={`aviso-${original.id}`} nombre={original.nombre} /> : null}
-          <ProductoFila key={original?.id ?? "nuevo"} comercioId={comercio.id} ahora={ahora} inicial={copia ?? inicial} conPeso={conPeso} />
+          <ProductoFila
+            key={original?.id ?? "nuevo"}
+            comercioId={comercio.id}
+            ahora={ahora}
+            inicial={copia ?? inicial}
+            conPeso={conPeso}
+            propios={(productos ?? []).map((p) => ({
+              id: p.id,
+              nombre: p.nombre,
+              marca: p.marca,
+              medida: p.medida,
+              color: p.color,
+              detalle: [p.medida, p.color, plata(p.precio), p.activo ? disponibilidad(p, ahora).texto : "Oculto"].filter(Boolean).join(" · "),
+            }))}
+          />
         </details>
         {(productos ?? []).length ? (
           <details className="mt-4 border-t border-(--t-borde) pt-4" id="stock">

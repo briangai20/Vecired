@@ -4,6 +4,7 @@ import type { Tabla } from "@/lib/supabase/tipos";
 import { FotoProducto } from "@/components/foto-producto";
 import { Stock } from "@/components/insignias";
 import { confirmarStock, guardarProducto } from "./acciones";
+import { AvisoRepetido, type ProductoPropio } from "./aviso-repetido";
 import { BotonGuardar } from "./boton-guardar";
 import { textoEsperan } from "@/lib/panel/esperas";
 import { porUnidad, vaSuelto } from "@/lib/panel/peso";
@@ -21,8 +22,8 @@ const SOLO_SEMAFORO = "group-has-[option[value=exacto]:checked]:hidden group-has
 // inicial: datos para el alta (el código que leyó el lector y lo que se sabe de él).
 // Con qué arranca un producto nuevo: el código que leyó el mostrador, o los datos del que se duplica.
 export type InicialProducto = Partial<Pick<Tabla<"productos">, "nombre" | "precio" | "unidad" | "modo" | "semaforo" | "marca" | "medida" | "material" | "color" | "grupo" | "ubicacion" | "descripcion">> & { codigo?: string };
-
-export function ProductoFila({ p, comercioId, ahora, inicial, conPeso = false, esperan = 0 }: { conPeso?: boolean; esperan?: number; p?: Tabla<"productos">; comercioId: number; ahora: Date; inicial?: InicialProducto }) {
+// propios: en el alta, los productos que ya tiene, para avisar si hay uno parecido.
+export function ProductoFila({ p, comercioId, ahora, inicial, conPeso = false, esperan = 0, propios }: { propios?: ProductoPropio[]; conPeso?: boolean; esperan?: number; p?: Tabla<"productos">; comercioId: number; ahora: Date; inicial?: InicialProducto }) {
   const d = p ? disponibilidad(p, ahora) : null;
   // Se puede elegir por kilo, metro o litro (o ya estaba así).
   const eligeUnidad = conPeso || vaSuelto(p?.unidad ?? inicial?.unidad);
@@ -76,6 +77,7 @@ export function ProductoFila({ p, comercioId, ahora, inicial, conPeso = false, e
             <input name="nombre" required defaultValue={inicial?.nombre ?? ""} className="campo mt-1" placeholder="Taladro Bosch GSB 500 W" />
           </label>
         ) : null}
+        {!p && propios?.length ? <AvisoRepetido propios={propios} alAbrir={!!inicial?.codigo} /> : null}
         <label className="block text-xs">
           Precio ($)
           {eligeUnidad ? (
