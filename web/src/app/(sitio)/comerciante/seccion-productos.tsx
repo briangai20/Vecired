@@ -5,6 +5,7 @@ import { diasParaVencer } from "@/lib/panel/revisar-stock";
 import { connection } from "next/server";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import type { Tabla } from "@/lib/supabase/tipos";
+import { AlDuplicar } from "./al-duplicar";
 import { FotosEnLote } from "./fotos-en-lote";
 import { HerramientasProductos } from "./herramientas-productos";
 import { ImportarProductos } from "./importar-productos";
@@ -27,6 +28,7 @@ export async function SeccionProductos({
   conPeso = false,
   conRevision = false,
   conEspera = false,
+  copiar,
 }: {
   comercio: { id: number };
   conTitulo?: boolean;
@@ -35,6 +37,7 @@ export async function SeccionProductos({
   conPeso?: boolean; // usa la venta por peso (Mi gestión)
   conRevision?: boolean; // usa el aviso para revisar el stock (Mi gestión)
   conEspera?: boolean; // usa "Avisame cuando haya" (Mi gestión)
+  copiar?: number; // "Duplicar": el producto del que salen los datos del nuevo
 }) {
   await connection(); // usa la hora actual: siempre en el momento del pedido
   const supabase = await supabaseServidor();
@@ -43,6 +46,22 @@ export async function SeccionProductos({
     supabase.from("productos").select("*").eq("comercio_id", comercio.id).order("nombre"),
     conEspera ? esperasDe(supabase, comercio.id) : new Map<number, number>(),
   ]);
+  const original = copiar ? (productos ?? []).find((p) => p.id === copiar) : undefined;
+  // La cantidad, el código y la foto son de cada producto: no se copian.
+  const copia: InicialProducto | undefined = original && {
+    nombre: original.nombre,
+    precio: original.precio,
+    unidad: original.unidad,
+    modo: original.modo,
+    semaforo: original.semaforo,
+    marca: original.marca,
+    medida: original.medida,
+    material: original.material,
+    color: original.color,
+    grupo: original.grupo,
+    ubicacion: original.ubicacion,
+    descripcion: original.descripcion,
+  };
   const porRevisar = conRevision ? (productos ?? []).filter((p) => p.activo && diasParaVencer(p, ahora) != null).length : 0;
 
   return (
@@ -91,9 +110,10 @@ export async function SeccionProductos({
           </details>
         ) : null}
         {/* Cada parte se abre al tocar el título, para que la sección no sea larguísima. */}
-        <details className="mt-4 scroll-mt-4 border-t border-(--t-borde) pt-4" id="nuevo" open={nuevo || !(productos ?? []).length}>
+        <details className="mt-4 scroll-mt-4 border-t border-(--t-borde) pt-4" id="nuevo" open={nuevo || !!copia || !(productos ?? []).length}>
           <summary className="cursor-pointer font-semibold">➕ Agregar un producto a mano</summary>
-          <ProductoFila comercioId={comercio.id} ahora={ahora} inicial={inicial} conPeso={conPeso} />
+          {original ? <AlDuplicar key={`aviso-${original.id}`} nombre={original.nombre} /> : null}
+          <ProductoFila key={original?.id ?? "nuevo"} comercioId={comercio.id} ahora={ahora} inicial={copia ?? inicial} conPeso={conPeso} />
         </details>
         {(productos ?? []).length ? (
           <details className="mt-4 border-t border-(--t-borde) pt-4" id="stock">

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { YaNoEspero } from "./ya-no-espero";
 import { Corazon } from "@/components/corazon";
 import { LogoComercio } from "@/components/logo-comercio";
 import { TarjetaProducto, TarjetaProductoCargando } from "@/components/tarjeta-producto";
@@ -43,12 +44,18 @@ async function Lista() {
     )
     .order("creado_en", { ascending: false });
 
+  const { data: esperas } = await supabase
+    .from("esperas_stock")
+    .select("producto:productos(id, nombre, precio, foto_url, modo, stock, unidad, semaforo, actualizado_en, activo, comercio:comercios(nombre, aprobado))")
+    .order("creada_en", { ascending: false });
+  const espero = (esperas ?? []).flatMap((e) => (e.producto?.activo && e.producto.comercio?.aprobado ? [e.producto] : []));
+
   const ahora = new Date();
   // Solo lo que sigue publicado.
   const productos = (data ?? []).flatMap((f) => (f.producto && f.producto.activo && f.producto.comercio?.aprobado ? [f.producto] : []));
   const comercios = (data ?? []).flatMap((f) => (f.comercio && f.comercio.aprobado ? [f.comercio] : []));
 
-  if (!productos.length && !comercios.length) {
+  if (!productos.length && !comercios.length && !espero.length) {
     return (
       <div className="mt-6 rounded-2xl border border-dashed border-white/30 p-8 text-center text-sm">
         Todavía no guardaste nada. Cuando veas un producto o un comercio que te guste, tocá el corazón ♡ y aparece acá.
@@ -79,6 +86,21 @@ async function Lista() {
                   className="h-full"
                 />
                 <Corazon tipo="producto" id={p.id} guardado conSesion className="absolute top-2 right-2 bg-marino/80" />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {espero.length ? (
+        <section className="mt-8">
+          <h2 className="titulo-seccion">🔔 Lo que esperás ({espero.length})</h2>
+          <p className="mt-1 text-sm text-white/80">Están agotados. Te avisamos una vez, cuando vuelvan a tener.</p>
+          <ul className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+            {espero.map((p) => (
+              <li key={p.id} className="flex flex-col">
+                <TarjetaProducto id={p.id} nombre={p.nombre} precio={p.precio} foto={p.foto_url} d={disponibilidad(p, ahora)} comercio={p.comercio?.nombre ?? ""} className="flex-1" />
+                <YaNoEspero productoId={p.id} nombre={p.nombre} />
               </li>
             ))}
           </ul>

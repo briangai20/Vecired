@@ -13,6 +13,8 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { emparejar, MAX_FILAS, nombreNormal, type FilaProducto } from "@/lib/importar";
 import { cuitValido, soloDigitos } from "@/lib/cuit";
 import { errorWhatsapp, numeroWhatsapp } from "@/lib/whatsapp";
+import { usuarioInstagram } from "@/lib/instagram";
+import { MEDIOS_PARA_ELEGIR } from "@/lib/panel/gestion";
 import { mensajeCodigo } from "@/lib/panel/codigos";
 import { usaFuncion } from "@/lib/panel/modulos";
 import { ajustar, limpiarCantidad, redondear3, unidadDe, vaSuelto } from "@/lib/panel/peso";
@@ -113,7 +115,7 @@ export async function guardarComercio(_: Estado, d: FormData): Promise<Estado> {
   const id = Number(texto(d, "id")) || null;
   const lat = numero(d, "lat");
   const lng = numero(d, "lng");
-  const datos = {
+  const datos: TablesInsert<"comercios"> = {
     nombre: texto(d, "nombre"),
     rubro: texto(d, "rubro"),
     direccion: texto(d, "direccion"),
@@ -126,6 +128,14 @@ export async function guardarComercio(_: Estado, d: FormData): Promise<Estado> {
     // manda si cambió, así un problema con el logo no frena el resto.
     ...(d.has("logo_url") && texto(d, "logo_url") !== texto(d, "logo_url_antes") ? { logo_url: opcional(d, "logo_url") } : {}),
   };
+  // Lo que se ve en su página (supabase/74_sobre_el_comercio.sql).
+  const instagram = usuarioInstagram(texto(d, "instagram"));
+  if (d.has("hay_sobre")) {
+    const elegidos = d.getAll("medios_pago").map(String);
+    datos.descripcion = texto(d, "descripcion").replace(/\s+/g, " ").slice(0, 300) || null;
+    datos.medios_pago = MEDIOS_PARA_ELEGIR.map((m) => m.v as string).filter((m) => elegidos.includes(m));
+    datos.instagram = instagram.usuario;
+  }
   const verificacion = {
     cuit: soloDigitos(texto(d, "cuit")) || null,
     redes: opcional(d, "redes")?.slice(0, 200) ?? null,
@@ -139,6 +149,7 @@ export async function guardarComercio(_: Estado, d: FormData): Promise<Estado> {
   else if (!/\d/.test(datos.direccion)) campos.direccion = "Falta el número de la calle, por ejemplo San Martín 780.";
   if (!datos.zona_id) campos.zona_id = "Elegí la zona donde está el local.";
   if (!numeroWhatsapp(datos.whatsapp)) campos.whatsapp = errorWhatsapp(datos.whatsapp ?? "");
+  if (instagram.error) campos.instagram = instagram.error;
   const cuit = verificacion.cuit ?? "";
   if (cuit && cuit.length !== 11) {
     campos.cuit = `El CUIT tiene que tener 11 números y escribiste ${cuit.length}. Copialo de tu constancia de ARCA (ex AFIP), por ejemplo 20-12345678-9.`;

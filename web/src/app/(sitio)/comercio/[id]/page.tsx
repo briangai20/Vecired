@@ -1,6 +1,7 @@
 import { nombreRubro } from "@/lib/rubros";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { MEDIOS_PARA_ELEGIR } from "@/lib/panel/gestion";
 import { Compartir } from "@/components/compartir";
 import { ComoLlegar } from "@/components/como-llegar";
 import { notFound } from "next/navigation";
@@ -130,6 +131,18 @@ async function Comercio({ params, searchParams }: Pick<Props, "params" | "search
         <span>{nota(prom) ?? "Sin reseñas"}</span>
         {resenas?.length ? <span>({resenas.length})</span> : null}
       </div>
+
+      {c.descripcion ? <p className="mt-3 max-w-[70ch] text-sm break-words">{c.descripcion}</p> : null}
+      {c.medios_pago?.length ? (
+        <p className="mt-2 text-sm text-white/85">
+          <b>En el local pagás con:</b> {MEDIOS_PARA_ELEGIR.filter((m) => c.medios_pago.includes(m.v)).map((m) => m.t).join(", ")}
+        </p>
+      ) : null}
+      {c.instagram ? (
+        <a href={`https://www.instagram.com/${c.instagram}/`} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-sm break-all text-white/85 underline hover:text-white">
+          Instagram: @{c.instagram}
+        </a>
+      ) : null}
 
       {c.lat != null && c.lng != null ? (
         <div className="mt-4">

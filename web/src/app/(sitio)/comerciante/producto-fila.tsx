@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { disponibilidad, plata } from "@/lib/formato";
 import type { Tabla } from "@/lib/supabase/tipos";
 import { FotoProducto } from "@/components/foto-producto";
@@ -18,12 +19,13 @@ const SOLO_EXACTO = "group-has-[option[value=semaforo]:checked]:hidden group-has
 const SOLO_SEMAFORO = "group-has-[option[value=exacto]:checked]:hidden group-has-[option[value=consultar]:checked]:hidden group-has-[option[value=pedido]:checked]:hidden";
 
 // inicial: datos para el alta (el código que leyó el lector y lo que se sabe de él).
-export type InicialProducto = { codigo?: string; nombre?: string; marca?: string };
+// Con qué arranca un producto nuevo: el código que leyó el mostrador, o los datos del que se duplica.
+export type InicialProducto = Partial<Pick<Tabla<"productos">, "nombre" | "precio" | "unidad" | "modo" | "semaforo" | "marca" | "medida" | "material" | "color" | "grupo" | "ubicacion" | "descripcion">> & { codigo?: string };
 
 export function ProductoFila({ p, comercioId, ahora, inicial, conPeso = false, esperan = 0 }: { conPeso?: boolean; esperan?: number; p?: Tabla<"productos">; comercioId: number; ahora: Date; inicial?: InicialProducto }) {
   const d = p ? disponibilidad(p, ahora) : null;
   // Se puede elegir por kilo, metro o litro (o ya estaba así).
-  const eligeUnidad = conPeso || vaSuelto(p?.unidad);
+  const eligeUnidad = conPeso || vaSuelto(p?.unidad ?? inicial?.unidad);
   const plegar = (siempre: boolean) => (p && !siempre ? SOLO_ABIERTO : "");
   return (
     <form
@@ -83,12 +85,12 @@ export function ProductoFila({ p, comercioId, ahora, inicial, conPeso = false, e
               <span className="hidden group-has-[option[value=litro]:checked]:inline"> por litro</span>
             </>
           ) : null}
-          <input name="precio" type="number" min={0} step="0.01" defaultValue={p?.precio ?? ""} placeholder="A consultar" className="campo mt-1" />
+          <input name="precio" type="number" min={0} step="0.01" defaultValue={p?.precio ?? inicial?.precio ?? ""} placeholder="A consultar" className="campo mt-1" />
         </label>
-        {eligeUnidad ? <CampoUnidad valor={p?.unidad ?? "unidad"} className={plegar(vaSuelto(p?.unidad))} /> : null}
+        {eligeUnidad ? <CampoUnidad valor={p?.unidad ?? inicial?.unidad ?? "unidad"} className={plegar(vaSuelto(p?.unidad))} /> : null}
         <label className={`block text-xs ${plegar(false)}`}>
           Cómo mostrás el stock
-          <select name="modo" defaultValue={p?.modo ?? "exacto"} className="campo mt-1">
+          <select name="modo" defaultValue={p?.modo ?? inicial?.modo ?? "exacto"} className="campo mt-1">
             <option value="exacto">Cantidad exacta</option>
             <option value="semaforo">Hay / poco / no hay</option>
             <option value="consultar">Consultar</option>
@@ -97,12 +99,12 @@ export function ProductoFila({ p, comercioId, ahora, inicial, conPeso = false, e
         </label>
         <label className={`block text-xs ${p ? plegar(p.modo === "exacto") : SOLO_EXACTO}`}>
           Cantidad<span className="max-sm:hidden"> (si es exacta)</span>
-          <input name="stock" type="number" min={0} step={vaSuelto(p?.unidad) ? 0.001 : 1} defaultValue={p?.stock ?? ""} className="campo mt-1" />
+          <input name="stock" type="number" min={0} step={vaSuelto(p?.unidad ?? inicial?.unidad) ? 0.001 : 1} defaultValue={p?.stock ?? ""} className="campo mt-1" />
         </label>
         <label className={`block text-xs ${p ? plegar(p.modo === "semaforo") : SOLO_SEMAFORO}`}>
           <span className="sm:hidden">Hay / poco</span>
           <span className="max-sm:hidden">Semáforo (si usás hay/poco)</span>
-          <select name="semaforo" defaultValue={p?.semaforo ?? "hay"} className="campo mt-1">
+          <select name="semaforo" defaultValue={p?.semaforo ?? inicial?.semaforo ?? "hay"} className="campo mt-1">
             <option value="hay">Hay</option>
             <option value="poco">Poco</option>
             <option value="no">No hay</option>
@@ -132,19 +134,19 @@ export function ProductoFila({ p, comercioId, ahora, inicial, conPeso = false, e
           </label>
           <label className="block">
             Talle o medida
-            <input name="medida" defaultValue={p?.medida ?? ""} maxLength={60} className="campo mt-1" placeholder="20 cm, talle M, 1/2 pulgada" />
+            <input name="medida" defaultValue={p?.medida ?? inicial?.medida ?? ""} maxLength={60} className="campo mt-1" placeholder="20 cm, talle M, 1/2 pulgada" />
           </label>
           <label className="block">
             Color
-            <input name="color" defaultValue={p?.color ?? ""} maxLength={40} className="campo mt-1" placeholder="Negro, rojo, transparente" />
+            <input name="color" defaultValue={p?.color ?? inicial?.color ?? ""} maxLength={40} className="campo mt-1" placeholder="Negro, rojo, transparente" />
           </label>
           <label className="block">
             Material
-            <input name="material" defaultValue={p?.material ?? ""} maxLength={60} className="campo mt-1" placeholder="Acero, algodón, plástico" />
+            <input name="material" defaultValue={p?.material ?? inicial?.material ?? ""} maxLength={60} className="campo mt-1" placeholder="Acero, algodón, plástico" />
           </label>
           <label className="block">
             Grupo de variantes
-            <input name="grupo" defaultValue={p?.grupo ?? ""} className="campo mt-1" placeholder="Taladro percutor" />
+            <input name="grupo" defaultValue={p?.grupo ?? inicial?.grupo ?? ""} className="campo mt-1" placeholder="Taladro percutor" />
           </label>
           <label className="block">
             Código de barras o de tu planilla
@@ -153,11 +155,11 @@ export function ProductoFila({ p, comercioId, ahora, inicial, conPeso = false, e
           </label>
           <label className="block">
             Dónde está en el local
-            <input name="ubicacion" defaultValue={p?.ubicacion ?? ""} maxLength={60} list="ubicaciones" className="campo mt-1" placeholder="Estante 3, depósito, vidriera" />
+            <input name="ubicacion" defaultValue={p?.ubicacion ?? inicial?.ubicacion ?? ""} maxLength={60} list="ubicaciones" className="campo mt-1" placeholder="Estante 3, depósito, vidriera" />
           </label>
           <label className="block sm:col-span-3">
             Descripción
-            <textarea name="descripcion" rows={2} defaultValue={p?.descripcion ?? ""} className="campo mt-1" />
+            <textarea name="descripcion" rows={2} defaultValue={p?.descripcion ?? inicial?.descripcion ?? ""} className="campo mt-1" />
           </label>
         </div>
       </details>
@@ -168,6 +170,11 @@ export function ProductoFila({ p, comercioId, ahora, inicial, conPeso = false, e
           <button formAction={confirmarStock} className="rounded-xl border border-(--t-borde-fuerte) px-4 py-2 text-sm hover:bg-(--t-capa-2)">
             El stock sigue igual
           </button>
+        ) : null}
+        {p ? (
+          <Link href={`/panel/productos?copiar=${p.id}`} prefetch={false} className="rounded-xl border border-(--t-borde-fuerte) px-4 py-2 text-sm hover:bg-(--t-capa-2)">
+            Duplicar
+          </Link>
         ) : null}
       </div>
     </form>

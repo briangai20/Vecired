@@ -5,6 +5,7 @@ import { ElegirUbicacion } from "@/components/elegir-ubicacion";
 import { ErrorCampo, MarcoError } from "@/components/error-campo";
 import { useListo } from "@/components/use-listo";
 import type { Tabla } from "@/lib/supabase/tipos";
+import { MEDIOS_PARA_ELEGIR } from "@/lib/panel/gestion";
 import { CENTROS, ZONA_INICIAL } from "@/lib/zonas";
 import type { Franja } from "@/lib/formato";
 import { guardarComercio, type Estado } from "./acciones";
@@ -119,6 +120,34 @@ export function FormComercio({
         <input name="whatsapp" type="tel" required defaultValue={base?.whatsapp ?? ""} className="campo mt-1" placeholder="11 2345 6789" {...marcar("whatsapp")} />
         <ErrorCampo id="error-whatsapp">{error("whatsapp")}</ErrorCampo>
       </label>
+      <fieldset className="border-t border-(--t-borde) pt-4 md:col-span-2">
+        <legend className="px-1 text-sm font-semibold">Sobre el comercio</legend>
+        <p className="text-xs text-(--t-suave)">Se ve en tu página. Todo es opcional: lo que dejes vacío no aparece.</p>
+        <input type="hidden" name="hay_sobre" value="1" />
+        <label className="mt-4 block text-xs">
+          Contá en pocas palabras qué hacés
+          <textarea name="descripcion" rows={2} maxLength={300} defaultValue={base?.descripcion ?? ""} className="campo mt-1" placeholder="Mercería de barrio desde 1985. Hacemos arreglos y tenemos lanas todo el año." {...marcar("descripcion")} />
+          <ErrorCampo id="error-descripcion">{error("descripcion")}</ErrorCampo>
+        </label>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <div role="group" aria-labelledby="medios-pago" className="text-xs">
+            <p id="medios-pago">Con qué te pueden pagar en el local</p>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {MEDIOS_PARA_ELEGIR.map((m) => (
+                <label key={m.v} className="flex cursor-pointer items-center gap-2 rounded-xl border border-(--t-borde-fuerte) px-3 py-2 text-sm">
+                  <input type="checkbox" name="medios_pago" value={m.v} defaultChecked={base?.medios_pago?.includes(m.v)} className="h-4 w-4 accent-[#d9480f]" />
+                  {m.t}
+                </label>
+              ))}
+            </div>
+          </div>
+          <label className="block text-xs">
+            Tu Instagram
+            <input name="instagram" maxLength={120} autoCapitalize="none" defaultValue={base?.instagram ? `@${base.instagram}` : ""} className="campo mt-1" placeholder="@mi.comercio" {...marcar("instagram")} />
+            <ErrorCampo id="error-instagram">{error("instagram")}</ErrorCampo>
+          </label>
+        </div>
+      </fieldset>
       <fieldset className="border-t border-(--t-borde) pt-4 md:col-span-2">
         <legend className="px-1 text-sm font-semibold">Logo y verificación del local</legend>
         <p className="text-xs text-(--t-suave)">

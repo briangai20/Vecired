@@ -53,7 +53,7 @@ export default function PaginaPrivacidad() {
           </li>
           <li>
             <strong>Datos del comercio:</strong> nombre, rubro, dirección, ubicación en el mapa, WhatsApp, horarios, días cerrados,
-            productos, precios, stock y fotos. Si el comercio pide la verificación, también su CUIT, sus redes sociales y una
+            descripción, medios de pago e Instagram si los carga, productos, precios, stock y fotos. Si el comercio pide la verificación, también su CUIT, sus redes sociales y una
             foto del local, que solo ve el equipo de VeciRed.
           </li>
           <li>

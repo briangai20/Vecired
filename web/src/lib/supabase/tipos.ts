@@ -35,6 +35,9 @@ export type Database = {
           lng: number | null
           logo_url: string | null
           controles: string[] | null
+          descripcion: string | null
+          instagram: string | null
+          medios_pago: string[]
           motivo_rechazo: string | null
           nombre: string
           revisado_en: string | null
@@ -55,6 +58,9 @@ export type Database = {
           lng?: number | null
           logo_url?: string | null
           controles?: string[] | null
+          descripcion?: string | null
+          instagram?: string | null
+          medios_pago?: string[]
           motivo_rechazo?: string | null
           nombre: string
           revisado_en?: string | null
@@ -75,6 +81,9 @@ export type Database = {
           lng?: number | null
           logo_url?: string | null
           controles?: string[] | null
+          descripcion?: string | null
+          instagram?: string | null
+          medios_pago?: string[]
           motivo_rechazo?: string | null
           nombre?: string
           revisado_en?: string | null
@@ -138,6 +147,14 @@ export type Database = {
             referencedRelation: "comercios"
             referencedColumns: ["id"]
           },
+        ]
+      }
+      esperas_stock: {
+        Row: { creada_en: string; producto_id: number; usuario_id: string }
+        Insert: never
+        Update: never
+        Relationships: [
+          { foreignKeyName: "esperas_stock_producto_id_fkey"; columns: ["producto_id"]; isOneToOne: false; referencedRelation: "productos"; referencedColumns: ["id"] },
         ]
       }
       favoritos: {
