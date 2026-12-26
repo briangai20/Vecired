@@ -1,6 +1,7 @@
 import { nombreRubro } from "@/lib/rubros";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Compartir } from "@/components/compartir";
 import { ComoLlegar } from "@/components/como-llegar";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -113,9 +114,12 @@ async function Comercio({ params, searchParams }: Pick<Props, "params" | "search
           <Abierto abierto={abiertoAhora(franjas ?? [], ahora, cerrados)} />
           <Verificado />
         </div>
-        <Suspense fallback={<span className="ml-auto h-10 w-10 shrink-0" />}>
-          <Favorito tipo="comercio" id={c.id} className="ml-auto" />
-        </Suspense>
+        <div className="ml-auto flex shrink-0 gap-2">
+          <Compartir ruta={`/comercio/${c.id}`} titulo={c.nombre} texto={`Mirá ${c.nombre} en VeciRed:`} />
+          <Suspense fallback={<span className="h-10 w-10 shrink-0" />}>
+            <Favorito tipo="comercio" id={c.id} />
+          </Suspense>
+        </div>
       </div>
       <p className="mt-1 text-sm text-white/80">
         {nombreRubro(c.rubro)} · {c.direccion} · Horario {horario(franjas ?? [])}

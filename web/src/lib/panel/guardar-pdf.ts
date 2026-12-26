@@ -1,7 +1,8 @@
 // En el celular abre el menú de compartir (guardar en Archivos, mandar por
 // WhatsApp, imprimir); en la compu lo baja.
-export async function guardarPDF(bytes: Uint8Array<ArrayBuffer>, nombre: string) {
-  const archivo = new File([bytes], `${nombre}.pdf`, { type: "application/pdf" });
+export const guardarPDF = (bytes: Uint8Array<ArrayBuffer>, nombre: string) => guardarArchivo(new File([bytes], `${nombre}.pdf`, { type: "application/pdf" }), nombre);
+
+export async function guardarArchivo(archivo: File, nombre = archivo.name) {
   const tactil = window.matchMedia("(pointer: coarse)").matches;
   if (tactil && navigator.canShare?.({ files: [archivo] })) {
     try {

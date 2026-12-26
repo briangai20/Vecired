@@ -23,6 +23,12 @@ describe("revisar el stock antes de que figure sin confirmar", () => {
     for (const modo of ["exacto", "semaforo"] as const)
       for (const d of [0, 2.9, 3.1, 7.5, 14.9, 15.1, 40]) expect(diasParaVencer(p(modo, d), ahora) === 0).toBe(disponibilidad(p(modo, d), ahora).texto === "Stock sin confirmar");
   });
+  it("lo agotado no vence ni hay que revisarlo", () => {
+    for (const x of [{ ...p("exacto", 40), stock: 0 }, { ...p("semaforo", 40), semaforo: "no" as const }]) {
+      expect(diasParaVencer(x, ahora)).toBe(null);
+      expect(disponibilidad(x, ahora)).toMatchObject({ tono: "no", sePuede: false });
+    }
+  });
   it("primero lo más visto y, si empatan, lo que tiene menos", () => {
     const x = (nombre: string, visitas: number, stock: number | null) => ({ nombre, visitas, stock });
     expect(ordenarRevision([x("c", 0, null), x("a", 0, 9), x("b", 0, 1), x("d", 5, 50)]).map((y) => y.nombre)).toEqual(["d", "b", "a", "c"]);

@@ -11,6 +11,7 @@ import { Abierto, Estrellas, Stock } from "@/components/insignias";
 import { RegistrarVista } from "@/components/registrar-vista";
 import { AvisoCierres } from "@/components/aviso-cierres";
 import { abiertoAhora, fechaAR, disponibilidad, franjasRetiro, horario, nota, plata, promedio, retiroYaHasta } from "@/lib/formato";
+import { Compartir } from "@/components/compartir";
 import { AgregarCarrito } from "@/components/agregar-carrito";
 import { usuarioActual } from "@/lib/sesion";
 import { FormReserva } from "./form-reserva";
@@ -224,9 +225,12 @@ async function Producto({ params }: Pick<Props, "params">) {
           </div>
           <div className="mt-3 flex items-start justify-between gap-3">
             <h1 className="text-2xl leading-snug font-bold">{p.nombre}</h1>
-            <Suspense fallback={<span className="h-10 w-10 shrink-0" />}>
-              <Favorito tipo="producto" id={p.id} />
-            </Suspense>
+            <div className="flex shrink-0 gap-2">
+              <Compartir ruta={`/producto/${p.id}`} titulo={p.nombre} texto={`Mirá ${p.nombre} en ${c.nombre}, por VeciRed:`} />
+              <Suspense fallback={<span className="h-10 w-10 shrink-0" />}>
+                <Favorito tipo="producto" id={p.id} />
+              </Suspense>
+            </div>
           </div>
           {p.marca ? <p className="mt-1 text-sm text-white/80">Marca: {p.marca}</p> : null}
           <div className="mt-3 flex flex-wrap items-center gap-2">

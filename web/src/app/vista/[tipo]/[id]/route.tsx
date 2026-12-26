@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { fechaAR, plata } from "@/lib/formato";
+import { imagenSegura } from "@/lib/imagen-segura";
 import { hastaCorto } from "@/lib/ofertas";
 import { supabasePublico } from "@/lib/supabase/publico";
 
@@ -8,21 +9,6 @@ import { supabasePublico } from "@/lib/supabase/publico";
 // está. La usan las vistas previas de cada página (lib/sitio.ts).
 const ANCHO = 1200;
 const ALTO = 630;
-
-// El logo se dibuja solo si es PNG o JPG (el generador no lee otros formatos).
-async function imagenSegura(url: string | null | undefined) {
-  if (!url) return null;
-  try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(4000) });
-    const tipo = r.headers.get("content-type") ?? "";
-    if (!r.ok || !/^image\/(png|jpe?g)$/.test(tipo)) return null;
-    const datos = await r.arrayBuffer();
-    if (datos.byteLength > 1_500_000) return null;
-    return `data:${tipo};base64,${Buffer.from(datos).toString("base64")}`;
-  } catch {
-    return null;
-  }
-}
 
 type Tarjeta = { arriba: string; titulo: string; destacado?: string | null; abajo: string; logo?: string | null };
 
