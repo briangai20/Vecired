@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arreglarRelleno, buscarCorrigiendo, coincideExacto, conAcentos, grafias, palabrasBuscadas, singular } from "./busqueda";
+import { arreglarRelleno, buscarCorrigiendo, coincideExacto, conAcentos, correccionCreible, grafias, palabrasBuscadas, singular } from "./busqueda";
 
 describe("singular", () => {
   it("saca el plural", () => {
@@ -107,5 +107,16 @@ describe("palabras escritas como suenan", () => {
     expect(grafias("sepiyo")).toContain("cepillo");
     expect(grafias("kolar")).toContain("collar");
     expect(grafias("4x40")).toEqual(["4x40"]);
+  });
+});
+
+describe("lo que corrige la base", () => {
+  it("se queda solo con lo que se parece de verdad", () => {
+    expect(correccionCreible("heladera", "madera")).toBeNull();
+    expect(correccionCreible("martiyo", "martillo")).toBe("martillo");
+    expect(correccionCreible("Cillar rojo", "collar rojo")).toBe("collar rojo");
+    expect(correccionCreible("heladera cillar", "madera collar")).toBe("heladera collar");
+    expect(correccionCreible("shampu", "shampoo")).toBe("shampoo");
+    expect(correccionCreible("tornillo 4x50", "tornillo 4x40")).toBeNull();
   });
 });

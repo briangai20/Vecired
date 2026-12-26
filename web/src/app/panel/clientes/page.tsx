@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
 import { ConVoz } from "@/components/con-voz";
+import { buscarClientes } from "@/lib/panel/buscar-clientes";
+import { todas } from "@/lib/supabase/todas";
 import { VerMas } from "@/components/panel/ver-mas";
 import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import Link from "next/link";
@@ -34,16 +37,23 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
   const supabase = await supabaseServidor();
   const c0 = a.comercio.id;
   // Los que deben (con desde cuándo) siempre; el resto de los clientes se
-  // busca en la base y se muestra de a 200, para que ande igual con miles.
+  // muestra de a 200, para que ande igual con miles. Al buscar se traen todos y
+  // se compara acá: la base distingue los acentos ("Pérez" no encontraba "Perez").
   const deuda = await deudores(supabase, c0);
   const filtroDeuda = ver === "deben" || ver === "viejos";
   const idsDeuda = [...deuda.entries()].filter(([, d]) => ver !== "viejos" || d.dias >= DIAS_FIADO_VIEJO).map(([id]) => id);
-  const buscado = q.trim().replace(/[,()%*\\]/g, " ").trim();
-  let consulta = supabase.from("clientes").select("id, nombre, telefono, documento, limite, nota", { count: "exact" }).eq("comercio_id", c0);
-  if (filtroDeuda) consulta = consulta.in("id", idsDeuda.length ? idsDeuda : [0]);
-  if (buscado) consulta = consulta.or(`nombre.ilike.%${buscado}%,telefono.ilike.%${buscado}%`);
-  const [{ data: clientes, count: cuantos }, { count: totalClientes }, { data: movs }, { data: suelto }, { data: compras }] = await Promise.all([
-    consulta.order("nombre").limit(MAX),
+  const buscado = q.trim();
+  const consulta = () => {
+    const c = supabase.from("clientes").select("id, nombre, telefono, documento, limite, nota", { count: "exact" }).eq("comercio_id", c0);
+    return (filtroDeuda ? c.in("id", idsDeuda.length ? idsDeuda : [0]) : c).order("nombre").order("id");
+  };
+  const traerClientes = async () => {
+    if (!buscado) return { ...(await consulta().limit(MAX)), hallado: null };
+    const hallado = buscarClientes(await todas((d, h) => consulta().range(d, h)), buscado);
+    return { data: hallado.lista.slice(0, MAX), count: hallado.lista.length, hallado };
+  };
+  const [{ data: clientes, count: cuantos, hallado }, { count: totalClientes }, { data: movs }, { data: suelto }, { data: compras }] = await Promise.all([
+    traerClientes(),
     supabase.from("clientes").select("id", { count: "exact", head: true }).eq("comercio_id", c0),
     elegidoId
       ? supabase.from("cuenta_movimientos").select("id, tipo, monto, medio_pago, nota, creado_en").eq("cliente_id", elegidoId).order("creado_en", { ascending: true }).limit(500)
@@ -127,6 +137,7 @@ export default async function PaginaClientes({ searchParams }: { searchParams: P
               </Link>
             ))}
           </div>
+          {hallado?.aprox ? <AvisoCorreccion q={buscado} corregida={hallado.corregida} className="mt-3" /> : null}
           {lista.length ? (
             <VerMas inicial={15} className="mt-3 divide-y divide-marino/10">
               {lista.map((c) => (

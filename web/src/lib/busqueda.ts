@@ -117,6 +117,19 @@ function seParece(buscada: string, palabra: string) {
   return distancia(buscada, palabra.slice(0, buscada.length)) <= 1 || sonido(palabra).startsWith(sonido(buscada));
 }
 
+/**
+ * La base corrige con poca exigencia ("heladera" → "madera"): de lo que propone
+ * quedan solo las palabras que se parecen de verdad, y nunca los números
+ * (medidas, códigos). Null si no queda ninguna corrección.
+ */
+export function correccionCreible(escrito: string, corregida: string) {
+  const antes = escrito.trim().split(/\s+/).map(normalizar);
+  const despues = corregida.trim().split(/\s+/);
+  if (antes.length !== despues.length) return null;
+  const salida = despues.map((d, i) => (d === antes[i] || (!/\d/.test(antes[i] + d) && seParece(antes[i], normalizar(d))) ? d : antes[i]));
+  return salida.some((w, i) => w !== antes[i]) ? salida.join(" ") : null;
+}
+
 /** Cada palabra buscada aparece tal cual en el texto. */
 export function coincideExacto(texto: string, buscadas: string[]) {
   const t = normalizar(texto);

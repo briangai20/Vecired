@@ -6,7 +6,7 @@ import { BotonVoz } from "./boton-voz";
 import { useEffect, useId, useRef, useState } from "react";
 import { guardarBusqueda, sacarBusqueda, useBusquedas } from "@/lib/historial";
 import { iconoRubro } from "@/lib/rubros";
-import { arreglarRelleno, conAcentos, corregir, criterioParecido, grafias, normalizar, palabrasBuscadas, palabrasDe, vocabulario } from "@/lib/busqueda";
+import { arreglarRelleno, conAcentos, correccionCreible, corregir, criterioParecido, grafias, normalizar, palabrasBuscadas, palabrasDe, vocabulario } from "@/lib/busqueda";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 
 type Sugerencia =
@@ -85,7 +85,7 @@ export function Buscador({ className = "" }: { className?: string }) {
         };
         const [{ data: deLaBase }, sonido] = await Promise.all([db.rpc("corregir_busqueda", { p_texto: t }), porSonido()]);
         if (!vigente) return;
-        const data = sonido ? null : deLaBase;
+        const data = sonido || !deLaBase ? null : correccionCreible(t, deLaBase);
         if (sonido) {
           correccion = sonido.texto;
           productos = sonido.lista;

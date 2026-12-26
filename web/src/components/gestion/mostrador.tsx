@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ComponentProps } from "react";
 import { ConVoz } from "@/components/con-voz";
+import { ElegirCliente } from "@/components/gestion/elegir-cliente";
 import { AvisoCorreccion } from "@/components/aviso-correccion";
 import { buscarCorrigiendo, normalizar } from "@/lib/busqueda";
 import { plata, plataExacta } from "@/lib/formato";
@@ -1116,18 +1117,13 @@ function MostradorAdentro({
             <div className="mt-3 rounded-xl border border-(--t-borde) bg-white/60 p-2.5 text-xs">
               {conClientes ? (
                 <div className="flex items-end gap-2">
-                  <label className="min-w-0 flex-1">
-                    {medio === "fiado" ? "¿A la cuenta de quién va?" : "Cliente"}
-                    <select value={clienteId ?? ""} onChange={(e) => elegirCliente(Number(e.target.value) || null)} className="campo mt-1 py-1.5">
-                      <option value="">{medio === "fiado" ? "Elegí un cliente…" : "Consumidor final"}</option>
-                      {todosClientes.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.nombre}
-                          {c.saldo > 0 ? ` · debe ${plataExacta(c.saldo)}` : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <ElegirCliente
+                    clientes={todosClientes}
+                    elegido={cliente}
+                    alElegir={elegirCliente}
+                    etiqueta={medio === "fiado" ? "¿A la cuenta de quién va?" : "Cliente"}
+                    vacio={medio === "fiado" ? "Elegí un cliente…" : "Consumidor final"}
+                  />
                   {conFiado ? (
                     <button type="button" onClick={() => setNuevoCliente(!nuevoCliente)} className="shrink-0 rounded-lg border border-(--t-borde) px-2.5 py-2 font-semibold hover:bg-(--t-capa-2)">
                       + Nuevo
