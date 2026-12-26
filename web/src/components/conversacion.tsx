@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { conRespuesta, type RespuestaRapida } from "@/lib/respuestas-rapidas";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 
 export type Mensaje = { id: number; autor_id: string; texto: string; creado_en: string };
@@ -22,6 +23,7 @@ export function Conversacion({
   iniciales,
   abierta,
   sinLeer = 0,
+  rapidas = [],
 }: {
   reserva: number;
   yo: string;
@@ -30,6 +32,8 @@ export function Conversacion({
   abierta: boolean; // si la reserva sigue en curso se puede escribir
   /** Mensajes del otro que todavía no leíste (avisos sin leer de esta reserva). */
   sinLeer?: number;
+  /** Frases listas para tocar (solo el comercio). */
+  rapidas?: RespuestaRapida[];
 }) {
   const router = useRouter();
   const [mensajes, setMensajes] = useState<Mensaje[]>(() => [...iniciales].sort((a, b) => a.id - b.id));
@@ -55,6 +59,7 @@ export function Conversacion({
   const [error, setError] = useState("");
   const [mostrar, setMostrar] = useState(sinLeer > 0);
   const lista = useRef<HTMLDivElement>(null);
+  const campo = useRef<HTMLInputElement>(null);
 
   const sumar = (m: Mensaje) => setMensajes((ms) => (ms.some((x) => x.id === m.id) ? ms : [...ms, m].sort((a, b) => a.id - b.id)));
 
@@ -164,9 +169,29 @@ export function Conversacion({
               })
             )}
           </div>
+          {abierta && rapidas.length ? (
+            <div role="group" aria-label="Respuestas rápidas" className="mt-3 flex flex-wrap gap-1.5">
+              {rapidas.map((r) => (
+                <button
+                  key={r.boton}
+                  type="button"
+                  title={r.texto}
+                  onClick={() => {
+                    setTexto((t) => conRespuesta(t, r.texto, rapidas));
+                    // En el celular no se abre el teclado: queda a la vista para enviar.
+                    if (window.matchMedia("(pointer: fine)").matches) campo.current?.focus();
+                  }}
+                  className="rounded-full border border-(--t-borde-fuerte) px-3 py-1.5 text-xs hover:bg-(--t-capa-2)"
+                >
+                  {r.boton}
+                </button>
+              ))}
+            </div>
+          ) : null}
           {abierta ? (
             <form onSubmit={enviar} className="mt-2 flex gap-2">
               <input
+                ref={campo}
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
                 maxLength={1000}

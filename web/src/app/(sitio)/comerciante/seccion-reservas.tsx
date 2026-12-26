@@ -4,6 +4,7 @@ import { Conversacion } from "@/components/conversacion";
 import { FotoPerfil } from "@/components/foto-perfil";
 import { disponibilidad, plata, totalReserva } from "@/lib/formato";
 import { connection } from "next/server";
+import { respuestasPara } from "@/lib/respuestas-rapidas";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import type { Enum } from "@/lib/supabase/tipos";
 import { enlaceWhatsapp } from "@/lib/whatsapp";
@@ -201,7 +202,7 @@ export async function SeccionReservas({ comercio, usuarioId, conTitulo = true }:
                       </BotonEnviar>
                     </form>
                   ) : null}
-                  <Conversacion reserva={r.id} yo={usuario.id} otro="el cliente" iniciales={g.flatMap((x) => x.mensajes)} abierta sinLeer={sinLeer} />
+                  <Conversacion reserva={r.id} yo={usuario.id} otro="el cliente" iniciales={g.flatMap((x) => x.mensajes)} abierta sinLeer={sinLeer} rapidas={respuestasPara(aceptadas.length > 0)} />
                 </article>
               );
             })}
