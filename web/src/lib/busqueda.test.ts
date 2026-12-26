@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buscarCorrigiendo, coincideExacto, palabrasBuscadas, singular } from "./busqueda";
+import { arreglarRelleno, buscarCorrigiendo, coincideExacto, palabrasBuscadas, singular } from "./busqueda";
 
 describe("singular", () => {
   it("saca el plural", () => {
@@ -50,5 +50,30 @@ describe("buscarCorrigiendo", () => {
   });
   it("si no hay nada parecido, no inventa", () => {
     expect(buscar("heladera")).toEqual({ lista: [], aprox: false, corregida: null });
+  });
+});
+
+describe("palabras de relleno mal escritas y búsquedas a medias", () => {
+  const lista = ["Juguete para gato", "Juguete interactivo", "Arnés para gatos estampado", "Rascador con hierba gatuna", "Collar para perro talle 4", "Vara de pesca"];
+  const buscar = (q: string) => buscarCorrigiendo(lista, (x) => x, q);
+  it("entiende un «para» o un «con» mal escrito", () => {
+    for (const q of ["jjuguete psra gato", "juguete pra gato", "jugete oara gato"]) {
+      expect(buscar(q)).toEqual({ lista: ["Juguete para gato"], aprox: true, corregida: "juguete para gato" });
+    }
+    expect(buscar("rascador cn hierba").lista).toEqual(["Rascador con hierba gatuna"]);
+  });
+  it("si falta una palabra, muestra lo más parecido sin decir que es eso", () => {
+    expect(buscar("juguete rojo para gato")).toEqual({ lista: ["Juguete para gato"], aprox: true, corregida: null });
+  });
+  it("una palabra que existe no se toma como relleno", () => {
+    expect(buscar("vara").lista).toEqual(["Vara de pesca"]);
+  });
+  it("los números siguen teniendo que estar", () => {
+    expect(buscar("collar psra perro 4").lista).toEqual(["Collar para perro talle 4"]);
+    expect(buscar("collar psra perro 5").lista).toEqual([]);
+  });
+  it("arreglarRelleno", () => {
+    expect(arreglarRelleno("juguete psra gato")).toBe("juguete para gato");
+    expect(arreglarRelleno("juguete para gato")).toBeNull();
   });
 });

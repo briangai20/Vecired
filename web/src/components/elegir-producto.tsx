@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { coincideAprox, coincideExacto, palabrasBuscadas, palabrasDe, parecido } from "@/lib/busqueda";
+import { coincideExacto, criterioParecido, palabrasBuscadas, palabrasDe, parecido } from "@/lib/busqueda";
 
 export type OpcionProducto = { id: number; nombre: string; codigo?: string | null; marca?: string | null; foto_url?: string | null };
 
@@ -33,7 +33,8 @@ export function ElegirProducto({
   const opciones = (() => {
     if (!buscadas.length) return indice.slice(0, 8).map((x) => x.p);
     const exactos = indice.filter((x) => coincideExacto(x.texto, buscadas));
-    const lista = exactos.length ? exactos : indice.filter((x) => coincideAprox(x.palabras, buscadas));
+    const criterio = exactos.length ? null : criterioParecido(indice.map((x) => x.palabras), buscadas, true);
+    const lista = criterio ? indice.filter((x) => criterio.pasa(x.palabras)) : exactos;
     // Si no hay nada parecido del todo, lo que más se acerca.
     const final = lista.length ? lista : indice.filter((x) => parecido(x.palabras, buscadas) > 0);
     return final.slice(0, 8).map((x) => x.p);

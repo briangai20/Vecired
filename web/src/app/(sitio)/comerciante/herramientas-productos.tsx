@@ -2,7 +2,7 @@
 
 import { useConCodigo } from "@/components/panel/codigo";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { coincideAprox, coincideExacto, corregir, palabrasBuscadas, palabrasDe, vocabulario } from "@/lib/busqueda";
+import { buscarCorrigiendo } from "@/lib/busqueda";
 import { cambiarEnBloque, guardarVarios, type AccionLote } from "./acciones";
 
 const ACCIONES: { valor: AccionLote; texto: string; numero?: string }[] = [
@@ -57,7 +57,6 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
   // si no hay nada, lo parecido, por errores de tipeo).
   const marcas = [...new Set(items.map((x) => x.marca).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
   const grupos = [...new Set(items.map((x) => x.grupo).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
-  const buscadas = palabrasBuscadas(texto);
   const filtrados = items.filter(
     (x) =>
       (!filtros.marca || x.marca === filtros.marca) &&
@@ -66,14 +65,12 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
       (!filtros.stock || x.stock === filtros.stock) &&
       (!filtros.sinFoto || x.foto === "0"),
   );
-  const exactos = buscadas.length ? filtrados.filter((x) => coincideExacto(x.texto, buscadas)) : filtrados;
-  const aprox = buscadas.length > 0 && !exactos.length;
-  const coinciden = aprox ? filtrados.filter((x) => coincideAprox(palabrasDe(x.texto), buscadas)) : exactos;
+  const { lista: coinciden, aprox, corregida } = buscarCorrigiendo(filtrados, (x) => x.texto, texto);
   const resultado = {
     total: items.length,
     coinciden: coinciden.length,
-    aprox: aprox && coinciden.length > 0,
-    corregida: aprox && coinciden.length ? corregir(texto, vocabulario(items.map((x) => x.texto))) : null,
+    aprox,
+    corregida,
   };
   const claveVisibles = coinciden
     .slice(0, cuantos)

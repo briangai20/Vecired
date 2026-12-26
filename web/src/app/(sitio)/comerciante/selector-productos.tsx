@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { coincideAprox, coincideExacto, palabrasBuscadas, palabrasDe } from "@/lib/busqueda";
+import { buscarParecido, coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
 import { plata } from "@/lib/formato";
 
 type Producto = { id: number; nombre: string; precio: number | null; marca?: string | null; codigo?: string | null };
@@ -26,7 +26,7 @@ export function SelectorProductos({
   const texto = (p: Producto) => [p.nombre, p.marca, p.codigo].filter(Boolean).join(" ");
   const exactos = productos.filter((p) => coincideExacto(texto(p), buscadas));
   const aprox = buscadas.length > 0 && !exactos.some((p) => !marcados.includes(p.id));
-  const coinciden = aprox ? productos.filter((p) => coincideAprox(palabrasDe(texto(p)), buscadas)) : exactos;
+  const coinciden = aprox ? buscarParecido(productos, texto, buscar).lista : exactos;
   const visibles = productos.filter((p) => marcados.includes(p.id) || !buscadas.length || coinciden.includes(p)).slice(0, 80);
 
   return (

@@ -5,6 +5,7 @@ import { avisarNavegacion } from "./barra-carga";
 import { useEffect, useId, useRef, useState } from "react";
 import { guardarBusqueda, sacarBusqueda, useBusquedas } from "@/lib/historial";
 import { iconoRubro } from "@/lib/rubros";
+import { arreglarRelleno } from "@/lib/busqueda";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 
 type Sugerencia =
@@ -72,6 +73,16 @@ export function Buscador({ className = "" }: { className?: string }) {
           const { data: otros } = await productosCon(`%${literal(data)}%`);
           if (!vigente) return;
           productos = [...(productos ?? []), ...(otros ?? [])];
+        }
+        // Un "para" o un "con" mal escrito ("juguete psra gato"): la base no lo corrige.
+        const arreglada = productos?.length ? null : arreglarRelleno(correccion ?? t);
+        if (arreglada) {
+          const { data: otros } = await productosCon(`%${literal(arreglada)}%`);
+          if (!vigente) return;
+          if (otros?.length) {
+            correccion = arreglada;
+            productos = otros;
+          }
         }
       }
       // Nombres sin repetir, primero los que empiezan con lo escrito.

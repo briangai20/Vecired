@@ -20,7 +20,7 @@ import { ComercioAlInstante } from "@/components/comercio-al-instante";
 import { CarruselOfertas } from "@/components/carrusel-ofertas";
 import { TarjetaOferta } from "@/components/tarjeta-oferta";
 import { ofertasVigentes, preciosDeOferta } from "@/lib/ofertas";
-import { coincideAprox, coincideExacto, corregir, palabrasBuscadas, palabrasDe, parecido, vocabulario } from "@/lib/busqueda";
+import { coincideAprox, coincideExacto, corregir, criterioParecido, palabrasBuscadas, palabrasDe, parecido, vocabulario } from "@/lib/busqueda";
 import { COOKIE_UBICACION, leerUbicacion, type Ubicacion } from "@/lib/ubicacion";
 
 type Params = PageProps<"/">["searchParams"];
@@ -373,7 +373,7 @@ async function Resultados({ searchParams }: { searchParams: Params }) {
   // "alimento perro"): se busca lo parecido entre todos los productos cerca.
   // Si tampoco hay nada parecido, se ofrecen otros productos para seguir mirando.
   let productosTodos: Tabla<"productos">[] | null = null;
-  let aproximado = false;
+  let aproximado: ((palabras: string[]) => boolean) | null = null;
   let corregida: string | null = null;
   let otros: { p: Tabla<"productos">; c: (typeof comercios)[number] }[] = [];
   if (f.q && !comercios.length && buscadas.length) {
@@ -395,10 +395,11 @@ async function Resultados({ searchParams }: { searchParams: Params }) {
       deCerca = (await db.from("productos").select("*").in("comercio_id", idsCerca).eq("activo", true).order("id", { ascending: false }).limit(200)).data;
     }
     const conPalabras = (deCerca ?? []).map((p) => ({ p, palabras: palabrasDe(textoProducto(p)) }));
-    const conProducto = new Set(conPalabras.filter((x) => coincideAprox(x.palabras, buscadas)).map((x) => x.p.comercio_id));
-    const parecidos = cerca.filter((c) => conProducto.has(c.id) || coincideAprox(palabrasDe(`${c.nombre} ${c.rubro}`), buscadas));
-    if (parecidos.length) {
-      aproximado = true;
+    const pasa = criterioParecido([...conPalabras.map((x) => x.palabras), ...cerca.map((c) => palabrasDe(`${c.nombre} ${c.rubro}`))], buscadas)?.pasa;
+    const conProducto = new Set(conPalabras.filter((x) => pasa?.(x.palabras)).map((x) => x.p.comercio_id));
+    const parecidos = cerca.filter((c) => conProducto.has(c.id) || pasa?.(palabrasDe(`${c.nombre} ${c.rubro}`)));
+    if (pasa && parecidos.length) {
+      aproximado = pasa;
       comercios = parecidos;
       const deEstos = new Set(parecidos.map((c) => c.id));
       productosTodos = (deCerca ?? []).filter((p) => deEstos.has(p.comercio_id));
@@ -449,7 +450,7 @@ async function Resultados({ searchParams }: { searchParams: Params }) {
   // Productos: coinciden con lo buscado (o son de un comercio que coincide por nombre o rubro).
   // Cada palabra buscada tiene que estar en el producto ("collar rojo" encuentra
   // "Collar de cuero rojo"); en la búsqueda aproximada, alcanza con que se parezca.
-  const coincide = (t: string) => (aproximado ? coincideAprox(palabrasDe(t), buscadas) : coincideExacto(t, buscadas));
+  const coincide = (t: string) => (aproximado ? aproximado(palabrasDe(t)) : coincideExacto(t, buscadas));
   // Primero los que tienen la palabra en el propio producto; después el resto
   // del catálogo de un comercio que coincide por nombre o rubro.
   let productos = todosLosProductos

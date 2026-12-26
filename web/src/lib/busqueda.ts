@@ -81,6 +81,52 @@ export function parecido(palabras: string[], buscadas: string[]) {
   return buscadas.filter((b) => palabras.some((p) => !RELLENO.has(p) && seParece(b, p))).length / buscadas.length;
 }
 
+// Las de relleno de tres letras o más: son las que se pueden reconocer mal escritas.
+const RELLENO_LARGO = [...RELLENO].filter((r) => r.length >= 3);
+
+// "psra", "pra" o "cn" → "para", "para", "con". Null si no parece una de relleno.
+function rellenoMalEscrito(w: string) {
+  if (w.length < 2 || /\d/.test(w) || RELLENO.has(w)) return null;
+  return RELLENO_LARGO.find((r) => distancia(w, r) <= 1) ?? null;
+}
+
+/** "juguete psra gato" → "juguete para gato". Null si no hay nada que arreglar. */
+export function arreglarRelleno(t: string) {
+  const palabras = palabrasDe(t);
+  const bien = palabras.map((w) => rellenoMalEscrito(w) ?? w);
+  return bien.some((w, i) => w !== palabras[i]) ? bien.join(" ") : null;
+}
+
+/**
+ * Con qué vara se busca lo parecido, de la más exigente a la menos:
+ * 1. cada palabra se parece a alguna del producto;
+ * 2. igual, pero sin exigir las que parecen un "para", "de" o "con" mal escrito;
+ * 3. (si se pide "parcial") los que tienen más palabras de las buscadas, por lo
+ *    menos la mitad: "juguete rojo para gato" muestra "Juguete para gato".
+ * Los números (códigos, medidas) tienen que estar siempre tal cual.
+ */
+export function criterioParecido(textos: string[][], buscadas: string[], parcial = false): { pasa: (palabras: string[]) => boolean; parcial: boolean } | null {
+  const numeros = buscadas.filter((b) => /\d/.test(b));
+  const letras = buscadas.filter((b) => !/\d/.test(b));
+  if (!letras.length) return null;
+  const conNumeros = (ps: string[]) => numeros.every((n) => ps.some((p) => p.includes(n)));
+  const todas = (ps: string[]) => conNumeros(ps) && coincideAprox(ps, letras);
+  if (textos.some(todas)) return { pasa: todas, parcial: false };
+
+  const firmes = letras.filter((b) => !rellenoMalEscrito(b));
+  if (firmes.length && firmes.length < letras.length) {
+    const sinRelleno = (ps: string[]) => conNumeros(ps) && coincideAprox(ps, firmes);
+    if (textos.some(sinRelleno)) return { pasa: sinRelleno, parcial: false };
+  }
+
+  // Alguna de las que coinciden tiene que decir algo (no una letra suelta).
+  const largas = firmes.filter((b) => b.length >= 4);
+  if (!parcial || firmes.length < 2 || !largas.length) return null;
+  const puntos = (ps: string[]) => (conNumeros(ps) && parecido(ps, largas) > 0 ? parecido(ps, firmes) : 0);
+  const mejor = textos.reduce((m, ps) => Math.max(m, puntos(ps)), 0);
+  return mejor >= 0.5 ? { pasa: (ps) => puntos(ps) === mejor, parcial: true } : null;
+}
+
 /** Arma el vocabulario (palabra → cuántas veces aparece) de una lista de textos. */
 export function vocabulario(textos: string[]) {
   const v = new Map<string, number>();
@@ -110,6 +156,7 @@ export function corregir(texto: string, vocab: Map<string, number>) {
         mejorN = n;
       }
     }
+    mejor ??= rellenoMalEscrito(w);
     if (!mejor) return w;
     cambio = true;
     return mejor;
@@ -136,12 +183,17 @@ export function buscarCorrigiendo<T>(lista: T[], texto: (x: T) => string, q: str
   if (!buscadas.length) return { lista, aprox: false, corregida: null };
   const exactos = lista.filter((x) => coincideExacto(texto(x), buscadas));
   if (exactos.length) return { lista: exactos, aprox: false, corregida: null };
-  const nada = { lista: [], aprox: false, corregida: null };
-  const conNumero = buscadas.filter((b) => /\d/.test(b));
-  const letras = buscadas.filter((b) => !/\d/.test(b));
-  if (!letras.length) return nada;
-  const parecidos = lista.filter((x) => coincideExacto(texto(x), conNumero) && coincideAprox(palabrasDe(texto(x)), letras));
-  if (!parecidos.length) return nada;
+  return buscarParecido(lista, texto, q);
+}
+
+/** La segunda mitad de buscarCorrigiendo: solo lo parecido. */
+export function buscarParecido<T>(lista: T[], texto: (x: T) => string, q: string): Busqueda<T> {
+  const indice = lista.map((x) => ({ x, palabras: palabrasDe(texto(x)) }));
+  const criterio = criterioParecido(indice.map((i) => i.palabras), palabrasBuscadas(q), true);
+  if (!criterio) return { lista: [], aprox: false, corregida: null };
+  const parecidos = indice.filter((i) => criterio.pasa(i.palabras)).map((i) => i.x);
+  // Faltó alguna palabra: no se puede decir "te mostramos tal cosa".
+  if (criterio.parcial) return { lista: parecidos, aprox: true, corregida: null };
   const corregida = corregir(q, vocabulario(parecidos.map(texto)));
   if (!corregida) return { lista: parecidos, aprox: true, corregida };
   // Primero los que tienen la palabra ya corregida.
