@@ -15,7 +15,7 @@ import { Abierto, Estrellas, Stock, Verificado } from "@/components/insignias";
 import { MapaComercios } from "@/components/mapa-comercios";
 import { RegistrarVista } from "@/components/registrar-vista";
 import { AvisoCierres } from "@/components/aviso-cierres";
-import { abiertoAhora, fechaAR, disponibilidad, horario, nota, plata, promedio } from "@/lib/formato";
+import { abiertoAhora, textoDemora, fechaAR, disponibilidad, horario, nota, plata, promedio } from "@/lib/formato";
 import { supabasePublico } from "@/lib/supabase/publico";
 import { SITIO, vistaPrevia } from "@/lib/sitio";
 import { enlaceWhatsapp } from "@/lib/whatsapp";
@@ -77,7 +77,11 @@ async function Comercio({ params, searchParams }: Pick<Props, "params" | "search
   if (!c) notFound();
 
   const ahora = new Date();
-  const { data: cierres } = await db.rpc("dias_cerrados", { p_comercio: c.id, p_desde: fechaAR(ahora), p_hasta: fechaAR(ahora, 21) });
+  const [{ data: cierres }, { data: demora }] = await Promise.all([
+    db.rpc("dias_cerrados", { p_comercio: c.id, p_desde: fechaAR(ahora), p_hasta: fechaAR(ahora, 21) }),
+    // Cuánto suele tardar en responder una reserva (null si no hay suficientes o tarda más de una hora).
+    db.rpc("tiempo_de_respuesta", { p_comercio: c.id }),
+  ]);
   const cerrados = (cierres ?? []).map((x) => x.fecha);
   // Los otros locales del mismo dueño, solo si eligió mostrarlos juntos.
   const { data: hermanos } = c.mostrar_sucursales
@@ -147,6 +151,11 @@ async function Comercio({ params, searchParams }: Pick<Props, "params" | "search
         <span>{nota(prom) ?? "Sin reseñas"}</span>
         {resenas?.length ? <span>({resenas.length})</span> : null}
       </div>
+      {demora ? (
+        <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/25 px-2.5 py-1 text-xs text-white/90" title="Lo que tarda en responder una reserva con el local abierto">
+          ⚡ {textoDemora(demora)}
+        </p>
+      ) : null}
 
       {c.descripcion ? <p className="mt-3 max-w-[70ch] text-sm break-words">{c.descripcion}</p> : null}
       {c.medios_pago?.length ? (

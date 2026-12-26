@@ -1028,6 +1028,7 @@ export type Database = {
       corregir_busqueda: { Args: { p_texto: string }; Returns: string | null }
       mis_preguntas: { Args: { p_producto: number }; Returns: number[] }
       guardar_suscripcion_push: { Args: { p_endpoint: string; p_p256dh: string; p_auth: string }; Returns: undefined }
+      tiempo_de_respuesta: { Args: { p_comercio: number }; Returns: number | null }
       dias_cerrados: {
         Args: { p_comercio: number; p_desde: string; p_hasta: string }
         Returns: { fecha: string; motivo: string }[]

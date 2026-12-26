@@ -5,7 +5,7 @@ import type { SeccionMenu } from "@/components/panel/menu-panel";
 import { seccionConPartes, SECCIONES } from "./secciones";
 
 const ruta = vi.hoisted(() => ({ actual: "/panel" }));
-vi.mock("next/navigation", () => ({ usePathname: () => ruta.actual }));
+vi.mock("next/navigation", () => ({ usePathname: () => ruta.actual, useRouter: () => ({ push: () => {} }) }));
 
 describe("secciones que van dentro de otra", () => {
   it("Productos y stock junta contar, pérdidas e historial; Ofertas junta promos y ofertas", () => {

@@ -201,3 +201,6 @@ export function totalReserva(r: { precio_unitario: number | null; cantidad: numb
   if (r.precio_unitario == null) return null;
   return Math.max(0, r.precio_unitario * r.cantidad - (r.descuento ?? 0));
 }
+
+/** "Suele responder en 10 minutos" (los minutos los calcula y redondea la base). */
+export const textoDemora = (min: number) => `Suele responder en ${min >= 60 ? "1 hora" : `${min} minutos`}`;

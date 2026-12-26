@@ -46,6 +46,7 @@ export const MODULOS: Modulo[] = [
   { id: "revision", nombre: "Aviso para revisar el stock", detalle: "Te avisa antes de que un producto figure \"Stock sin confirmar\", para decir si sigue igual o cuánto queda.", icono: "tilde", secciones: [], rubros: TODOS },
   { id: "espera", nombre: "Avisame cuando haya", detalle: "En lo que tenés agotado, el cliente se anota y le avisamos cuando lo repongas. Vos ves cuántos lo esperan.", icono: "gente", secciones: [], rubros: TODOS },
   { id: "baja_precio", nombre: "Avisar cuando bajás un precio", detalle: "Al que guardó un producto tuyo con el corazón le avisamos si baja un 5% o más. Sale una vez por día, a las 10.", icono: "plata", secciones: [], rubros: TODOS },
+  { id: "responde", nombre: "Mostrar qué tan rápido respondés", detalle: "En tu página, los vecinos ven \"Suele responder en 10 minutos\". Sale solo cuando ya respondiste varias reservas y tardás una hora o menos.", icono: "reservas", secciones: [], rubros: TODOS },
   { id: "vencimientos", nombre: "Vencimientos", detalle: "Aviso de lo que está por vencer, para venderlo antes.", icono: "calendario", secciones: ["vencimientos"], rubros: ["almacen", "mascotas"] },
   { id: "perdidas", nombre: "Roturas y pérdidas", detalle: "Lo que se rompe, falta o se usa en el local, y cuánta plata es.", icono: "alerta", secciones: ["perdidas"], rubros: ["almacen", "mascotas"] },
   { id: "tareas", nombre: "Tareas del día", detalle: "Una lista para el equipo, con quién hizo cada cosa.", icono: "tilde", secciones: ["tareas"], rubros: [] },

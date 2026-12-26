@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { ConVoz } from "@/components/con-voz";
+import { buscarSecciones } from "@/lib/panel/buscar-secciones";
 import { GRUPOS, SECCIONES, type Seccion } from "@/lib/panel/secciones";
 import { IconoPanel } from "./iconos";
 
@@ -30,6 +32,75 @@ function useTocada(ruta: string) {
 // incluye el plan, con candado.
 const enMenu = (secciones: SeccionMenu[]) => secciones.filter((s) => !s.dentroDe && s.disponible !== "sin-permiso" && s.disponible !== "apagada");
 
+// Buscador de secciones, arriba del menú: mientras se busca, los resultados
+// reemplazan a la lista (children).
+function BuscadorSecciones({ secciones, alIr, alEntrar, children }: { secciones: SeccionMenu[]; alIr: (id: string) => void; alEntrar?: () => void; children: ReactNode }) {
+  const router = useRouter();
+  const [q, setQ] = useState("");
+  const { lista, aprox } = buscarSecciones(secciones, q);
+  const ir = (id: string) => {
+    setQ("");
+    alIr(id);
+  };
+  return (
+    <>
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          // Con Enter va al primero, salvo que sea solo "parecido" a lo escrito.
+          const p = lista[0];
+          if (!p || (aprox && lista.length > 1)) return;
+          (document.activeElement as HTMLElement | null)?.blur();
+          ir(p.seccion.id);
+          router.push(p.href);
+        }}
+      >
+        <ConVoz>
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              alEntrar?.();
+            }}
+            onFocus={alEntrar}
+            onKeyDown={(e) => e.key === "Escape" && setQ("")}
+            placeholder="Buscar sección…"
+            aria-label="Buscar una sección del panel"
+            autoComplete="off"
+            className="campo w-full py-2 pr-11 text-base lg:text-sm"
+          />
+        </ConVoz>
+      </form>
+      {q.trim() ? (
+        lista.length ? (
+          <ul className="mt-1.5 flex flex-col gap-0.5" aria-label="Secciones encontradas">
+            {lista.map((s) => (
+              <li key={s.clave}>
+                <Link href={s.href} onClick={() => ir(s.seccion.id)} className="flex min-h-11 items-center gap-2.5 rounded-xl px-2.5 py-2 text-[14.5px] text-white/85 transition hover:bg-white/10 hover:text-white active:bg-naranja/70">
+                  <IconoPanel nombre={s.seccion.icono} />
+                  <span className="min-w-0 flex-1 leading-tight">
+                    {s.nombre}
+                    {s.dentroDe ? <span className="block text-xs text-white/60">en {s.dentroDe}</span> : null}
+                  </span>
+                  {s.seccion.disponible === "fuera-del-plan" ? <IconoPanel nombre="candado" className="h-3.5 w-3.5 shrink-0 opacity-60" /> : null}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p role="status" className="px-2.5 py-3 text-sm text-white/70">
+            No hay ninguna sección con “{q.trim()}”.
+          </p>
+        )
+      ) : (
+        children
+      )}
+    </>
+  );
+}
+
 // Menú del panel en la compu, al costado (en el celular, ver BarraRapida).
 export function MenuPanel({ secciones }: { secciones: SeccionMenu[] }) {
   const ruta = usePathname();
@@ -38,6 +109,7 @@ export function MenuPanel({ secciones }: { secciones: SeccionMenu[] }) {
 
   return (
     <nav aria-label="Secciones del panel" className="flex flex-col gap-0.5">
+      <BuscadorSecciones secciones={secciones} alIr={tocar}>
       {GRUPOS.map((g) => {
         const delGrupo = visibles.filter((s) => s.grupo === g);
         if (!delGrupo.length) return null;
@@ -72,6 +144,7 @@ export function MenuPanel({ secciones }: { secciones: SeccionMenu[] }) {
           </div>
         );
       })}
+      </BuscadorSecciones>
     </nav>
   );
 }
@@ -92,6 +165,9 @@ export function BarraRapida({ secciones, children }: { secciones: SeccionMenu[];
   const ruta = usePathname();
   const { activa, tocar } = useTocada(ruta);
   const [mas, setMas] = useState(false);
+  // Al buscar, "Más" pasa arriba: abajo lo taparía el teclado del celular.
+  const [buscando, setBuscando] = useState(false);
+  if (buscando && !mas) setBuscando(false);
   const [rutaVista, setRutaVista] = useState(ruta);
   if (rutaVista !== ruta) {
     setRutaVista(ruta);
@@ -140,8 +216,16 @@ export function BarraRapida({ secciones, children }: { secciones: SeccionMenu[];
         <nav
           id="mas-panel"
           aria-label="Todas las secciones"
-          className="fixed inset-x-2 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 max-h-[calc(100dvh-10rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain rounded-2xl border border-white/20 bg-marino p-2 text-white shadow-2xl shadow-black/50 sm:left-auto sm:w-[28rem]"
+          className={`fixed inset-x-2 ${buscando ? "top-[calc(env(safe-area-inset-top)+min(env(safe-area-inset-top),2.25rem)+4rem)]" : "bottom-[calc(4.5rem+env(safe-area-inset-bottom))]"} z-50 max-h-[calc(100dvh-10rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain rounded-2xl border border-white/20 bg-marino p-2 text-white shadow-2xl shadow-black/50 sm:left-auto sm:w-[28rem]`}
         >
+          <BuscadorSecciones
+            secciones={secciones}
+            alEntrar={() => setBuscando(true)}
+            alIr={(id) => {
+              tocar(id);
+              setMas(false);
+            }}
+          >
           {GRUPOS.map((g) => {
             const delGrupo = visibles.filter((s) => s.grupo === g);
             if (!delGrupo.length) return null;
@@ -170,6 +254,7 @@ export function BarraRapida({ secciones, children }: { secciones: SeccionMenu[];
               </div>
             );
           })}
+          </BuscadorSecciones>
           {children ? <div className="mt-2 grid grid-cols-2 gap-1 border-t border-white/15 pt-2">{children}</div> : null}
         </nav>
       ) : null}
