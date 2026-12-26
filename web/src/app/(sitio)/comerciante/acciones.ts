@@ -17,7 +17,8 @@ import { cuitValido, soloDigitos } from "@/lib/cuit";
 import { errorWhatsapp, numeroWhatsapp } from "@/lib/whatsapp";
 import { usuarioInstagram } from "@/lib/instagram";
 import { MEDIOS_PARA_ELEGIR } from "@/lib/panel/gestion";
-import { totalReserva } from "@/lib/formato";
+import { fechaAR, totalReserva } from "@/lib/formato";
+import { limpiarFrases } from "@/lib/respuestas-rapidas";
 import { MAX_HISTORIAL, type ReservaVieja } from "@/lib/panel/historial-reservas";
 import { mensajeCodigo } from "@/lib/panel/codigos";
 import { usaFuncion } from "@/lib/panel/modulos";
@@ -779,9 +780,23 @@ export async function quitarFotoExtra(productoId: number, url: string) {
   refresh();
 }
 
+// Las frases propias para responder en las reservas. Quién puede, lo decide la base.
+export async function guardarFrases(comercio: number, frases: string[]): Promise<{ error?: string; frases?: string[] }> {
+  const supabase = await comerciante();
+  if (!Number.isInteger(comercio) || !Array.isArray(frases)) return { error: "No pudimos guardar las frases." };
+  const limpias = limpiarFrases(frases);
+  const { error } = await supabase.from("frases_comercio").upsert({ comercio_id: comercio, frases: limpias, actualizado_en: new Date().toISOString() });
+  if (error) {
+    console.error("[frases]", error);
+    return { error: "No pudimos guardar las frases. Probá de nuevo." };
+  }
+  refresh();
+  return { frases: limpias };
+}
+
 // --- Ofertas ---
 
-export type EstadoOferta = { error?: string; ok?: number };
+export type EstadoOferta = { error?: string; ok?: number; programada?: boolean };
 
 export async function crearOferta(_: EstadoOferta, d: FormData): Promise<EstadoOferta> {
   const supabase = await comerciante();
@@ -789,6 +804,10 @@ export async function crearOferta(_: EstadoOferta, d: FormData): Promise<EstadoO
   const hasta = texto(d, "hasta");
   if (!comercioId) return { error: "Comercio no encontrado." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(hasta)) return { error: "Elegí hasta qué día vale la oferta." };
+  const inicio = texto(d, "desde");
+  if (inicio && !/^\d{4}-\d{2}-\d{2}$/.test(inicio)) return { error: "Elegí qué día empieza la oferta." };
+  const desde = inicio > fechaAR(new Date()) ? inicio : null; // null: empieza ya
+  if (desde && desde > hasta) return { error: "La oferta tiene que terminar el día que empieza o después." };
   let fila: TablesInsert<"ofertas">;
   if (texto(d, "tipo") === "aviso") {
     const titulo = texto(d, "titulo").slice(0, 80);
@@ -798,13 +817,13 @@ export async function crearOferta(_: EstadoOferta, d: FormData): Promise<EstadoO
     if (imagen && !imagen.startsWith(carpeta)) return { error: "Esa imagen no es de tu comercio." };
     const promo = leerPromo(d);
     if ("error" in promo) return { error: promo.error };
-    fila = { comercio_id: comercioId, titulo, imagen_url: imagen || null, hasta, ...promo };
+    fila = { comercio_id: comercioId, titulo, imagen_url: imagen || null, desde, hasta, ...promo };
   } else {
     const producto = Number(texto(d, "producto"));
     const precio = Number(texto(d, "precio"));
     if (!producto) return { error: "Elegí el producto en oferta." };
     if (!Number.isFinite(precio) || precio <= 0) return { error: "Poné el precio de oferta." };
-    fila = { comercio_id: comercioId, producto_id: producto, precio_oferta: Math.round(precio * 100) / 100, hasta };
+    fila = { comercio_id: comercioId, producto_id: producto, precio_oferta: Math.round(precio * 100) / 100, desde, hasta };
   }
   const { data: nueva, error } = await supabase.from("ofertas").insert(fila).select("id").single();
   if (error) return { error: error.code === "P0001" ? error.message : "No pudimos publicar la oferta. Probá de nuevo." };
@@ -817,7 +836,7 @@ export async function crearOferta(_: EstadoOferta, d: FormData): Promise<EstadoO
     }
   }
   refresh();
-  return { ok: Date.now() };
+  return { ok: Date.now(), programada: !!desde };
 }
 
 // Cambia los productos de una oferta libre (se reemplazan por los elegidos).

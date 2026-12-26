@@ -23,7 +23,7 @@ export default async function PaginaReservas({ searchParams }: { searchParams: P
         </p>
       ) : null}
       <div className="caja p-4 sm:p-6">
-        <SeccionReservas comercio={a.comercio} usuarioId={a.usuario.id} conTitulo={false} />
+        <SeccionReservas comercio={a.comercio} usuarioId={a.usuario.id} conTitulo={false} puedeFrases={a.permisos.includes("comercio")} />
       </div>
     </>
   );

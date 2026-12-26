@@ -4,13 +4,14 @@ import { Conversacion } from "@/components/conversacion";
 import { FotoPerfil } from "@/components/foto-perfil";
 import { disponibilidad, plata, totalReserva } from "@/lib/formato";
 import { connection } from "next/server";
-import { respuestasPara } from "@/lib/respuestas-rapidas";
+import { frasesComoRespuestas, respuestasPara } from "@/lib/respuestas-rapidas";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
 import type { Enum } from "@/lib/supabase/tipos";
 import { enlaceWhatsapp } from "@/lib/whatsapp";
 import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import { cambiarReserva, marcarNoVino, ofrecerAlternativas } from "./acciones";
+import { FrasesPropias } from "./frases-propias";
 import { HistorialReservas } from "./historial-reservas";
 import { CancelarReprogramada } from "./cancelar-reprogramada";
 import { BotonesReserva, ConfirmarRetiro, EstadoReserva, ReservaEnVivo, SiEstado } from "./reserva-en-vivo";
@@ -31,11 +32,11 @@ export const ESTADOS: Record<Enum<"estado_reserva">, string> = {
 
 // Las reservas del comercio: para responder, a retirar y el historial. La usan
 // el panel de siempre y el panel nuevo (con colores que se adaptan a cada uno).
-export async function SeccionReservas({ comercio, usuarioId, conTitulo = true }: { comercio: { id: number; nombre: string; direccion: string }; usuarioId: string; conTitulo?: boolean }) {
+export async function SeccionReservas({ comercio, usuarioId, conTitulo = true, puedeFrases = false }: { comercio: { id: number; nombre: string; direccion: string }; usuarioId: string; conTitulo?: boolean; puedeFrases?: boolean }) {
   await connection(); // usa la hora actual: siempre en el momento del pedido
   const supabase = await supabaseServidor();
   const ahora = new Date();
-  const [{ data: abiertasLeidas }, { count: terminadas }, { data: productos }, { data: avisosMensajes }] = await Promise.all([
+  const [{ data: abiertasLeidas }, { count: terminadas }, { data: productos }, { data: avisosMensajes }, { data: propias, error: sinFrases }] = await Promise.all([
     supabase
       .from("reservas")
       .select("*, comprador:perfiles!reservas_comprador_id_fkey(nombre, telefono, foto_url), alternativas:reserva_alternativas(producto:productos(nombre)), mensajes(id, autor_id, texto, creado_en)")
@@ -47,8 +48,10 @@ export async function SeccionReservas({ comercio, usuarioId, conTitulo = true }:
     paginado((d, h) => supabase.from("productos").select("*").eq("comercio_id", comercio.id).order("nombre").order("id").range(d, h)),
     // Mensajes de clientes sin leer: un aviso "Mensaje de…" por mensaje.
     supabase.from("notificaciones").select("enlace").eq("usuario_id", usuarioId).is("leida_en", null).like("titulo", "Mensaje de %").limit(200),
+    supabase.from("frases_comercio").select("frases").eq("comercio_id", comercio.id).maybeSingle(),
   ]);
   const usuario = { id: usuarioId };
+  const frases = propias?.frases ?? [];
   // Dónde está cada producto en el local, para prepararlo rápido.
   const lugar = new Map((productos ?? []).filter((p) => p.ubicacion).map((p) => [p.id, p.ubicacion!]));
   const mensajesSinLeer = new Map<number, number>();
@@ -210,12 +213,13 @@ export async function SeccionReservas({ comercio, usuarioId, conTitulo = true }:
                       </BotonEnviar>
                     </form>
                   ) : null}
-                  <Conversacion reserva={r.id} yo={usuario.id} otro="el cliente" iniciales={g.flatMap((x) => x.mensajes)} abierta sinLeer={sinLeer} rapidas={respuestasPara(aceptadas.length > 0)} />
+                  <Conversacion reserva={r.id} yo={usuario.id} otro="el cliente" iniciales={g.flatMap((x) => x.mensajes)} abierta sinLeer={sinLeer} rapidas={[...respuestasPara(aceptadas.length > 0), ...frasesComoRespuestas(frases)]} />
                 </article>
               );
             })}
           </div>
         )}
+        {puedeFrases && !sinFrases ? <FrasesPropias key={comercio.id} comercioId={comercio.id} iniciales={frases} /> : null}
         {terminadas ? <HistorialReservas comercio={comercio.id} cuantas={terminadas} etiquetas={ESTADOS} /> : null}
     </>
   );

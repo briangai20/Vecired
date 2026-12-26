@@ -29,6 +29,9 @@ export function FormOferta({
 }) {
   const [estado, accion, enviando] = useActionState<EstadoOferta, FormData>(crearOferta, {});
   const listo = useListo();
+  // Programada: empieza más adelante.
+  const [desde, setDesde] = useState(hoy);
+  const campoHasta = useRef<HTMLInputElement>(null);
   const [tipo, setTipo] = useState<"producto" | "aviso">("producto");
   const [productoId, setProductoId] = useState(inicial?.producto && productos.some((p) => p.id === inicial.producto) ? String(inicial.producto) : "");
   const [imagen, setImagen] = useState("");
@@ -45,6 +48,7 @@ export function FormOferta({
     setProductoId("");
     setPct("20");
     setImagen("");
+    setDesde(hoy);
   }
   // Un error deja de mostrarse en cuanto se cambia lo que lo causó.
   const [errorVisto, setErrorVisto] = useState<EstadoOferta | null>(null);
@@ -222,10 +226,35 @@ export function FormOferta({
         </div>
       )}
 
-      <label className="block text-xs sm:w-60">
-        Vale hasta el
-        <input name="hasta" type="date" min={hoy} max={maximo} defaultValue={hastaInicial} required className="campo mt-1" />
-      </label>
+      <div className="flex flex-wrap gap-3">
+        <label className="block w-full text-xs sm:w-60">
+          Empieza el
+          <input
+            name="desde"
+            type="date"
+            min={hoy}
+            max={maximo}
+            defaultValue={hoy}
+            onChange={(e) => {
+              const v = e.target.value;
+              setDesde(v || hoy);
+              // Si empieza después de lo elegido para terminar, se corre también el final.
+              const fin = campoHasta.current;
+              if (fin && v && fin.value < v && v <= maximo) {
+                const semana = new Date(new Date(`${v}T12:00:00Z`).getTime() + 7 * 86_400_000).toISOString().slice(0, 10);
+                fin.value = semana > maximo ? maximo : semana;
+              }
+            }}
+            required
+            className="campo mt-1"
+          />
+        </label>
+        <label className="block w-full text-xs sm:w-60">
+          Vale hasta el
+          <input ref={campoHasta} name="hasta" type="date" min={desde} max={maximo} defaultValue={hastaInicial} required className="campo mt-1" />
+        </label>
+      </div>
+      {desde > hoy ? <p className="text-xs text-(--t-suave)">Hasta ese día solo la ves vos. Después empieza sola y a las 9 de la mañana les avisa a quienes te siguen.</p> : null}
 
       {error ? (
         <p role="alert" className="text-sm font-semibold text-(--t-acento)">
@@ -233,11 +262,11 @@ export function FormOferta({
         </p>
       ) : estado.ok ? (
         <p role="status" className="text-sm">
-          ¡Listo! La oferta ya se ve en la portada y en “Ofertas”.
+          {estado.programada ? "¡Listo! La oferta quedó programada: empieza sola el día que elegiste." : "¡Listo! La oferta ya se ve en la portada y en “Ofertas”."}
         </p>
       ) : null}
       <button type="submit" disabled={!listo || enviando || subiendo} className="boton rounded-xl px-5 py-2.5 text-sm font-semibold">
-        {enviando ? "Publicando…" : "Publicar oferta"}
+        {enviando ? "Publicando…" : desde > hoy ? "Programar oferta" : "Publicar oferta"}
       </button>
     </form>
   );

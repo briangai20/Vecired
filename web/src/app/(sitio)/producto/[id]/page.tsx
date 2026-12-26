@@ -12,6 +12,7 @@ import { RegistrarVista } from "@/components/registrar-vista";
 import { AvisoCierres } from "@/components/aviso-cierres";
 import { abiertoAhora, fechaAR, disponibilidad, franjasRetiro, horario, nota, plata, promedio, retiroYaHasta } from "@/lib/formato";
 import { Compartir } from "@/components/compartir";
+import { estadoOferta, yaEmpezo } from "@/lib/ofertas-fechas";
 import { AgregarCarrito } from "@/components/agregar-carrito";
 import { usuarioActual } from "@/lib/sesion";
 import { FormReserva } from "./form-reserva";
@@ -119,6 +120,7 @@ async function Producto({ params }: Pick<Props, "params">) {
     .select("precio_oferta, hasta")
     .eq("producto_id", p.id)
     .gte("hasta", fechaAR(ahora))
+    .or(yaEmpezo(fechaAR(ahora)))
     .not("precio_oferta", "is", null)
     .order("precio_oferta")
     .limit(1)
@@ -126,15 +128,15 @@ async function Producto({ params }: Pick<Props, "params">) {
   const precioFinal = oferta?.precio_oferta ?? p.precio;
   // Promos (4x3, % en la 2da…) de ofertas que incluyen este producto.
   const [{ data: promoDirecta }, { data: promoEnLista }] = await Promise.all([
-    db.from("ofertas").select("promo, lleva, paga, porcentaje, hasta").eq("producto_id", p.id).gte("hasta", fechaAR(ahora)).not("promo", "is", null),
+    db.from("ofertas").select("promo, lleva, paga, porcentaje, hasta").eq("producto_id", p.id).gte("hasta", fechaAR(ahora)).or(yaEmpezo(fechaAR(ahora))).not("promo", "is", null),
     db
       .from("oferta_productos")
-      .select("oferta:ofertas!inner(promo, lleva, paga, porcentaje, hasta)")
+      .select("oferta:ofertas!inner(promo, lleva, paga, porcentaje, hasta, desde)")
       .eq("producto_id", p.id)
       .gte("oferta.hasta", fechaAR(ahora))
       .not("oferta.promo", "is", null),
   ]);
-  const promos = [...(promoDirecta ?? []), ...(promoEnLista ?? []).map((x) => x.oferta)].filter(
+  const promos = [...(promoDirecta ?? []), ...(promoEnLista ?? []).map((x) => x.oferta).filter((x) => estadoOferta(x, fechaAR(ahora)) === "vigente")].filter(
     (x): x is PromoOferta & { hasta: string } => x.promo != null,
   );
   const { data: cierres } = await db.rpc("dias_cerrados", { p_comercio: c.id, p_desde: fechaAR(ahora), p_hasta: fechaAR(ahora, 21) });

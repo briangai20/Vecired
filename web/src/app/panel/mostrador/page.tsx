@@ -168,6 +168,7 @@ export default async function PaginaMostrador({ searchParams }: { searchParams: 
           conClientes={conClientes}
           conTicket={usa(a, "ticket")}
           verVendedor={esDueno}
+          conEspera={usa(a, "ventas_espera")}
           masVendidos={masVendidos(ventasDelMes ?? [], new Set((productos ?? []).map((p) => p.id)))}
           redondeo={a.redondeo}
           balanza={a.balanza}

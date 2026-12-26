@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { yaEmpezo } from "@/lib/ofertas-fechas";
 import { fechaAR, plata } from "@/lib/formato";
 import { imagenSegura } from "@/lib/imagen-segura";
 import { hastaCorto } from "@/lib/ofertas";
@@ -43,6 +44,7 @@ async function datos(tipo: string, id: number): Promise<Tarjeta | null> {
       .eq("id", id)
       .eq("comercio.aprobado", true)
       .gte("hasta", fechaAR(new Date()))
+      .or(yaEmpezo(fechaAR(new Date())))
       .maybeSingle();
     if (!o) return null;
     return {

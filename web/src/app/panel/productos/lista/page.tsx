@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { yaEmpezo } from "@/lib/ofertas-fechas";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
@@ -42,7 +43,8 @@ export default async function PaginaListaPrecios() {
       .from("ofertas")
       .select("producto_id, precio_oferta, promo, lleva, paga, porcentaje, oferta_productos(producto_id)")
       .eq("comercio_id", c)
-      .gte("hasta", fechaAR(new Date())),
+      .gte("hasta", fechaAR(new Date()))
+      .or(yaEmpezo(fechaAR(new Date()))),
     verClientes ? paginado((d, h) => supabase.from("clientes").select("id, nombre, telefono").eq("comercio_id", c).not("telefono", "is", null).order("nombre").range(d, h)) : Promise.resolve({ data: [] }),
   ]);
 

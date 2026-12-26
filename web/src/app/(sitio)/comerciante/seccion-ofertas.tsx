@@ -1,7 +1,8 @@
 import { connection } from "next/server";
 import { BotonEnviar } from "@/components/boton-enviar";
 import { fechaAR, plata } from "@/lib/formato";
-import { descuento, hastaCorto } from "@/lib/ofertas";
+import { descuento, diaCorto, hastaCorto } from "@/lib/ofertas";
+import { estadoOferta } from "@/lib/ofertas-fechas";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
 import { borrarOferta, productosDeOferta } from "./acciones";
@@ -27,7 +28,7 @@ export async function SeccionOfertas({
     paginado((d, h) => supabase.from("productos").select("id, nombre, precio, activo").eq("comercio_id", comercio.id).order("nombre").order("id").range(d, h)),
     supabase
       .from("ofertas")
-      .select("id, hasta, titulo, imagen_url, precio_oferta, promo, lleva, paga, porcentaje, producto:productos!ofertas_producto_id_fkey(id, nombre, precio), oferta_productos(producto_id)")
+      .select("id, desde, hasta, titulo, imagen_url, precio_oferta, promo, lleva, paga, porcentaje, producto:productos!ofertas_producto_id_fkey(id, nombre, precio), oferta_productos(producto_id)")
       .eq("comercio_id", comercio.id)
       .order("hasta", { ascending: false })
       .limit(50),
@@ -50,7 +51,8 @@ export async function SeccionOfertas({
         {misOfertas?.length ? (
           <ul className="mt-2 divide-y divide-(--t-borde)">
             {misOfertas.map((o) => {
-              const vencida = o.hasta < fechaAR(ahora);
+              const estado = estadoOferta(o, fechaAR(ahora));
+              const vencida = estado === "vencida";
               const menos = o.producto ? descuento(o.producto.precio, o.precio_oferta) : null;
               return (
                 <li key={o.id} className={`flex flex-wrap items-center justify-between gap-3 py-3 text-sm ${vencida ? "opacity-60" : ""}`}>
@@ -61,7 +63,7 @@ export async function SeccionOfertas({
                     </p>
                     <p className="text-xs text-(--t-suave)">
                       {o.producto ? `${plata(o.precio_oferta)} (normal ${plata(o.producto.precio)}) · ` : "Aviso libre · "}
-                      {vencida ? "Vencida" : hastaCorto(o.hasta)}
+                      {vencida ? "Vencida" : estado === "programada" ? <b className="text-(--t-acento)">⏳ Empieza el {diaCorto(o.desde!)}, {hastaCorto(o.hasta)}</b> : hastaCorto(o.hasta)}
                       {!o.producto ? ` · ${o.oferta_productos.length} ${o.oferta_productos.length === 1 ? "producto" : "productos"}` : ""}
                     </p>
                     {!o.producto && !vencida ? (

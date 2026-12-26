@@ -192,8 +192,8 @@ export type Database = {
         ]
       }
       ofertas: {
-        Row: { comercio_id: number; creada_en: string; hasta: string; id: number; imagen_url: string | null; precio_oferta: number | null; producto_id: number | null; titulo: string | null; lleva: number | null; paga: number | null; porcentaje: number | null; promo: "nxm" | "segunda" | "porcentaje" | null }
-        Insert: { comercio_id: number; creada_en?: string; hasta: string; id?: never; imagen_url?: string | null; precio_oferta?: number | null; producto_id?: number | null; titulo?: string | null; lleva?: number | null; paga?: number | null; porcentaje?: number | null; promo?: "nxm" | "segunda" | "porcentaje" | null }
+        Row: { comercio_id: number; creada_en: string; desde: string | null; hasta: string; id: number; imagen_url: string | null; precio_oferta: number | null; producto_id: number | null; titulo: string | null; lleva: number | null; paga: number | null; porcentaje: number | null; promo: "nxm" | "segunda" | "porcentaje" | null }
+        Insert: { comercio_id: number; creada_en?: string; desde?: string | null; hasta: string; id?: never; imagen_url?: string | null; precio_oferta?: number | null; producto_id?: number | null; titulo?: string | null; lleva?: number | null; paga?: number | null; porcentaje?: number | null; promo?: "nxm" | "segunda" | "porcentaje" | null }
         Update: { comercio_id?: number; creada_en?: string; hasta?: string; id?: never; imagen_url?: string | null; precio_oferta?: number | null; producto_id?: number | null; titulo?: string | null; lleva?: number | null; paga?: number | null; porcentaje?: number | null; promo?: "nxm" | "segunda" | "porcentaje" | null }
         Relationships: [
           { foreignKeyName: "ofertas_comercio_id_fkey"; columns: ["comercio_id"]; isOneToOne: false; referencedRelation: "comercios"; referencedColumns: ["id"] },
@@ -269,6 +269,12 @@ export type Database = {
         Row: { id: number; comercio_id: number; cajero: string; autor_id: string | null; abierto_en: string; fondo: number; fondo_esperado: number | null; cerrado_en: string | null; cierre_id: number | null }
         Insert: never
         Update: never
+        Relationships: []
+      }
+      frases_comercio: {
+        Row: { comercio_id: number; frases: string[]; actualizado_en: string }
+        Insert: { comercio_id: number; frases: string[]; actualizado_en?: string }
+        Update: { frases?: string[]; actualizado_en?: string }
         Relationships: []
       }
       gestion_comercio: {

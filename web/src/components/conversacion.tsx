@@ -173,7 +173,7 @@ export function Conversacion({
             <div role="group" aria-label="Respuestas rápidas" className="mt-3 flex flex-wrap gap-1.5">
               {rapidas.map((r) => (
                 <button
-                  key={r.boton}
+                  key={r.texto}
                   type="button"
                   title={r.texto}
                   onClick={() => {

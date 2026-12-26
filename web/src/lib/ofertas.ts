@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { connection } from "next/server";
 import { fechaAR } from "@/lib/formato";
+import { yaEmpezo } from "@/lib/ofertas-fechas";
 import type { Database } from "@/lib/supabase/tipos";
 import type { PromoOferta } from "@/lib/promos";
 
@@ -27,6 +28,7 @@ export async function ofertasVigentes(db: Db, { limite = 30, comercio, comercios
     .select("id, hasta, titulo, imagen_url, precio_oferta, promo, lleva, paga, porcentaje, comercio:comercios!inner(id, nombre, aprobado), producto:productos!ofertas_producto_id_fkey(id, nombre, precio, unidad, foto_url, activo)")
     .eq("comercio.aprobado", true)
     .gte("hasta", fechaAR(new Date()))
+    .or(yaEmpezo(fechaAR(new Date())))
     .order("creada_en", { ascending: false })
     .limit(limite);
   if (comercio) q = q.eq("comercio_id", comercio);
@@ -59,7 +61,8 @@ export async function preciosDeOferta(db: Db, productos: number[]): Promise<Map<
     .from("ofertas")
     .select("producto_id, precio_oferta")
     .in("producto_id", productos.slice(0, 500))
-    .gte("hasta", fechaAR(new Date()));
+    .gte("hasta", fechaAR(new Date()))
+    .or(yaEmpezo(fechaAR(new Date())));
   for (const o of data ?? []) {
     if (o.producto_id == null || o.precio_oferta == null) continue;
     const antes = precios.get(o.producto_id);
@@ -67,6 +70,9 @@ export async function preciosDeOferta(db: Db, productos: number[]): Promise<Map<
   }
   return precios;
 }
+
+// "20/11"
+export const diaCorto = (fecha: string) => `${Number(fecha.slice(8, 10))}/${Number(fecha.slice(5, 7))}`;
 
 // "hasta el 20/11"
 export const hastaCorto = (fecha: string) => `hasta el ${Number(fecha.slice(8, 10))}/${Number(fecha.slice(5, 7))}`;

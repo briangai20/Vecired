@@ -25,3 +25,19 @@ export function conRespuesta(actual: string, elegida: string, opciones: Respuest
   if (!t || opciones.some((o) => o.texto === t)) return elegida;
   return t.includes(elegida) ? actual : `${t} ${elegida}`.slice(0, 1000);
 }
+
+// --- Frases que escribe cada comercio ---
+export const MAX_FRASES = 10;
+export const MAX_LETRAS = 300;
+
+/** Sin vacías ni repetidas, con los espacios de más afuera y dentro del máximo. */
+export const limpiarFrases = (frases: unknown[]) =>
+  [...new Set(frases.filter((f): f is string => typeof f === "string").map((f) => f.replace(/\s+/g, " ").trim().slice(0, MAX_LETRAS).trim()).filter(Boolean))].slice(0, MAX_FRASES);
+
+/** El botón muestra el comienzo, cortado entre palabras. */
+export function botonDe(frase: string, largo = 28) {
+  if (frase.length <= largo) return frase;
+  const corte = frase.slice(0, largo + 1).lastIndexOf(" ");
+  return `${frase.slice(0, corte > 10 ? corte : largo).replace(/[\s,;:.]+$/, "")}…`;
+}
+export const frasesComoRespuestas = (frases: string[]): RespuestaRapida[] => frases.map((texto) => ({ boton: botonDe(texto), texto }));

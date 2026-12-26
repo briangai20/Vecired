@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { yaEmpezo } from "@/lib/ofertas-fechas";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -54,6 +55,7 @@ async function Oferta({ params }: Pick<Props, "params">) {
     .eq("id", id)
     .eq("comercio.aprobado", true)
     .gte("hasta", fechaAR(ahora))
+    .or(yaEmpezo(fechaAR(ahora)))
     .maybeSingle();
   if (!o) notFound();
   // Si es un producto rebajado, la oferta es ese producto.

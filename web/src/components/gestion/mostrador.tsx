@@ -24,6 +24,8 @@ import { CodigoNuevo } from "./codigo-nuevo";
 import { BotonLector, type RespuestaLector } from "./lector-codigo";
 import { abrirCajonSinVenta } from "./cajon";
 import { VentasPendientes } from "./pendientes";
+import { EnEspera } from "./en-espera";
+import { cambiarEspera, dejarEnEspera, escucharEspera, esperaServidor, leerEspera, MAX_ESPERA, sacarDeEspera, type VentaEspera } from "@/lib/panel/ventas-espera";
 import { CobroQR } from "./cobro-qr";
 import { crearCobroQR, resolverDevolucion, resolverParte, type DetalleCobro } from "@/app/panel/mercadopago/acciones";
 import { precioEnLista, textoAjuste, type ListaPrecios } from "@/lib/panel/listas";
@@ -132,6 +134,7 @@ function MostradorAdentro({
   listas = [],
   promos = [],
   masVendidos = [],
+  conEspera = false,
   redondeo = 0,
   balanza = [],
   pedidoInicial = null,
@@ -169,6 +172,7 @@ function MostradorAdentro({
   conocidos?: Conocido[]; // datos de pedidos anteriores
   prometido?: Record<number, number>; // cuánto de cada producto está en pedidos sin cobrar
   masVendidos?: number[]; // ids de lo que más se vende (vacío: no usa la función)
+  conEspera?: boolean; // puede dejar una venta en espera (Mi gestión)
   promos?: Promo[]; // promos activas (2x1, combos, descuentos): las aplica la base al registrar
 }) {
   const [busca, setBusca] = useState("");
@@ -466,6 +470,54 @@ function MostradorAdentro({
       }
     });
   }
+
+  // Ventas en espera: se guarda la actual y se atiende al siguiente.
+  const todasEnEspera = useSyncExternalStore(escucharEspera, leerEspera, esperaServidor);
+  const enEspera = conEspera ? todasEnEspera.filter((v) => v.comercio === comercioId) : [];
+  const paraEspera = (): VentaEspera => ({
+    id: idPendiente(),
+    comercio: comercioId,
+    desde: new Date().toISOString(),
+    lineas: lineas.map((l) => ({ producto: l.producto?.id ?? null, nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, etiquetas: l.etiquetas })),
+    total,
+    cliente: clienteId,
+    clienteNombre: cliente?.nombre ?? null,
+    lista: listaId,
+  });
+  const empezarCon = (v: VentaEspera | null) => {
+    setLineas(
+      (v?.lineas ?? []).map((l, n) => {
+        const producto = l.producto ? productos.find((p) => p.id === l.producto) : undefined;
+        return { clave: producto ? `p${producto.id}` : `e${n}-${v!.id}`, producto, nombre: l.nombre, cantidad: l.cantidad, precio: l.precio, etiquetas: l.etiquetas };
+      }),
+    );
+    setClienteId(v?.cliente != null && todosClientes.some((c) => c.id === v.cliente) ? v.cliente : null);
+    setListaId(v?.lista != null && listas.some((l) => l.id === v.lista) ? v.lista : null);
+    setMedio("efectivo");
+    setPagaCon("");
+    setAbsorbido("");
+    setUltima(null);
+    setVolverAPedidos(false);
+    setAvisoEtiqueta(null);
+  };
+  const NO_GUARDA = "Este navegador no deja guardar la venta. La dejamos como estaba.";
+  function ponerEnEspera() {
+    if (!lineas.length) return;
+    if (enEspera.length >= MAX_ESPERA) return setAviso({ tono: "mal", texto: `Ya tenés ${MAX_ESPERA} ventas en espera: cobrá o borrá alguna.` });
+    if (!dejarEnEspera(paraEspera())) return setAviso({ tono: "mal", texto: NO_GUARDA });
+    empezarCon(null);
+    setAviso({ tono: "bien", texto: "La venta quedó en espera. Cuando vuelva el cliente, tocá Retomar." });
+    campo.current?.focus();
+  }
+  // Si hay otra venta empezada, queda en espera en su lugar: no se pierde ninguna.
+  function retomar(v: VentaEspera) {
+    const cambia = lineas.length > 0;
+    if (!cambiarEspera(v.id, cambia ? paraEspera() : null)) return setAviso({ tono: "mal", texto: NO_GUARDA });
+    empezarCon(v);
+    setAviso(cambia ? { tono: "bien", texto: "Retomaste la venta. La que estabas haciendo quedó en espera." } : null);
+  }
+
+  const listaEnEspera = enEspera.length ? <EnEspera ventas={enEspera} alRetomar={retomar} alBorrar={(v) => sacarDeEspera(v.id)} bloqueada={!!pedido || !!presu || !!qr || cobrando} /> : null;
 
   const haciendoPresu = !!presu && presu.modo !== "vender";
   const presuVendido = presu?.modo === "vender" ? presu.presupuesto?.id : undefined;
@@ -770,6 +822,8 @@ function MostradorAdentro({
           </span>
         </div>
       ) : null}
+      {/* En el celular, las ventas en espera van arriba: la venta queda debajo de los productos. */}
+      <div className="empty:hidden xl:hidden">{listaEnEspera}</div>
       {/* Productos para elegir */}
       <div className="min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1033,6 +1087,7 @@ function MostradorAdentro({
 
       {/* Venta actual y cobro */}
       <div ref={zonaCobro} className="scroll-mt-28 space-y-4 xl:sticky xl:top-4 xl:self-start">
+        <div className="hidden xl:not-empty:block">{listaEnEspera}</div>
         <div className="rounded-2xl border border-(--t-borde)">
           <div className="flex items-center justify-between gap-2 border-b border-(--t-borde) px-3 py-2">
             <p className="text-sm font-semibold">🧾 {pedido?.encargo ? `Pedido N.º ${pedido.encargo.numero}` : pedido ? "Pedido nuevo" : "Venta actual"}</p>
@@ -1312,6 +1367,11 @@ function MostradorAdentro({
             {cobrando ? (medio === "qr" && conMP ? "Creando el QR…" : "Registrando…") : !lineas.length ? "Cobrar" : medio === "fiado" ? `Anotar a cuenta corriente ${plataExacta(total)}` : medio === "qr" && conMP ? `Mostrar QR de ${plataExacta(aCobrar)}` : `Cobrar ${plataExacta(aCobrar)}`}
           </button>
           )}
+          {conEspera && !pedido && !presu && !qr && lineas.length ? (
+            <button type="button" onClick={ponerEnEspera} disabled={cobrando} className="mt-2 w-full rounded-xl border border-(--t-borde) py-2.5 text-sm font-semibold hover:bg-(--t-capa-2) disabled:opacity-60">
+              ⏸ Dejar en espera
+            </button>
+          ) : null}
           {conPresupuestos && !pedido && !presu && lineas.length ? (
             <button
               type="button"
