@@ -4,6 +4,7 @@ import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { paginado } from "@/lib/supabase/todas";
 import { Listas } from "./listas";
 
 export const metadata: Metadata = { title: "Listas de precios" };
@@ -20,8 +21,8 @@ export default async function PaginaListas() {
   const supabase = await supabaseServidor();
   const [{ data: listas }, { data: fijos }, { data: clientes }] = await Promise.all([
     supabase.from("listas_precios").select("id, nombre, ajuste, redondeo").eq("comercio_id", a.comercio.id).order("creada_en"),
-    supabase.from("lista_precios_items").select("lista_id").eq("comercio_id", a.comercio.id).limit(10000),
-    supabase.from("clientes").select("lista_id").eq("comercio_id", a.comercio.id).not("lista_id", "is", null).limit(10000),
+    paginado((d, h) => supabase.from("lista_precios_items").select("lista_id").eq("comercio_id", a.comercio.id).order("lista_id").order("producto_id").range(d, h)),
+    paginado((d, h) => supabase.from("clientes").select("lista_id").eq("comercio_id", a.comercio.id).not("lista_id", "is", null).order("id").range(d, h)),
   ]);
   const contar = (filas: { lista_id: number | null }[] | null) => {
     const m = new Map<number, number>();

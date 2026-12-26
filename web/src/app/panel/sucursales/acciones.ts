@@ -73,3 +73,17 @@ export async function traerEstructura(origen: number): Promise<{ error?: string;
   refresh();
   return { copiado: data as Copiado };
 }
+
+// Qué locales se muestran entre sí en su página pública. La base solo cambia
+// los del dueño que está conectado.
+export async function guardarMostrar(ids: number[]): Promise<{ error?: string }> {
+  const r = await accesoPanel();
+  if ("falta" in r) return { error: "Tu sesión venció. Volvé a ingresar." };
+  if (r.acceso.rol !== "dueno" || r.acceso.fijo) return { error: "Solo el dueño puede cambiar esto, desde un equipo sin fijar." };
+  const propios = r.acceso.locales.filter((l) => l.propio).map((l) => l.id);
+  const supabase = await supabaseServidor();
+  const { error } = await supabase.rpc("mostrar_sucursales", { p_locales: propios.filter((id) => ids.includes(id)) });
+  if (error) return { error: error.code === "P0001" ? error.message : "No pudimos guardar el cambio. Probá de nuevo." };
+  refresh();
+  return {};
+}

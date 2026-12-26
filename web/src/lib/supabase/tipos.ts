@@ -38,6 +38,7 @@ export type Database = {
           descripcion: string | null
           instagram: string | null
           medios_pago: string[]
+          mostrar_sucursales: boolean
           motivo_rechazo: string | null
           nombre: string
           revisado_en: string | null
@@ -1033,6 +1034,7 @@ export type Database = {
       recibir_pase: { Args: { p_local: number; p_pase: number }; Returns: number }
       cancelar_pase: { Args: { p_local: number; p_pase: number }; Returns: undefined }
       copiar_estructura: { Args: { p_origen: number; p_destino: number }; Returns: Json }
+      mostrar_sucursales: { Args: { p_locales: number[] }; Returns: undefined }
       otras_sucursales: { Args: { p_local: number }; Returns: { id: number; nombre: string; direccion: string }[] }
       mercaderia_de: { Args: { p_local: number; p_otra: number }; Returns: { id: number; nombre: string; marca: string | null; medida: string | null; color: string | null; codigo: string | null; stock: number | null; exacto: boolean; unidad: "unidad" | "kg" | "metro" | "litro" }[] }
       copiar_catalogo: { Args: { p_origen: number; p_destino: number }; Returns: number }

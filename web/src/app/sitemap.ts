@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { cacheLife } from "next/cache";
+import { paginado } from "@/lib/supabase/todas";
 import { supabasePublico } from "@/lib/supabase/publico";
 import { SITIO } from "@/lib/sitio";
 
@@ -12,11 +13,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const db = supabasePublico();
   const [{ data: comercios }, { data: productos }] = await Promise.all([
     db.from("comercios").select("id, creado_en, revisado_en").eq("aprobado", true),
-    db
-      .from("productos")
-      .select("id, actualizado_en, comercio:comercios!inner(aprobado)")
-      .eq("activo", true)
-      .eq("comercio.aprobado", true),
+    paginado((d, h) =>
+      db
+        .from("productos")
+        .select("id, actualizado_en, comercio:comercios!inner(aprobado)")
+        .eq("activo", true)
+        .eq("comercio.aprobado", true)
+        .order("id")
+        .range(d, h),
+    ),
   ]);
 
   return [

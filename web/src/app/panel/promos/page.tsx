@@ -6,6 +6,7 @@ import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
 import type { Promo } from "@/lib/panel/promos-mostrador";
 import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { paginado } from "@/lib/supabase/todas";
 import { Promos } from "./promos";
 
 export const metadata: Metadata = { title: "Promos del mostrador" };
@@ -22,7 +23,7 @@ export default async function PaginaPromos() {
   const [{ data: promos }, { data: items }, { data: productos }] = await Promise.all([
     supabase.from("promos").select("*").eq("comercio_id", a.comercio.id).order("creada_en"),
     supabase.from("promo_items").select("promo_id, producto_id, cantidad").eq("comercio_id", a.comercio.id).order("producto_id"),
-    supabase.from("productos").select("id, nombre, precio").eq("comercio_id", a.comercio.id).order("nombre").limit(5000),
+    paginado((d, h) => supabase.from("productos").select("id, nombre, precio").eq("comercio_id", a.comercio.id).order("nombre").order("id").range(d, h)),
   ]);
 
   return (

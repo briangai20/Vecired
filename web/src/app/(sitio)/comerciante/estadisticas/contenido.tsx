@@ -3,7 +3,7 @@ import { plata, totalReserva } from "@/lib/formato";
 import { movimientosLocal, resumenLocal, volvieronLocal, type DevolucionLocal, type Movimiento, type VentaLocal } from "@/lib/panel/estadisticas";
 import { sumarCantidades } from "@/lib/panel/peso";
 import { supabaseServidor } from "@/lib/supabase/servidor";
-import { todas } from "@/lib/supabase/todas";
+import { paginado, todas } from "@/lib/supabase/todas";
 import type { Enum } from "@/lib/supabase/tipos";
 
 const PERIODOS = { "7": "7 días", "30": "30 días", "90": "3 meses", "365": "1 año", todo: "Siempre" } as const;
@@ -73,7 +73,7 @@ export async function ContenidoEstadisticas({
     todas<{ creada_en: string; producto_id: number | null }>((a, b) =>
       supabase.from("vistas").select("creada_en, producto_id").eq("comercio_id", comercio.id).gte("creada_en", filtroVistas).order("id").range(a, b),
     ),
-    supabase.from("productos").select("id, nombre, activo, modo, stock, semaforo").eq("comercio_id", comercio.id),
+    paginado((a, b) => supabase.from("productos").select("id, nombre, activo, modo, stock, semaforo").eq("comercio_id", comercio.id).order("id").range(a, b)),
     supabase.from("resenas").select("estrellas, creada_en, respuesta").eq("comercio_id", comercio.id),
     supabase.from("preguntas").select("creada_en, respuesta").eq("comercio_id", comercio.id),
     todas<VentaLocal>((a, b) =>

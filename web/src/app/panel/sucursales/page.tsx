@@ -15,6 +15,7 @@ import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
 import { elegirLocal } from "./acciones";
 import { EquipoFijo } from "./equipo";
+import { MostrarSucursales } from "./mostrar";
 import { textoCantidad } from "@/lib/panel/peso";
 
 export const metadata: Metadata = { title: "Sucursales" };
@@ -40,7 +41,7 @@ export default async function PaginaSucursales({ searchParams }: { searchParams:
   const desdeMes = new Date(`${hoy.slice(0, 8)}01T00:00:00-03:00`).toISOString();
 
   const [estados, numeros, buscados] = await Promise.all([
-    supabase.from("comercios").select("id, aprobado, motivo_rechazo").in("id", ids),
+    supabase.from("comercios").select("id, aprobado, motivo_rechazo, mostrar_sucursales").in("id", ids),
     Promise.all(
       locales.map(async (l): Promise<NumerosLocal> => {
         const [dia, mes, retiradas, costos, { data: productos }, { count: reservas }, reponer] = await Promise.all([
@@ -170,6 +171,15 @@ export default async function PaginaSucursales({ searchParams }: { searchParams:
           })}
         </ul>
       </section>
+
+      {esDueno && !a.fijo && propios.length > 1 && estados.data ? (
+        <MostrarSucursales
+          locales={propios.map((l) => {
+            const e = estados.data.find((x) => x.id === l.id);
+            return { id: l.id, nombre: l.nombre, direccion: l.direccion, mostrar: !!e?.mostrar_sucursales, revision: revision.get(l.id) ?? null, rechazado: !!e?.motivo_rechazo };
+          })}
+        />
+      ) : null}
 
       {locales.length > 1 ? (
         <section className="caja mt-4 p-4 sm:p-5">

@@ -20,7 +20,9 @@ import { supabasePublico } from "@/lib/supabase/publico";
 import { SITIO, vistaPrevia } from "@/lib/sitio";
 import { enlaceWhatsapp } from "@/lib/whatsapp";
 import type { Tabla } from "@/lib/supabase/tipos";
+import { paginado } from "@/lib/supabase/todas";
 import { leerOrden } from "@/lib/orden-catalogo";
+import { OtrosLocales } from "./otros-locales";
 import { Catalogo, type ItemCatalogo } from "./catalogo";
 
 type Props = PageProps<"/comercio/[id]">;
@@ -68,7 +70,7 @@ async function Comercio({ params, searchParams }: Pick<Props, "params" | "search
   const db = supabasePublico();
   const [{ data: c }, { data: productos }, { data: resenas }, { data: franjas }] = await Promise.all([
     db.from("comercios").select("*").eq("id", comercioId).eq("aprobado", true).maybeSingle(),
-    db.from("productos").select("*").eq("comercio_id", comercioId).eq("activo", true).order("nombre"),
+    paginado((d, h) => db.from("productos").select("*").eq("comercio_id", comercioId).eq("activo", true).order("nombre").order("id").range(d, h)),
     db.from("resenas").select("estrellas, texto, autor_nombre, autor_foto_url, creada_en, respuesta").eq("comercio_id", comercioId).order("creada_en", { ascending: false }),
     db.from("horarios").select("*").eq("comercio_id", comercioId),
   ]);
@@ -77,6 +79,16 @@ async function Comercio({ params, searchParams }: Pick<Props, "params" | "search
   const ahora = new Date();
   const { data: cierres } = await db.rpc("dias_cerrados", { p_comercio: c.id, p_desde: fechaAR(ahora), p_hasta: fechaAR(ahora, 21) });
   const cerrados = (cierres ?? []).map((x) => x.fecha);
+  // Los otros locales del mismo dueño, solo si eligió mostrarlos juntos.
+  const { data: hermanos } = c.mostrar_sucursales
+    ? await db.from("comercios").select("id, nombre, direccion, horarios(*)").eq("dueno_id", c.dueno_id).eq("mostrar_sucursales", true).eq("aprobado", true).is("dado_de_baja_en", null).neq("id", c.id).order("id")
+    : { data: null };
+  const otrosLocales = await Promise.all(
+    (hermanos ?? []).map(async ({ horarios, ...l }) => {
+      const { data: hoy } = await db.rpc("dias_cerrados", { p_comercio: l.id, p_desde: fechaAR(ahora), p_hasta: fechaAR(ahora) });
+      return { ...l, abierto: abiertoAhora(horarios, ahora, (hoy ?? []).map((x) => x.fecha)) };
+    }),
+  );
   const prom = promedio((resenas ?? []).map((r) => r.estrellas));
   // Los productos con el mismo "grupo" se muestran como una tarjeta con variantes.
   const grupos = new Map<string, Tabla<"productos">[]>();
@@ -169,6 +181,8 @@ async function Comercio({ params, searchParams }: Pick<Props, "params" | "search
           ) : null}
         </div>
       ) : null}
+
+      <OtrosLocales locales={otrosLocales} />
 
       <Catalogo comercio={c.nombre} items={items} inicial={q} ordenInicial={leerOrden(sp.orden)} stockInicial={sp.stock === "1"} />
 

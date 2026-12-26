@@ -3,6 +3,7 @@ import { BotonEnviar } from "@/components/boton-enviar";
 import { fechaAR, plata } from "@/lib/formato";
 import { descuento, hastaCorto } from "@/lib/ofertas";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { paginado } from "@/lib/supabase/todas";
 import { borrarOferta, productosDeOferta } from "./acciones";
 import { CamposPromo } from "./campos-promo";
 import { FormOferta } from "./form-oferta";
@@ -23,7 +24,7 @@ export async function SeccionOfertas({
   const supabase = await supabaseServidor();
   const ahora = new Date();
   const [{ data: productos }, { data: misOfertas }] = await Promise.all([
-    supabase.from("productos").select("id, nombre, precio, activo").eq("comercio_id", comercio.id).order("nombre"),
+    paginado((d, h) => supabase.from("productos").select("id, nombre, precio, activo").eq("comercio_id", comercio.id).order("nombre").order("id").range(d, h)),
     supabase
       .from("ofertas")
       .select("id, hasta, titulo, imagen_url, precio_oferta, promo, lleva, paga, porcentaje, producto:productos!ofertas_producto_id_fkey(id, nombre, precio), oferta_productos(producto_id)")

@@ -19,6 +19,7 @@ const ACCIONES: { valor: AccionLote; texto: string; numero?: string }[] = [
 // Lo que va escrito adentro del campo del número (en el celular no entra la etiqueta).
 const PISTA: Partial<Record<AccionLote, string>> = { sumar: "±10", fijar: "Cant.", precio: "±%", margen: "%", minimo: "Mín." };
 
+const TANDA = 250; // productos por pedido en los cambios en bloque
 const DE_A = 20; // productos que se muestran al principio (después, "Ver más")
 
 type Filtros = { marca: string; grupo: string; estado: "" | "1" | "0"; stock: "" | "sin-stock" | "poco" | "sin-confirmar"; sinFoto: boolean };
@@ -99,8 +100,20 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
     if (pide && (valor.trim() === "" || !Number.isFinite(numero))) return setAviso({ texto: "Poné un número.", error: true });
     setAviso(null);
     empezar(async () => {
-      const r = await conCodigo(() => cambiarEnBloque(ids, accion, numero));
-      if (r.error) return setAviso({ texto: r.error, error: true });
+      // De a tandas: con muchos tildados, un solo pedido tardaría demasiado.
+      const r = { cambiados: 0, salteados: 0 };
+      for (let i = 0; i < ids.length; i += TANDA) {
+        const parte = await conCodigo(() => cambiarEnBloque(ids.slice(i, i + TANDA), accion, numero));
+        if (parte.error) {
+          // Quedan tildados solo los que faltan, para no cambiar dos veces los mismos.
+          const hechos = new Set(ids.slice(0, i));
+          for (const c of casillas()) if (hechos.has(Number(c.value))) c.checked = false;
+          contar();
+          return setAviso({ texto: i ? `Se cambiaron ${r.cambiados}. Los que faltan quedaron tildados: ${parte.error}` : parte.error, error: true });
+        }
+        r.cambiados += parte.cambiados;
+        r.salteados += parte.salteados;
+      }
       tildarTodos(false);
       setValor("");
       setAviso({ texto: `Listo: ${r.cambiados} ${r.cambiados === 1 ? "producto cambiado" : "productos cambiados"}${r.salteados ? ` (${r.salteados} ${accion === "margen" ? "sin precio de compra" : "sin precio o sin cambios"})` : ""}.` });

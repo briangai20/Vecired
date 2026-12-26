@@ -4,6 +4,7 @@ import { esperasDe } from "@/lib/panel/esperas";
 import { diasParaVencer } from "@/lib/panel/revisar-stock";
 import { connection } from "next/server";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { paginado } from "@/lib/supabase/todas";
 import type { Tabla } from "@/lib/supabase/tipos";
 import { AlDuplicar } from "./al-duplicar";
 import { FotosEnLote } from "./fotos-en-lote";
@@ -43,7 +44,7 @@ export async function SeccionProductos({
   const supabase = await supabaseServidor();
   const ahora = new Date();
   const [{ data: productos }, esperas] = await Promise.all([
-    supabase.from("productos").select("*").eq("comercio_id", comercio.id).order("nombre"),
+    paginado((d, h) => supabase.from("productos").select("*").eq("comercio_id", comercio.id).order("nombre").order("id").range(d, h)),
     conEspera ? esperasDe(supabase, comercio.id) : new Map<number, number>(),
   ]);
   const original = copiar ? (productos ?? []).find((p) => p.id === copiar) : undefined;

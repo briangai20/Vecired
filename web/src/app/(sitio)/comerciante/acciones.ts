@@ -9,7 +9,9 @@ import { usuarioActual } from "@/lib/sesion";
 import { anotarDevueltaAparte, devolverCobro } from "@/lib/mercadopago/cobros";
 import { cobrarReserva, soltarDeReservas } from "@/lib/mercadopago/reservas";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { paginado } from "@/lib/supabase/todas";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { ultimosCostos } from "@/lib/panel/consultas";
 import { emparejar, MAX_FILAS, nombreNormal, type FilaProducto } from "@/lib/importar";
 import { cuitValido, soloDigitos } from "@/lib/cuit";
 import { errorWhatsapp, numeroWhatsapp } from "@/lib/whatsapp";
@@ -348,8 +350,7 @@ export async function cambiarEnBloque(ids: number[], accion: AccionLote, valor: 
   // Precio según el costo: el precio de compra (o el último costo de una compra) + el margen.
   const costo = new Map<number, number>();
   if (accion === "margen" && productos?.length) {
-    const { data: costos } = await supabase.rpc("ultimos_costos", { p_comercio: productos[0].comercio_id });
-    for (const c of costos ?? []) if (Number(c.costo_unitario) > 0) costo.set(c.producto_id, Number(c.costo_unitario));
+    for (const [id, c] of await ultimosCostos(supabase, productos[0].comercio_id)) if (c > 0) costo.set(id, c);
   }
   let cambiados = 0;
   let salteados = 0;
@@ -588,7 +589,13 @@ export async function importarProductos(comercioId: number, filas: FilaProducto[
     .filter((f) => f.nombre);
 
   // Solo trae productos si el comercio es suyo (RLS); si no, el alta falla abajo.
-  const { data: existentes, error: errorLeer } = await supabase.from("productos").select("id, codigo, nombre, unidad").eq("comercio_id", comercioId);
+  // Si falla alguna parte no se sigue: con la lista incompleta se repetirían productos.
+  let errorLeer = false;
+  const { data: existentes } = await paginado(async (d, h) => {
+    const r = await supabase.from("productos").select("id, codigo, nombre, unidad").eq("comercio_id", comercioId).order("id").range(d, h);
+    if (r.error) errorLeer = true;
+    return r;
+  });
   if (errorLeer) return { error: "No pudimos leer tus productos. Probá de nuevo." };
 
   // Los decimales valen solo en lo que va por peso; lo de unidad queda entero.

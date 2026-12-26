@@ -17,8 +17,8 @@ export async function cuantosReponer(supabase: Cliente, comercio: number) {
 
 // El último costo cargado en Compras de cada producto.
 export async function ultimosCostos(supabase: Cliente, comercio: number) {
-  const { data } = await supabase.rpc("ultimos_costos", { p_comercio: comercio });
-  return new Map((data ?? []).map((c) => [c.producto_id, Number(c.costo_unitario)]));
+  const filas = await todas((d, h) => supabase.rpc("ultimos_costos", { p_comercio: comercio }).order("producto_id").range(d, h));
+  return new Map(filas.map((c) => [c.producto_id, Number(c.costo_unitario)]));
 }
 
 export type VentasDelLapso = {

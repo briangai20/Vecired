@@ -6,6 +6,7 @@ import { disponibilidad, plata, totalReserva } from "@/lib/formato";
 import { connection } from "next/server";
 import { respuestasPara } from "@/lib/respuestas-rapidas";
 import { supabaseServidor } from "@/lib/supabase/servidor";
+import { paginado } from "@/lib/supabase/todas";
 import type { Enum } from "@/lib/supabase/tipos";
 import { enlaceWhatsapp } from "@/lib/whatsapp";
 import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
@@ -43,7 +44,7 @@ export async function SeccionReservas({ comercio, usuarioId, conTitulo = true }:
       .in("estado", ["pendiente", "alternativa", "aceptada"])
       .order("creada_en", { ascending: false }),
     supabase.from("reservas").select("id", { count: "exact", head: true }).eq("comercio_id", comercio.id).not("estado", "in", "(pendiente,alternativa,aceptada)"),
-    supabase.from("productos").select("*").eq("comercio_id", comercio.id).order("nombre"),
+    paginado((d, h) => supabase.from("productos").select("*").eq("comercio_id", comercio.id).order("nombre").order("id").range(d, h)),
     // Mensajes de clientes sin leer: un aviso "Mensaje de…" por mensaje.
     supabase.from("notificaciones").select("enlace").eq("usuario_id", usuarioId).is("leida_en", null).like("titulo", "Mensaje de %").limit(200),
   ]);
