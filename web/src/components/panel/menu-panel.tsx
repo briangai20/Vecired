@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { GRUPOS, SECCIONES, type Seccion } from "@/lib/panel/secciones";
 import { IconoPanel } from "./iconos";
@@ -87,7 +87,8 @@ const Globito = ({ n }: { n: number }) => (
 // tiene permiso, entra la siguiente.
 const RAPIDAS = ["resumen", "mostrador", "tareas", "reponer", "caja", "reservas", "productos"];
 
-export function BarraRapida({ secciones }: { secciones: SeccionMenu[] }) {
+// "children": lo que va al final de "Más" (ver mi página, salir).
+export function BarraRapida({ secciones, children }: { secciones: SeccionMenu[]; children?: ReactNode }) {
   const ruta = usePathname();
   const { activa, tocar } = useTocada(ruta);
   const [mas, setMas] = useState(false);
@@ -169,6 +170,7 @@ export function BarraRapida({ secciones }: { secciones: SeccionMenu[] }) {
               </div>
             );
           })}
+          {children ? <div className="mt-2 grid grid-cols-2 gap-1 border-t border-white/15 pt-2">{children}</div> : null}
         </nav>
       ) : null}
       <nav

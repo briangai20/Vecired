@@ -164,6 +164,23 @@ export function corregir(texto: string, vocab: Map<string, number>) {
   return cambio ? salida.join(" ") : null;
 }
 
+/**
+ * Le devuelve la ñ y los acentos a lo corregido, como están escritos en los
+ * productos o como los puso quien busca: "guante para bano" → "guante para baño".
+ */
+export function conAcentos(corregida: string, textos: string[]) {
+  const escrita = new Map<string, string>();
+  for (const t of textos)
+    for (const w of t.toLowerCase().normalize("NFC").split(/[^\p{L}\p{N}]+/u)) {
+      const n = normalizar(w);
+      if (n !== w && !escrita.has(n)) escrita.set(n, w);
+    }
+  return corregida
+    .split(" ")
+    .map((w) => escrita.get(w) ?? w)
+    .join(" ");
+}
+
 export type Busqueda<T> = {
   lista: T[];
   /** No había nada tal cual: la lista es lo que más se parece. */
@@ -199,5 +216,5 @@ export function buscarParecido<T>(lista: T[], texto: (x: T) => string, q: string
   // Primero los que tienen la palabra ya corregida.
   const bien = palabrasBuscadas(corregida);
   const seguro = new Set(parecidos.filter((x) => coincideExacto(texto(x), bien)));
-  return { lista: [...seguro, ...parecidos.filter((x) => !seguro.has(x))], aprox: true, corregida };
+  return { lista: [...seguro, ...parecidos.filter((x) => !seguro.has(x))], aprox: true, corregida: conAcentos(corregida, [q, ...parecidos.map(texto)]) };
 }

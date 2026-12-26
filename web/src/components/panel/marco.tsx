@@ -6,6 +6,8 @@ import { IconoPanel } from "./iconos";
 import { BarraRapida, MenuPanel, type SeccionMenu } from "./menu-panel";
 import { SelectorLocal } from "./selector-local";
 
+const enMas = "flex min-h-11 w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm font-medium transition active:bg-naranja/70";
+
 // Marco del panel: menú azul marino (al costado en la compu, abajo en el
 // celular) y la parte de trabajo clara con tarjetas blancas.
 export function MarcoPanel({
@@ -90,7 +92,16 @@ export function MarcoPanel({
           </div>
         </header>
         <main className="mx-auto w-full max-w-6xl px-4 py-5 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:px-8 lg:py-8 lg:pb-8 print:p-0">{children}</main>
-        <BarraRapida secciones={secciones} />
+        <BarraRapida secciones={secciones}>
+          <Link href={`/comercio/${c.id}`} className={enMas}>
+            <IconoPanel nombre="web" /> Ver mi página
+          </Link>
+          <form action={salir}>
+            <button className={enMas}>
+              <IconoPanel nombre="salir" /> Salir
+            </button>
+          </form>
+        </BarraRapida>
       </div>
     </div>
   );

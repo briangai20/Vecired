@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { ListaConMas } from "@/components/lista-con-mas";
-import { coincideExacto, corregir, criterioParecido, palabrasBuscadas, palabrasDe, parecido, vocabulario } from "@/lib/busqueda";
+import { coincideExacto, conAcentos, corregir, criterioParecido, palabrasBuscadas, palabrasDe, parecido, vocabulario } from "@/lib/busqueda";
 
 export type ItemCatalogo = { clave: string; texto: string; tarjeta: ReactNode };
 
@@ -24,7 +24,8 @@ export function Catalogo({ comercio, items, inicial }: { comercio: string; items
   const criterio = buscadas.length && !exactos.length ? criterioParecido(conPalabras.map((x) => x.palabras), buscadas) : null;
   const aprox = criterio ? conPalabras.filter((x) => criterio.pasa(x.palabras)).map((x) => x.i) : [];
   const visibles = exactos.length ? exactos : aprox;
-  const corregida = aprox.length ? corregir(q, vocab) : null;
+  const sinAcentos = aprox.length ? corregir(q, vocab) : null;
+  const corregida = sinAcentos && conAcentos(sinAcentos, [q, ...aprox.map((i) => i.texto)]);
   // Si no hay nada, el resto del local, primero lo que más se parece.
   const otros =
     buscadas.length && !visibles.length

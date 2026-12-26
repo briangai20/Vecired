@@ -5,7 +5,7 @@ import { avisarNavegacion } from "./barra-carga";
 import { useEffect, useId, useRef, useState } from "react";
 import { guardarBusqueda, sacarBusqueda, useBusquedas } from "@/lib/historial";
 import { iconoRubro } from "@/lib/rubros";
-import { arreglarRelleno } from "@/lib/busqueda";
+import { arreglarRelleno, conAcentos, normalizar } from "@/lib/busqueda";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 
 type Sugerencia =
@@ -68,20 +68,27 @@ export function Buscador({ className = "" }: { className?: string }) {
       if (t.length >= 3 && (productos?.length ?? 0) + (comercios?.length ?? 0) < 2) {
         const { data } = await db.rpc("corregir_busqueda", { p_texto: t });
         if (!vigente) return;
+        // La corrección viene sin ñ ni acentos: se busca con comodines en esas
+        // letras, y se muestra como está escrita en los productos.
+        const conCorreccion = async (c: string) => {
+          const { data: sueltos } = await productosCon(`%${literal(c).replace(/[aeioun]/g, "_")}%`);
+          const lista = (sueltos ?? []).filter((p) => normalizar(p.nombre).includes(c));
+          return { texto: conAcentos(c, [t, ...lista.map((p) => p.nombre)]), lista };
+        };
         if (data) {
-          correccion = data;
-          const { data: otros } = await productosCon(`%${literal(data)}%`);
+          const c = await conCorreccion(data);
           if (!vigente) return;
-          productos = [...(productos ?? []), ...(otros ?? [])];
+          correccion = c.texto;
+          productos = [...(productos ?? []), ...c.lista];
         }
         // Un "para" o un "con" mal escrito ("juguete psra gato"): la base no lo corrige.
         const arreglada = productos?.length ? null : arreglarRelleno(correccion ?? t);
         if (arreglada) {
-          const { data: otros } = await productosCon(`%${literal(arreglada)}%`);
+          const c = await conCorreccion(arreglada);
           if (!vigente) return;
-          if (otros?.length) {
-            correccion = arreglada;
-            productos = otros;
+          if (c.lista.length) {
+            correccion = c.texto;
+            productos = c.lista;
           }
         }
       }

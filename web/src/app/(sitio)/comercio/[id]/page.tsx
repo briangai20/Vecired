@@ -45,8 +45,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-const sinAcentos = (v: string) => v.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-
 export default function PaginaComercio({ params, searchParams }: Props) {
   return (
     <div className="tarjeta rounded-3xl p-5">
@@ -86,7 +84,7 @@ async function Comercio({ params, searchParams }: Pick<Props, "params" | "search
   // El buscador filtra en el navegador; cada tarjeta lleva el texto donde buscar.
   const items: ItemCatalogo[] = [...grupos].map(([clave, lista]) => ({
     clave,
-    texto: sinAcentos(lista.flatMap((p) => [p.nombre, p.descripcion, p.marca, p.grupo]).filter(Boolean).join(" ")),
+    texto: lista.flatMap((p) => [p.nombre, p.descripcion, p.marca, p.grupo]).filter(Boolean).join(" "),
     tarjeta: lista.length > 1 ? <TarjetaGrupo lista={lista} /> : <TarjetaProducto p={lista[0]} ahora={ahora} />,
   }));
 

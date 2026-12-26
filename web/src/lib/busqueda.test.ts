@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arreglarRelleno, buscarCorrigiendo, coincideExacto, palabrasBuscadas, singular } from "./busqueda";
+import { arreglarRelleno, buscarCorrigiendo, coincideExacto, conAcentos, palabrasBuscadas, singular } from "./busqueda";
 
 describe("singular", () => {
   it("saca el plural", () => {
@@ -75,5 +75,17 @@ describe("palabras de relleno mal escritas y búsquedas a medias", () => {
   it("arreglarRelleno", () => {
     expect(arreglarRelleno("juguete psra gato")).toBe("juguete para gato");
     expect(arreglarRelleno("juguete para gato")).toBeNull();
+  });
+});
+
+describe("la corrección sale con ñ y acentos", () => {
+  it("como están en el producto", () => {
+    const r = buscarCorrigiendo(["Guante para baño", "Caña interactiva", "Lámpara led"], (x) => x, "guamte pra bano");
+    expect(r.corregida).toBe("guante para baño");
+    expect(buscarCorrigiendo(["Lámpara led"], (x) => x, "lanpara").corregida).toBe("lámpara");
+  });
+  it("o como los puso quien busca, sin inventar", () => {
+    expect(conAcentos("guante bano", ["guamte baño"])).toBe("guante baño");
+    expect(conAcentos("martillo", ["Martillo"])).toBe("martillo");
   });
 });

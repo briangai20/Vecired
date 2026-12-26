@@ -9,6 +9,10 @@ export type Mensaje = { id: number; autor_id: string; texto: string; creado_en: 
 const hora = (iso: string) =>
   new Date(iso).toLocaleString("es-AR", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
 
+// Cada conversación abierta usa un canal con nombre propio (igual que la
+// campanita): el anterior tarda en cerrarse y repetir el nombre da error.
+let conexion = 0;
+
 // Mensajes entre el comprador y el comercio dentro de una reserva. Los nuevos
 // llegan en vivo (Supabase Realtime); la base decide quién puede leer y escribir.
 export function Conversacion({
@@ -58,7 +62,7 @@ export function Conversacion({
   useEffect(() => {
     const supabase = supabaseNavegador();
     const canal = supabase
-      .channel(`mensajes-${reserva}`)
+      .channel(`mensajes-${reserva}-${++conexion}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensajes", filter: `reserva_id=eq.${reserva}` }, (p) => {
         sumar(p.new as Mensaje);
         if ((p.new as Mensaje).autor_id !== yo) {

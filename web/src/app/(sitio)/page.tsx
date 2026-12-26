@@ -20,7 +20,7 @@ import { ComercioAlInstante } from "@/components/comercio-al-instante";
 import { CarruselOfertas } from "@/components/carrusel-ofertas";
 import { TarjetaOferta } from "@/components/tarjeta-oferta";
 import { ofertasVigentes, preciosDeOferta } from "@/lib/ofertas";
-import { coincideAprox, coincideExacto, corregir, criterioParecido, palabrasBuscadas, palabrasDe, parecido, vocabulario } from "@/lib/busqueda";
+import { coincideAprox, coincideExacto, conAcentos, corregir, criterioParecido, palabrasBuscadas, palabrasDe, parecido, vocabulario } from "@/lib/busqueda";
 import { COOKIE_UBICACION, leerUbicacion, type Ubicacion } from "@/lib/ubicacion";
 
 type Params = PageProps<"/">["searchParams"];
@@ -403,10 +403,9 @@ async function Resultados({ searchParams }: { searchParams: Params }) {
       comercios = parecidos;
       const deEstos = new Set(parecidos.map((c) => c.id));
       productosTodos = (deCerca ?? []).filter((p) => deEstos.has(p.comercio_id));
-      corregida = corregir(
-        f.q,
-        vocabulario([...(deCerca ?? []).map((p) => `${p.nombre} ${p.marca ?? ""} ${p.grupo ?? ""}`), ...cerca.map((c) => `${c.nombre} ${c.rubro}`)]),
-      );
+      const nombres = [...(deCerca ?? []).map((p) => `${p.nombre} ${p.marca ?? ""} ${p.grupo ?? ""}`), ...cerca.map((c) => `${c.nombre} ${c.rubro}`)];
+      corregida = corregir(f.q, vocabulario(nombres));
+      if (corregida) corregida = conAcentos(corregida, [f.q, ...nombres]);
     } else {
       // Primero lo que más se parece; entre iguales, los comercios se van
       // intercalando (uno de cada uno) para que no salga todo del mismo local.
