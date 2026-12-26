@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
 import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import { ColumnaPegajosa } from "@/components/panel/columna-pegajosa";
 
+import { buscarCorrigiendo } from "@/lib/busqueda";
 import { armarLista, precioLista } from "@/lib/panel/lista-precios";
 import { porUnidad } from "@/lib/panel/peso";
 
@@ -25,7 +27,6 @@ type Producto = {
 const DE_A = 60; // filas que se ven al principio
 // Más o menos hasta dónde WhatsApp abre bien un mensaje armado desde un enlace.
 const LARGO_ENLACE = 4000;
-const sinTildes = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export function ListaPrecios({
   comercio,
@@ -57,13 +58,15 @@ export function ListaPrecios({
   const [copiado, setCopiado] = useState(false);
 
   const grupos = [...new Set(productos.map((p) => p.grupo).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
-  const palabras = sinTildes(buscar).split(/\s+/).filter(Boolean);
-  const filtrados = productos.filter(
-    (p) =>
-      (conSinStock || !p.sinStock) &&
-      (!proveedor || String(p.proveedor) === proveedor) &&
-      (!grupo || p.grupo === grupo) &&
-      palabras.every((w) => sinTildes(`${p.nombre} ${p.marca} ${p.medida} ${p.codigo ?? ""}`).includes(w)),
+  const { lista: filtrados, ...hallado } = buscarCorrigiendo(
+    productos.filter(
+      (p) =>
+        (conSinStock || !p.sinStock) &&
+        (!proveedor || String(p.proveedor) === proveedor) &&
+        (!grupo || p.grupo === grupo),
+    ),
+    (p) => `${p.nombre} ${p.marca} ${p.medida} ${p.codigo ?? ""}`,
+    buscar,
   );
   const visibles = verTodos ? filtrados : filtrados.slice(0, DE_A);
   const enLista = filtrados.filter((p) => !sacados.has(p.id));
@@ -143,6 +146,7 @@ export function ListaPrecios({
               </button>
             </span>
           </div>
+          {hallado.aprox ? <AvisoCorreccion q={buscar} corregida={hallado.corregida} alCorregir={setBuscar} /> : null}
           {filtrados.length ? (
             <ul className="mt-2 divide-y divide-marino/10 text-sm">
               {visibles.map((p) => (

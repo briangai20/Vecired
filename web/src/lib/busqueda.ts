@@ -116,3 +116,36 @@ export function corregir(texto: string, vocab: Map<string, number>) {
   });
   return cambio ? salida.join(" ") : null;
 }
+
+export type Busqueda<T> = {
+  lista: T[];
+  /** No había nada tal cual: la lista es lo que más se parece. */
+  aprox: boolean;
+  /** Lo escrito, corregido ("martiyo" → "martillo"), si se pudo. */
+  corregida: string | null;
+};
+
+/**
+ * Busca en una lista de productos: primero tal cual y, si no hay nada, lo
+ * parecido (errores de tipeo). Los números (códigos, medidas, talles) nunca se
+ * corrigen: un código leído con un dígito distinto es otro producto. Por lo
+ * mismo, con `aprox` no hay que elegir nada solo al apretar Enter.
+ */
+export function buscarCorrigiendo<T>(lista: T[], texto: (x: T) => string, q: string): Busqueda<T> {
+  const buscadas = palabrasBuscadas(q);
+  if (!buscadas.length) return { lista, aprox: false, corregida: null };
+  const exactos = lista.filter((x) => coincideExacto(texto(x), buscadas));
+  if (exactos.length) return { lista: exactos, aprox: false, corregida: null };
+  const nada = { lista: [], aprox: false, corregida: null };
+  const conNumero = buscadas.filter((b) => /\d/.test(b));
+  const letras = buscadas.filter((b) => !/\d/.test(b));
+  if (!letras.length) return nada;
+  const parecidos = lista.filter((x) => coincideExacto(texto(x), conNumero) && coincideAprox(palabrasDe(texto(x)), letras));
+  if (!parecidos.length) return nada;
+  const corregida = corregir(q, vocabulario(parecidos.map(texto)));
+  if (!corregida) return { lista: parecidos, aprox: true, corregida };
+  // Primero los que tienen la palabra ya corregida.
+  const bien = palabrasBuscadas(corregida);
+  const seguro = new Set(parecidos.filter((x) => coincideExacto(texto(x), bien)));
+  return { lista: [...seguro, ...parecidos.filter((x) => !seguro.has(x))], aprox: true, corregida };
+}

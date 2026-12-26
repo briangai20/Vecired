@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
+import { buscarCorrigiendo } from "@/lib/busqueda";
 import { plataExacta } from "@/lib/formato";
 import { BotonVerMas } from "@/components/panel/ver-mas";
 import { BarraGuardar, CampoPrecio, usePreciosPendientes } from "./campo-precio";
@@ -23,12 +24,10 @@ export function PreciosCompra({ productos, proveedores }: { productos: PrecioCom
   const [cuantos, setCuantos] = useState(30);
   const pendientes = usePreciosPendientes(productos);
   const nombreDe = new Map(proveedores.map((p) => [p.id, p.nombre]));
-  const palabras = palabrasBuscadas(busca);
-  const lista = productos.filter(
-    (p) =>
-      (!de || (de === "sin" ? p.proveedor == null : p.proveedor === Number(de))) &&
-      (!sinPrecio || p.precio == null) &&
-      (!palabras.length || coincideExacto(`${p.nombre} ${p.codigo ?? ""}`, palabras)),
+  const { lista, ...hallado } = buscarCorrigiendo(
+    productos.filter((p) => (!de || (de === "sin" ? p.proveedor == null : p.proveedor === Number(de))) && (!sinPrecio || p.precio == null)),
+    (p) => `${p.nombre} ${p.codigo ?? ""}`,
+    busca,
   );
   const conPrecio = productos.filter((p) => p.precio != null).length;
 
@@ -65,6 +64,7 @@ export function PreciosCompra({ productos, proveedores }: { productos: PrecioCom
         {editando ? " Escribí los precios y tocá “Guardar cambios” abajo." : ""}
       </p>
 
+      {hallado.aprox ? <AvisoCorreccion q={busca} corregida={hallado.corregida} alCorregir={setBusca} /> : null}
       <ul className="mt-2 divide-y divide-marino/10">
         {lista.slice(0, cuantos).map((p) => (
           <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">

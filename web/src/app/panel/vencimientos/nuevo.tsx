@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
-import { coincideExacto, normalizar, palabrasBuscadas } from "@/lib/busqueda";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
+import { buscarCorrigiendo, normalizar } from "@/lib/busqueda";
 import { agregarVencimiento } from "../gestion-acciones";
 import { unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
 
@@ -20,12 +21,14 @@ export function NuevoVencimiento({ productos, hoy }: { productos: Producto[]; ho
     setElegido(null);
   }
 
-  const sugeridos = useMemo(() => {
-    const palabras = palabrasBuscadas(busca);
-    if (!palabras.length) return [];
+  const { lista: sugeridos, ...hallado } = useMemo(() => {
+    const nada = { aprox: false, corregida: null };
+    if (!normalizar(busca)) return { ...nada, lista: [] };
     const t = normalizar(busca).replace(/\s/g, "");
     const exacto = productos.filter((p) => p.codigo && normalizar(p.codigo).replace(/\s/g, "") === t);
-    return (exacto.length ? exacto : productos.filter((p) => coincideExacto(`${p.nombre} ${p.codigo ?? ""}`, palabras))).slice(0, 8);
+    if (exacto.length) return { ...nada, lista: exacto.slice(0, 8) };
+    const r = buscarCorrigiendo(productos, (p) => `${p.nombre} ${p.codigo ?? ""}`, busca);
+    return { ...r, lista: r.lista.slice(0, 8) };
   }, [busca, productos]);
 
   return (
@@ -54,7 +57,7 @@ export function NuevoVencimiento({ productos, hoy }: { productos: Producto[]; ho
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                if (sugeridos.length === 1) {
+                if (sugeridos.length === 1 && !hallado.aprox) {
                   setElegido(sugeridos[0]);
                   setBusca("");
                 }
@@ -68,6 +71,11 @@ export function NuevoVencimiento({ productos, hoy }: { productos: Producto[]; ho
         <input type="hidden" name="producto" value={elegido?.id ?? ""} />
         {!elegido && sugeridos.length ? (
           <ul className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-xl border border-marino/15 bg-white py-1 shadow-xl">
+            {hallado.aprox ? (
+              <li>
+                <AvisoCorreccion q={busca} corregida={hallado.corregida} alCorregir={setBusca} className="px-3 py-1.5" />
+              </li>
+            ) : null}
             {sugeridos.map((p) => (
               <li key={p.id}>
                 <button

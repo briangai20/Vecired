@@ -1,7 +1,8 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ComponentProps } from "react";
-import { coincideExacto, normalizar, palabrasBuscadas } from "@/lib/busqueda";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
+import { buscarCorrigiendo, normalizar } from "@/lib/busqueda";
 import { plata, plataExacta } from "@/lib/formato";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -257,18 +258,16 @@ function MostradorAdentro({
   const faltanDatos = CARACTERISTICAS.filter(({ k }) => !opciones[k].length).map(({ t }) => t.toLowerCase());
 
   // Todos los productos (los visibles en la web primero), filtrados por lo que se escribe y los filtros.
-  const filtrados = useMemo(() => {
-    const palabras = palabrasBuscadas(busca);
+  const { lista: filtrados, ...hallado } = useMemo(() => {
     const hasta = Number(filtros.hasta) || 0;
     const estado = (p: ProductoMostrador) => (!p.exacto ? "con" : (p.stock ?? 0) <= 0 ? "sin" : (p.stock ?? 0) <= (p.minimo ?? 0) ? "bajo" : "con");
-    return productos
+    const orden = productos
       .filter(
         (p) =>
           CARACTERISTICAS.every(({ k }) => !filtros[k] || datos.get(p.id)?.[k] === filtros[k]) &&
           (!filtros.grupo || (p.grupo ?? "").trim() === filtros.grupo) &&
           (!filtros.stock || (filtros.stock === "con" ? estado(p) !== "sin" : estado(p) === filtros.stock)) &&
-          (!hasta || (p.precio ?? 0) <= hasta) &&
-          (!palabras.length || coincideExacto(`${p.texto} ${Object.values(datos.get(p.id) ?? {}).join(" ")}`, palabras)),
+          (!hasta || (p.precio ?? 0) <= hasta),
       )
       .sort((a, b) => {
         if (filtros.orden === "barato") return (a.precio ?? Infinity) - (b.precio ?? Infinity);
@@ -276,6 +275,7 @@ function MostradorAdentro({
         if (filtros.orden === "stock") return (a.exacto ? (a.stock ?? 0) : Infinity) - (b.exacto ? (b.stock ?? 0) : Infinity);
         return Number(b.activo) - Number(a.activo) || a.nombre.localeCompare(b.nombre, "es");
       });
+    return buscarCorrigiendo(orden, (p) => `${p.texto} ${Object.values(datos.get(p.id) ?? {}).join(" ")}`, busca);
   }, [busca, filtros, productos, datos]);
   const enLista = filtrados.slice(0, cuantos);
   const filtrar = <K extends keyof Filtros>(k: K, v: Filtros[K]) => {
@@ -375,7 +375,7 @@ function MostradorAdentro({
       campo.current?.focus();
       return;
     }
-    if (filtrados.length === 1) return agregar(filtrados[0], true);
+    if (filtrados.length === 1 && !hallado.aprox) return agregar(filtrados[0], true);
     // Parece un código de barras (solo números) y no hay ningún producto así.
     if (!filtrados.length && /^\d{6,14}$/.test(t)) {
       setAvisoEtiqueta(null);
@@ -920,6 +920,7 @@ function MostradorAdentro({
             <p className="mb-1.5 text-xs text-(--t-suave)">
               {filtrados.length === productos.length ? `${productos.length} productos` : `${filtrados.length} de ${productos.length} productos`}
             </p>
+            {hallado.aprox ? <AvisoCorreccion q={busca} corregida={hallado.corregida} alCorregir={setBusca} className="mb-1.5" /> : null}
             {enLista.length ? (
               <ul className="divide-y divide-(--t-borde) overflow-hidden rounded-2xl border border-(--t-borde) bg-white">
                 {enLista.map((p) => {
@@ -1545,8 +1546,11 @@ function BuscarParaDevolver({ ventas, alCerrar }: { ventas: VentaHoy[]; alCerrar
   const router = useRouter();
   const [busca, setBusca] = useState("");
   const [numero, setNumero] = useState("");
-  const palabras = palabrasBuscadas(busca);
-  const lista = ventas.filter((v) => !v.anulada && (!palabras.length || coincideExacto(`${v.numero} ${v.detalle} ${v.cliente ?? ""}`, palabras)));
+  const { lista, ...hallado } = buscarCorrigiendo(
+    ventas.filter((v) => !v.anulada),
+    (v) => `${v.numero} ${v.detalle} ${v.cliente ?? ""}`,
+    busca,
+  );
   const [cuantas, setCuantas] = useState(6);
   return (
     <div className="mt-2 rounded-2xl border border-[#c92a2a]/30 bg-[#c92a2a]/5 p-3 text-sm">
@@ -1572,6 +1576,7 @@ function BuscarParaDevolver({ ventas, alCerrar }: { ventas: VentaHoy[]; alCerrar
           <button className="boton rounded-lg px-3 py-1.5 text-xs font-semibold">Ir</button>
         </form>
       </div>
+      {hallado.aprox ? <AvisoCorreccion q={busca} corregida={hallado.corregida} alCorregir={setBusca} /> : null}
       {lista.length ? (
         <ul className="mt-2 divide-y divide-(--t-borde) rounded-xl bg-white">
           {lista.slice(0, cuantas).map((v) => (

@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { coincideExacto, normalizar, palabrasBuscadas } from "@/lib/busqueda";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
+import { buscarCorrigiendo, normalizar } from "@/lib/busqueda";
 import { plata } from "@/lib/formato";
 import { BotonLector } from "@/components/gestion/lector-codigo";
 import { FACTURA_VACIA, type DatosFactura } from "@/lib/panel/factura";
@@ -31,16 +32,16 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [], conV
   const [guardando, empezar] = useTransition();
   const conCodigo = useConCodigo();
 
-  const sugeridos = useMemo(() => {
-    const palabras = palabrasBuscadas(busca);
-    if (!palabras.length) return [];
+  const { lista: sugeridos, ...hallado } = useMemo(() => {
+    const nada = { aprox: false, corregida: null };
+    if (!normalizar(busca)) return { ...nada, lista: [] };
     const t = normalizar(busca).replace(/\s/g, "");
     const exacto = productos.filter((p) => p.codigo && normalizar(p.codigo).replace(/\s/g, "") === t);
-    if (exacto.length) return exacto;
-    return productos
-      .filter((p) => coincideExacto(`${p.nombre} ${p.codigo ?? ""}`, palabras))
-      .sort((a, b) => Number(b.proveedor === proveedor) - Number(a.proveedor === proveedor))
-      .slice(0, 10);
+    if (exacto.length) return { ...nada, lista: exacto };
+    // Primero los de este proveedor.
+    const orden = [...productos].sort((a, b) => Number(b.proveedor === proveedor) - Number(a.proveedor === proveedor));
+    const r = buscarCorrigiendo(orden, (p) => `${p.nombre} ${p.codigo ?? ""}`, busca);
+    return { ...r, lista: r.lista.slice(0, 10) };
   }, [busca, productos, proveedor]);
 
   // Los productos de este proveedor, para sumarlos de un toque.
@@ -117,7 +118,7 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [], conV
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
-              if (sugeridos.length === 1) sumar(sugeridos[0]);
+              if (sugeridos.length === 1 && !hallado.aprox) sumar(sugeridos[0]);
             }
           }}
           autoComplete="off"
@@ -127,6 +128,11 @@ export function NuevaCompra({ productos, proveedores, inicial, pedido = [], conV
         <BotonLector onCodigo={porCamara} className="flex shrink-0 items-center gap-1.5 rounded-xl border border-marino/20 bg-white px-3 text-sm font-semibold text-marino hover:bg-marino/5" />
         {sugeridos.length ? (
           <ul className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-xl border border-marino/15 bg-white py-1 text-sm text-marino shadow-xl">
+            {hallado.aprox ? (
+              <li>
+                <AvisoCorreccion q={busca} corregida={hallado.corregida} alCorregir={setBusca} className="px-3 py-1.5" />
+              </li>
+            ) : null}
             {sugeridos.map((p) => (
               <li key={p.id}>
                 <button type="button" onClick={() => sumar(p)} className="flex w-full justify-between gap-3 px-3 py-2 text-left hover:bg-naranja/10">

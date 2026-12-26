@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { supabaseNavegador } from "@/lib/supabase/navegador";
 import type { Tabla } from "@/lib/supabase/tipos";
 import { AvisosCelular } from "./avisos-celular";
@@ -92,7 +93,9 @@ const hace = (iso: string) => {
 
 // Campanita del encabezado: lista de avisos por categoría, contador de no
 // leídos, sonido y cartelito cuando llega uno nuevo con la página abierta.
-export function Campanita({ yo }: { yo: string }) {
+// "lugar": en el encabezado del sitio, en el del panel (celular) o en el menú
+// del costado del panel (compu), donde la lista se abre al lado del menú.
+export function Campanita({ yo, lugar = "sitio" }: { yo: string; lugar?: "sitio" | "panel" | "menu" }) {
   const router = useRouter();
   const [lista, setLista] = useState<Notificacion[]>([]);
   const [abierta, setAbierta] = useState(false);
@@ -209,7 +212,7 @@ export function Campanita({ yo }: { yo: string }) {
   const sinLeerDe = (f: Filtro) => lista.filter((n) => !n.leida_en && pasa(n, f)).length;
 
   return (
-    <div ref={caja} className="sm:relative">
+    <div ref={caja} className="shrink-0 sm:relative">
       <button
         type="button"
         onClick={() => {
@@ -234,7 +237,11 @@ export function Campanita({ yo }: { yo: string }) {
       {abierta ? (
         // En el celular cuelga del encabezado, a lo ancho de la pantalla (pegado a
         // la campanita se salía por la izquierda); en la compu cuelga del botón.
-        <div className="absolute inset-x-4 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-marino/15 bg-white text-marino shadow-2xl shadow-black/40 sm:inset-x-auto sm:right-0 sm:w-[24rem]">
+        <div
+          className={`z-50 overflow-hidden rounded-2xl border border-marino/15 bg-white text-marino shadow-2xl shadow-black/40 ${
+            lugar === "menu" ? "fixed top-4 left-[16.5rem] w-[24rem]" : "absolute inset-x-4 top-full mt-2 sm:inset-x-auto sm:right-0 sm:w-[24rem]"
+          }`}
+        >
           <div className="flex items-center justify-between gap-2 border-b border-marino/10 px-4 py-3">
             <p className="font-semibold">Avisos</p>
             <div className="flex items-center gap-3 text-xs">
@@ -314,10 +321,7 @@ export function Campanita({ yo }: { yo: string }) {
       ) : null}
 
       {cartel ? (
-        <div
-          role="status"
-          className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-marino/15 bg-white p-4 text-marino shadow-2xl shadow-black/40 lg:bottom-4"
-        >
+        <Cartel lugar={lugar}>
           <div className="flex items-start gap-3">
             <span aria-hidden className="text-xl">
               {ICONO[categoriaDe(cartel)]}
@@ -337,8 +341,24 @@ export function Campanita({ yo }: { yo: string }) {
               ✕
             </button>
           </div>
-        </div>
+        </Cartel>
       ) : null}
     </div>
   );
+}
+
+// El cartelito de abajo. En el panel va suelto en la página (adentro del menú o
+// del encabezado quedaría tapado) y, en el celular, arriba de la barra de cobrar.
+function Cartel({ lugar, children }: { lugar: "sitio" | "panel" | "menu"; children: React.ReactNode }) {
+  const cartel = (
+    <div
+      role="status"
+      className={`fixed right-4 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-marino/15 bg-white p-4 text-marino shadow-2xl shadow-black/40 lg:bottom-4 print:hidden ${
+        lugar === "sitio" ? "bottom-[calc(5rem+env(safe-area-inset-bottom))]" : "bottom-[calc(8.5rem+env(safe-area-inset-bottom))]"
+      }`}
+    >
+      {children}
+    </div>
+  );
+  return lugar === "sitio" ? cartel : createPortal(cartel, document.body);
 }

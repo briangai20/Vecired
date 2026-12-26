@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { salir } from "@/app/(sitio)/ingresar/acciones";
 import { LogoVeciRed } from "@/components/logo";
+import { CampanitaPanel } from "./campanita-panel";
 import { IconoPanel } from "./iconos";
 import { BarraRapida, MenuPanel, type SeccionMenu } from "./menu-panel";
 import { SelectorLocal } from "./selector-local";
@@ -8,6 +9,7 @@ import { SelectorLocal } from "./selector-local";
 // Marco del panel: menú azul marino (al costado en la compu, pestañas en el
 // celular) y la parte de trabajo clara con tarjetas blancas.
 export function MarcoPanel({
+  yo,
   comercio: c,
   rolNombre,
   secciones,
@@ -15,6 +17,7 @@ export function MarcoPanel({
   fijo = false,
   children,
 }: {
+  yo: string; // para sus avisos (la campanita)
   comercio: { id: number; nombre: string; direccion: string };
   rolNombre: string;
   secciones: SeccionMenu[];
@@ -26,7 +29,7 @@ export function MarcoPanel({
   return (
     <div className="panel-claro flex min-h-screen flex-1 bg-[#eef1f6] print:bg-white">
       {/* Compu: menú lateral fijo */}
-      <aside className="sticky top-0 hidden print:hidden h-screen w-64 shrink-0 flex-col gap-4 overflow-y-auto bg-marino px-3 py-5 text-white lg:flex">
+      <aside className="sticky top-0 z-40 hidden print:hidden h-screen w-64 shrink-0 flex-col gap-4 overflow-y-auto bg-marino px-3 py-5 text-white lg:flex">
         <Link href="/panel" className="flex items-center gap-2.5 px-2">
           <LogoVeciRed className="h-9 w-9" />
           <span className="text-xl font-black tracking-tight">
@@ -39,6 +42,9 @@ export function MarcoPanel({
           <span className="min-w-0 text-sm leading-tight">
             <span className="block truncate font-semibold">{c.nombre}</span>
             <span className="block truncate text-xs text-white/65">{varios || fijo ? c.direccion : rolNombre}</span>
+          </span>
+          <span className="ml-auto">
+            <CampanitaPanel yo={yo} lugar="compu" />
           </span>
         </div>
         {fijo ? <p className="-mt-2 px-2 text-[11px] text-white/60">📌 Equipo fijo en esta sucursal</p> : null}
@@ -80,6 +86,7 @@ export function MarcoPanel({
             <Link href="/" className="flex shrink-0 items-center gap-1.5 rounded-xl border border-white/25 px-2.5 py-1.5 text-xs font-semibold active:bg-white/10">
               <IconoPanel nombre="comprar" className="h-4 w-4" /> Ir a comprar
             </Link>
+            <CampanitaPanel yo={yo} lugar="celular" />
           </div>
           <MenuPanel secciones={secciones} forma="pestanas" />
         </header>

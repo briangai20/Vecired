@@ -3,7 +3,8 @@
 import { useMemo, useState, useTransition } from "react";
 import { borrarReceta, deshacerTanda, elaborarTanda, guardarReceta } from "@/app/panel/gestion-acciones";
 import { useConCodigo } from "@/components/panel/codigo";
-import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
+import { buscarCorrigiendo, normalizar } from "@/lib/busqueda";
 import { plata, plataExacta } from "@/lib/formato";
 import { filtrarCantidad, leerCantidad, porUnidad, textoCantidad, unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
 import { alcanzaPara, costoReceta, margenDe, textoFaltantes, usos, type FormaReceta, type Insumo, type Receta } from "@/lib/panel/recetas";
@@ -370,8 +371,9 @@ function Editor({
 
 function Buscador({ etiqueta, ayuda, productos, alElegir }: { etiqueta: string; ayuda?: string; productos: Producto[]; alElegir: (p: Producto) => void }) {
   const [busca, setBusca] = useState("");
-  const palabras = palabrasBuscadas(busca);
-  const encontrados = palabras.length ? productos.filter((p) => coincideExacto(p.texto, palabras)).slice(0, 6) : [];
+  const buscando = !!normalizar(busca);
+  const hallado = buscarCorrigiendo(productos, (p) => p.texto, busca);
+  const encontrados = buscando ? hallado.lista.slice(0, 6) : [];
   const elegir = (p: Producto) => {
     setBusca("");
     alElegir(p);
@@ -387,12 +389,13 @@ function Buscador({ etiqueta, ayuda, productos, alElegir }: { etiqueta: string; 
           onKeyDown={(e) => {
             if (e.key !== "Enter") return;
             e.preventDefault();
-            if (encontrados.length === 1) elegir(encontrados[0]);
+            if (encontrados.length === 1 && !hallado.aprox) elegir(encontrados[0]);
           }}
           placeholder="Buscá el producto…"
           className="campo mt-1"
         />
       </label>
+      {hallado.aprox ? <AvisoCorreccion q={busca} corregida={hallado.corregida} alCorregir={setBusca} className="mt-1" /> : null}
       {encontrados.length ? (
         <ul className="mt-1 divide-y divide-(--t-borde) rounded-xl border border-(--t-borde) text-sm">
           {encontrados.map((p) => (
@@ -404,7 +407,7 @@ function Buscador({ etiqueta, ayuda, productos, alElegir }: { etiqueta: string; 
             </li>
           ))}
         </ul>
-      ) : palabras.length ? (
+      ) : buscando ? (
         <p className="mt-1 text-xs text-(--t-tenue)">No lo encontramos. {ayuda ?? "Si no lo tenés cargado, sumalo en Productos y stock."}</p>
       ) : ayuda ? (
         <p className="mt-1 text-xs text-(--t-tenue)">{ayuda}</p>

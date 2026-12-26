@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { listaDeCliente, precioFijoEnLista } from "@/app/panel/gestion-acciones";
-import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
+import { buscarCorrigiendo } from "@/lib/busqueda";
 import { plata } from "@/lib/formato";
 import { leerPrecio, precioEnLista, type ListaPrecios } from "@/lib/panel/listas";
 
@@ -17,8 +18,7 @@ export function PreciosLista({ lista, productos, fijos: fijosIniciales, clientes
   const [soloFijos, setSoloFijos] = useState(false);
   const [mostrar, setMostrar] = useState(POR_PAGINA);
   const [fijos, setFijos] = useState(fijosIniciales);
-  const palabras = palabrasBuscadas(busca);
-  const filtrados = productos.filter((p) => (!soloFijos || fijos[p.id] != null) && (!palabras.length || coincideExacto(p.texto, palabras)));
+  const { lista: filtrados, ...hallado } = buscarCorrigiendo(soloFijos ? productos.filter((p) => fijos[p.id] != null) : productos, (p) => p.texto, busca);
   const cuantosFijos = Object.keys(fijos).length;
 
   return (
@@ -32,6 +32,7 @@ export function PreciosLista({ lista, productos, fijos: fijosIniciales, clientes
             Solo con precio fijo ({cuantosFijos})
           </label>
         </div>
+        {hallado.aprox ? <AvisoCorreccion q={busca} corregida={hallado.corregida} alCorregir={setBusca} /> : null}
         {filtrados.length ? (
           <ul className="mt-3 divide-y divide-(--t-borde) text-sm">
             <li className="hidden grid-cols-[minmax(0,1fr)_6rem_6rem_8rem] gap-3 pb-1 text-xs text-(--t-tenue) @lg:grid">

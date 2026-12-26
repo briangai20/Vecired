@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import { enviarMercaderia, pedirMercaderia } from "@/app/panel/gestion-acciones";
 import { BotonLector } from "@/components/gestion/lector-codigo";
 import { useConCodigo } from "@/components/panel/codigo";
-import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
+import { buscarCorrigiendo, normalizar } from "@/lib/busqueda";
 import { buscarPorCodigo, type ProductoConteo } from "@/lib/panel/conteo";
 import { faltaStock, nombreLocal, sumarAlPase, type ItemPase } from "@/lib/panel/sucursales";
 import { sumarCantidades, textoCantidad } from "@/lib/panel/peso";
@@ -28,8 +29,9 @@ export function NuevoPase({ local, otras, catalogos, propios }: { local: string;
   const productos = modo === "pedir" ? (otra ? (catalogos[otra] ?? []) : []) : propios;
   const suc = otras.find((o) => o.id === otra);
   const nombreOtra = suc ? nombreLocal(suc) : "la otra sucursal";
-  const palabras = palabrasBuscadas(busca);
-  const encontrados = palabras.length ? productos.filter((p) => coincideExacto(p.texto, palabras)).slice(0, 6) : [];
+  const buscando = !!normalizar(busca);
+  const hallado = buscarCorrigiendo(productos, (p) => p.texto, busca);
+  const encontrados = buscando ? hallado.lista.slice(0, 6) : [];
   const sumar = (p: ProductoConteo) => {
     setLista((l) => sumarAlPase(l, { producto: p.id, nombre: p.nombre, cantidad: 1, unidad: p.unidad, stock: p.exacto ? (p.stock ?? 0) : null }));
     setBusca("");
@@ -108,7 +110,7 @@ export function NuevoPase({ local, otras, catalogos, propios }: { local: string;
             onKeyDown={(e) => {
               if (e.key !== "Enter") return;
               e.preventDefault();
-              const p = buscarPorCodigo(productos, busca) ?? (encontrados.length === 1 ? encontrados[0] : null);
+              const p = buscarPorCodigo(productos, busca) ?? (encontrados.length === 1 && !hallado.aprox ? encontrados[0] : null);
               if (p) sumar(p);
             }}
             disabled={modo === "pedir" && !otra}
@@ -127,6 +129,7 @@ export function NuevoPase({ local, otras, catalogos, propios }: { local: string;
             className="flex shrink-0 items-center gap-1.5 rounded-xl border border-(--t-borde) px-3 text-sm font-semibold hover:bg-(--t-capa-2)"
           />
         </div>
+        {hallado.aprox ? <AvisoCorreccion q={busca} corregida={hallado.corregida} alCorregir={setBusca} className="mt-1" /> : null}
         {encontrados.length ? (
           <ul className="mt-1 divide-y divide-(--t-borde) rounded-xl border border-(--t-borde) text-sm">
             {encontrados.map((p) => (
@@ -138,7 +141,7 @@ export function NuevoPase({ local, otras, catalogos, propios }: { local: string;
               </li>
             ))}
           </ul>
-        ) : palabras.length ? (
+        ) : buscando ? (
           <p className="mt-1 text-xs text-(--t-tenue)">{modo === "pedir" ? `${nombreOtra} no tiene ese producto.` : "No encontramos ese producto."}</p>
         ) : null}
       </div>

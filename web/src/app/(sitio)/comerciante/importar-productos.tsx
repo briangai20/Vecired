@@ -277,10 +277,10 @@ export function ImportarProductos({ conPeso = false, comercioId, existentes }: {
               <div className="mt-3 max-h-72 overflow-auto rounded-xl border border-(--t-borde)">
                 <table className="w-full text-left text-xs">
                   <thead className="sticky top-0 bg-marino">
-                    <tr className="text-(--t-suave)">
+                    <tr className="text-white">
                       <th className="p-2">Producto</th>
-                      <th className="p-2">Precio</th>
                       {mapa.costo !== undefined ? <th className="p-2">Costo</th> : null}
+                      <th className="p-2">Precio de venta</th>
                       <th className="p-2">Stock</th>
                       {mapa.proveedor !== undefined ? <th className="p-2">Proveedor</th> : null}
                       <th className="p-2">Qué pasa</th>
@@ -293,8 +293,8 @@ export function ImportarProductos({ conPeso = false, comercioId, existentes }: {
                           {f.nombre}
                           {f.codigo ? <span className="text-(--t-tenue)"> · {f.codigo}</span> : null}
                         </td>
-                        <td className="p-2 whitespace-nowrap">{f.precio === undefined ? "—" : plata(f.precio) + (f.precio == null ? "" : porUnidad(f.unidad))}</td>
                         {mapa.costo !== undefined ? <td className="p-2 whitespace-nowrap">{f.costo == null ? "—" : plata(f.costo)}</td> : null}
+                        <td className="p-2 whitespace-nowrap">{f.precio === undefined ? "—" : plata(f.precio) + (f.precio == null ? "" : porUnidad(f.unidad))}</td>
                         <td className="p-2">{textoStock(f)}</td>
                         {mapa.proveedor !== undefined ? <td className="p-2">{f.proveedor ?? "—"}</td> : null}
                         <td className="p-2">{existente ? "Se actualiza" : "Nuevo"}</td>

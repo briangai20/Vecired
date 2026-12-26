@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import { registrarPerdida } from "@/app/panel/gestion-acciones";
 import { BotonLector } from "@/components/gestion/lector-codigo";
 import { useConCodigo } from "@/components/panel/codigo";
-import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
+import { buscarCorrigiendo, normalizar } from "@/lib/busqueda";
 import { buscarPorCodigo, type ProductoConteo } from "@/lib/panel/conteo";
 import { TIPOS_PERDIDA, type TipoPerdida } from "@/lib/panel/perdidas";
 import { filtrarCantidad, leerCantidad, textoCantidad, unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
@@ -21,8 +22,9 @@ export function AnotarPerdida({ productos }: { productos: ProductoConteo[] }) {
   const [guardando, empezar] = useTransition();
   const conCodigo = useConCodigo();
 
-  const palabras = palabrasBuscadas(busca);
-  const encontrados = !elegido && palabras.length ? productos.filter((p) => coincideExacto(p.texto, palabras)).slice(0, 6) : [];
+  const buscando = !elegido && !!normalizar(busca);
+  const hallado = buscarCorrigiendo(productos, (p) => p.texto, busca);
+  const encontrados = buscando ? hallado.lista.slice(0, 6) : [];
   const elegir = (p: ProductoConteo) => {
     setElegido(p);
     setBusca("");
@@ -74,7 +76,7 @@ export function AnotarPerdida({ productos }: { productos: ProductoConteo[] }) {
               onKeyDown={(e) => {
                 if (e.key !== "Enter") return;
                 e.preventDefault();
-                const p = buscarPorCodigo(productos, busca) ?? (encontrados.length === 1 ? encontrados[0] : null);
+                const p = buscarPorCodigo(productos, busca) ?? (encontrados.length === 1 && !hallado.aprox ? encontrados[0] : null);
                 if (p) elegir(p);
               }}
               placeholder="Producto o código"
@@ -96,6 +98,7 @@ export function AnotarPerdida({ productos }: { productos: ProductoConteo[] }) {
               className="flex shrink-0 items-center gap-1.5 rounded-xl border border-(--t-borde) px-3 text-sm font-semibold hover:bg-(--t-capa-2)"
             />
           </div>
+          {hallado.aprox ? <AvisoCorreccion q={busca} corregida={hallado.corregida} alCorregir={setBusca} className="mt-1" /> : null}
           {encontrados.length ? (
             <ul className="mt-1 divide-y divide-(--t-borde) rounded-xl border border-(--t-borde) text-sm">
               {encontrados.map((p) => (
@@ -107,7 +110,7 @@ export function AnotarPerdida({ productos }: { productos: ProductoConteo[] }) {
                 </li>
               ))}
             </ul>
-          ) : palabras.length ? (
+          ) : buscando ? (
             <p className="mt-1 text-xs text-(--t-tenue)">No encontramos ese producto.</p>
           ) : null}
         </div>

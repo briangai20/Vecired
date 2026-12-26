@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coincideExacto, palabrasBuscadas, singular } from "./busqueda";
+import { buscarCorrigiendo, coincideExacto, palabrasBuscadas, singular } from "./busqueda";
 
 describe("singular", () => {
   it("saca el plural", () => {
@@ -25,5 +25,30 @@ describe("palabrasBuscadas", () => {
   });
   it("saca las palabras de relleno", () => {
     expect(palabrasBuscadas("alimento para perros")).toEqual(["alimento", "perro"]);
+  });
+});
+
+describe("buscarCorrigiendo", () => {
+  const lista = ["Martillo de carpintero 500 g", "Tornillos 4x40", "Tornillos 4x50", "Alimento para perros 779123456", "Yerba Playadito 1 kg"];
+  const buscar = (q: string) => buscarCorrigiendo(lista, (x) => x, q);
+  it("sin nada escrito devuelve todo", () => {
+    expect(buscar("  ")).toEqual({ lista, aprox: false, corregida: null });
+  });
+  it("si hay algo tal cual, no corrige", () => {
+    expect(buscar("tornillo")).toEqual({ lista: ["Tornillos 4x40", "Tornillos 4x50"], aprox: false, corregida: null });
+  });
+  it("corrige los errores de tipeo", () => {
+    const r = buscar("martiyo");
+    expect(r.lista).toEqual(["Martillo de carpintero 500 g"]);
+    expect(r.aprox).toBe(true);
+    expect(r.corregida).toBe("martillo");
+  });
+  it("los números no se corrigen", () => {
+    expect(buscar("779123457").lista).toEqual([]);
+    expect(buscar("tornilo 4x40").lista).toEqual(["Tornillos 4x40"]);
+    expect(buscar("tornilo 4x60").lista).toEqual([]);
+  });
+  it("si no hay nada parecido, no inventa", () => {
+    expect(buscar("heladera")).toEqual({ lista: [], aprox: false, corregida: null });
   });
 });

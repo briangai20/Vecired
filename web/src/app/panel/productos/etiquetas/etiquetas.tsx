@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
+import { buscarCorrigiendo } from "@/lib/busqueda";
 import { barras, codigoDeBarras } from "@/lib/panel/codigo-barras";
 import { porUnidad, unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
 
@@ -33,7 +35,6 @@ const DE_A = 60; // filas que se ven al principio
 // Precio para la góndola: sin centavos si es redondo.
 const precioEtiqueta = (n: number) => "$ " + n.toLocaleString("es-AR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
 const cm = (mm: number) => (mm / 10).toLocaleString("es-AR");
-const sinTildes = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export function Etiquetas({
   comercio,
@@ -77,13 +78,15 @@ export function Etiquetas({
   const [conComercio, setConComercio] = useState(false);
 
   const grupos = [...new Set(productos.map((p) => p.grupo).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
-  const palabras = sinTildes(buscar).split(/\s+/).filter(Boolean);
-  const filtrados = productos.filter(
-    (p) =>
-      (!soloElegidos || elegidos.has(p.id)) &&
-      (!proveedor || String(p.proveedor) === proveedor) &&
-      (!grupo || p.grupo === grupo) &&
-      palabras.every((w) => sinTildes(`${p.nombre} ${p.marca} ${p.medida} ${p.codigo ?? ""}`).includes(w)),
+  const { lista: filtrados, ...hallado } = buscarCorrigiendo(
+    productos.filter(
+      (p) =>
+        (!soloElegidos || elegidos.has(p.id)) &&
+        (!proveedor || String(p.proveedor) === proveedor) &&
+        (!grupo || p.grupo === grupo),
+    ),
+    (p) => `${p.nombre} ${p.marca} ${p.medida} ${p.codigo ?? ""}`,
+    buscar,
   );
   const visibles = verTodos ? filtrados : filtrados.slice(0, DE_A);
 
@@ -150,6 +153,7 @@ export function Etiquetas({
             <span className="text-marino/60">{elegidos.size === 1 ? "1 elegido" : `${elegidos.size} elegidos`}</span>
           </div>
 
+          {hallado.aprox ? <AvisoCorreccion q={buscar} corregida={hallado.corregida} alCorregir={setBuscar} /> : null}
           {filtrados.length ? (
             <ul className="mt-3 divide-y divide-marino/10 text-sm">
               {visibles.map((p) => {

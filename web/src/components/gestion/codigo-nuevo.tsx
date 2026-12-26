@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { normalizar } from "@/lib/busqueda";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
+import { buscarCorrigiendo, normalizar } from "@/lib/busqueda";
 import { asignarCodigo, datosDeCodigo, type DatosCodigo } from "@/app/panel/gestion-acciones";
 import type { ProductoMostrador } from "./mostrador";
 
@@ -42,10 +43,9 @@ export function CodigoNuevo({
   }, [codigo]);
 
   // Primero los que no tienen código; si se escribe algo, los que coinciden.
-  const candidatos = useMemo(() => {
-    const t = normalizar(busca);
-    const lista = t ? productos.filter((p) => normalizar(p.texto).includes(t)) : productos.filter((p) => !p.codigo);
-    return lista.slice(0, 40);
+  const { lista: candidatos, ...hallado } = useMemo(() => {
+    const r = normalizar(busca) ? buscarCorrigiendo(productos, (p) => p.texto, busca) : { lista: productos.filter((p) => !p.codigo), aprox: false, corregida: null };
+    return { ...r, lista: r.lista.slice(0, 40) };
   }, [busca, productos]);
 
   function guardar() {
@@ -108,6 +108,7 @@ export function CodigoNuevo({
               {guardando ? "Guardando…" : "Guardarle el código"}
             </button>
           </div>
+          {hallado.aprox ? <AvisoCorreccion q={busca} corregida={hallado.corregida} alCorregir={setBusca} className="mt-1" /> : null}
           {error ? (
             <p role="alert" className="mt-1 text-xs font-semibold text-[#b42318]">
               {error}

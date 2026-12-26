@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
+import { buscarCorrigiendo, normalizar } from "@/lib/busqueda";
 import { useConCodigo } from "@/components/panel/codigo";
 import { aplicarConteo } from "@/app/panel/gestion-acciones";
 import { buscarPorCodigo, DE_HOY, filasConteo, resumenConteo, SIN_UBICACION, sinContar, TODO, type ProductoConteo } from "@/lib/panel/conteo";
@@ -127,8 +128,8 @@ export function Conteo({ comercioId, productos, propuestos = [], balanza = [] }:
     return p.nombre;
   }
 
-  const palabras = palabrasBuscadas(busca);
-  const encontrados = palabras.length ? productos.filter((p) => coincideExacto(p.texto, palabras)).slice(0, 8) : [];
+  const hallado = buscarCorrigiendo(productos, (p) => p.texto, busca);
+  const encontrados = normalizar(busca) ? hallado.lista.slice(0, 8) : [];
   const contados = g.orden.map((id) => porId.get(id)).filter((p): p is ProductoConteo => !!p && g.contados[p.id] != null);
   const faltan = sinContar(productos, g.contados, g.alcance, deHoy);
   const filas = filasConteo(productos, g.contados, g.alcance, g.cero, deHoy);
@@ -253,7 +254,7 @@ export function Conteo({ comercioId, productos, propuestos = [], balanza = [] }:
               if (/^[\d\s-]{4,}$/.test(t) || buscarPorCodigo(productos, t)) {
                 leer(t);
                 setBusca("");
-              } else if (encontrados.length === 1) {
+              } else if (encontrados.length === 1 && !hallado.aprox) {
                 elegir(encontrados[0]);
                 setBusca("");
               }
@@ -295,6 +296,7 @@ export function Conteo({ comercioId, productos, propuestos = [], balanza = [] }:
               </button>
             </form>
           ) : null}
+          {hallado.aprox ? <AvisoCorreccion q={busca} corregida={hallado.corregida} alCorregir={setBusca} /> : null}
           {encontrados.length ? (
             <ul className="mt-2 divide-y divide-(--t-borde) rounded-xl border border-(--t-borde)">
               {encontrados.map((p) => (

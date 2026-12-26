@@ -2,7 +2,8 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { activarPromo, borrarPromo, guardarPromo, type DatosPromo } from "@/app/panel/gestion-acciones";
-import { normalizar } from "@/lib/busqueda";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
+import { buscarCorrigiendo, normalizar } from "@/lib/busqueda";
 import { plata, plataExacta } from "@/lib/formato";
 import { MEDIOS_PARA_ELEGIR } from "@/lib/panel/gestion";
 import { aplicarPromos, DIAS_CORTOS, hoyEnArgentina, resumenPromo, type ModoCantidad, type Promo, type TipoPromo } from "@/lib/panel/promos-mostrador";
@@ -108,14 +109,16 @@ function TarjetaPromo({ promo, productos, nombreDe, hoy }: { promo: Fila; produc
 // Buscar un producto por nombre para sumarlo a la promo.
 function ElegirProducto({ productos, alElegir, etiqueta }: { productos: Producto[]; alElegir: (p: Producto) => void; etiqueta: string }) {
   const [texto, setTexto] = useState("");
-  const palabras = normalizar(texto).split(" ").filter(Boolean);
-  const encontrados = palabras.length ? productos.filter((p) => palabras.every((w) => normalizar(p.nombre).includes(w))).slice(0, 8) : [];
+  const buscando = !!normalizar(texto);
+  const hallado = buscarCorrigiendo(productos, (p) => p.nombre, texto);
+  const encontrados = buscando ? hallado.lista.slice(0, 8) : [];
   return (
     <div className="text-xs">
       <label className="block">
         {etiqueta}
         <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscá por nombre…" className="campo mt-1" />
       </label>
+      {hallado.aprox ? <AvisoCorreccion q={texto} corregida={hallado.corregida} alCorregir={setTexto} className="mt-1" /> : null}
       {encontrados.length ? (
         <ul className="mt-1 divide-y divide-(--t-borde) overflow-hidden rounded-xl border border-(--t-borde)">
           {encontrados.map((p) => (
@@ -134,7 +137,7 @@ function ElegirProducto({ productos, alElegir, etiqueta }: { productos: Producto
             </li>
           ))}
         </ul>
-      ) : palabras.length ? (
+      ) : buscando ? (
         <p className="mt-1 text-(--t-tenue)">No hay productos con ese nombre.</p>
       ) : null}
     </div>

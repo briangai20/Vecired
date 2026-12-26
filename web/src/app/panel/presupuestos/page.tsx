@@ -8,7 +8,8 @@ import { accesoPanel, estadoSeccion } from "@/lib/panel/acceso";
 import { estadoPresupuesto, fechaHecho, fechaVence, NOMBRE_ESTADO, numeroPresupuesto, type EstadoPresupuesto } from "@/lib/panel/presupuestos";
 import { aPresupuesto, COLUMNAS_PRESUPUESTO } from "@/lib/panel/presupuestos-datos";
 import { SECCIONES } from "@/lib/panel/secciones";
-import { sinAcentos } from "@/lib/rubros";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
+import { buscarCorrigiendo } from "@/lib/busqueda";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 
 export const metadata: Metadata = { title: "Presupuestos" };
@@ -33,8 +34,10 @@ export default async function PaginaPresupuestos({ searchParams }: { searchParam
   const { data } = await supabase.from("presupuestos").select(COLUMNAS_PRESUPUESTO).eq("comercio_id", a.comercio.id).order("creado_en", { ascending: false }).limit(500);
   const hoy = fechaAR(new Date());
   const todos = (data ?? []).map(aPresupuesto).map((p) => ({ ...p, estado: estadoPresupuesto(p, hoy) }));
-  const buscado = sinAcentos(q);
-  const lista = todos.filter((p) => (!ver || p.estado === ver) && (!q || String(p.numero) === String(Number(q)) || sinAcentos([p.nombre, ...p.items.map((i) => i.nombre)].join(" ")).includes(buscado)));
+  const deEstado = todos.filter((p) => !ver || p.estado === ver);
+  const porNumero = q ? deEstado.filter((p) => String(p.numero) === String(Number(q))) : [];
+  const hallado = buscarCorrigiendo(deEstado, (p) => [p.nombre, ...p.items.map((i) => i.nombre)].join(" "), q);
+  const lista = [...porNumero, ...hallado.lista.filter((p) => !porNumero.includes(p))];
   const enlace = (v: string) => `/panel/presupuestos${v || q ? `?${new URLSearchParams({ ...(v ? { ver: v } : {}), ...(q ? { q } : {}) })}` : ""}`;
   return (
     <>
@@ -61,6 +64,7 @@ export default async function PaginaPresupuestos({ searchParams }: { searchParam
               </Link>
             ))}
           </div>
+          {hallado.aprox ? <AvisoCorreccion q={q} corregida={hallado.corregida} className="mt-3" /> : null}
           {lista.length ? (
             <VerMas key={`${ver}-${q}`} inicial={20} paso={30} className="mt-2 divide-y divide-(--t-borde)">
               {lista.map((p) => (

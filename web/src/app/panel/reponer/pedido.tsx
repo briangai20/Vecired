@@ -4,7 +4,8 @@ import Link from "next/link";
 import { VerMas } from "@/components/panel/ver-mas";
 import { BotonWhatsapp } from "@/components/panel/boton-whatsapp";
 import { useState, useTransition } from "react";
-import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
+import { buscarCorrigiendo, normalizar } from "@/lib/busqueda";
 
 import { plataExacta } from "@/lib/formato";
 import { costoPedido, cuandoPedido, pedidoVigente, type PedidoAnotado } from "@/lib/panel/pedidos";
@@ -54,15 +55,19 @@ export function PedidoProveedor({
   const [sumados, setSumados] = useState<ItemPedido[]>([]);
   const items = [...bajos, ...sumados.filter((s) => !bajos.some((b) => b.id === s.id))];
   const [busca, setBusca] = useState("");
-  const palabras = palabrasBuscadas(busca);
+  const buscando = !!normalizar(busca);
   const ya = new Set(items.map((i) => i.id));
-  const encontrados = !palabras.length
-    ? []
-    : catalogo
-        .filter((p) => !ya.has(p.id) && coincideExacto(p.nombre, palabras))
-        // Primero los de este proveedor.
-        .sort((x, y) => Number(y.proveedor === (proveedor?.id ?? null)) - Number(x.proveedor === (proveedor?.id ?? null)))
-        .slice(0, 8);
+  const hallado = !buscando
+    ? null
+    : buscarCorrigiendo(
+        catalogo
+          .filter((p) => !ya.has(p.id))
+          // Primero los de este proveedor.
+          .sort((x, y) => Number(y.proveedor === (proveedor?.id ?? null)) - Number(x.proveedor === (proveedor?.id ?? null))),
+        (p) => p.nombre,
+        busca,
+      );
+  const encontrados = hallado?.lista.slice(0, 8) ?? [];
   // "Ya lo pedí": queda en la base (lo ve todo el equipo) hasta que se carga
   // una compra de este proveedor. Mientras se guarda se muestra lo nuevo
   // ("cambio"); si falla, vuelve a lo que había.
@@ -242,8 +247,13 @@ export function PedidoProveedor({
           aria-label="Sumar otro producto al pedido"
           className="campo py-1.5 text-sm"
         />
-        {palabras.length ? (
+        {buscando ? (
           <ul className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-auto rounded-xl bg-white text-sm shadow-lg ring-1 ring-marino/15">
+            {hallado?.aprox ? (
+              <li>
+                <AvisoCorreccion q={busca} corregida={hallado.corregida} alCorregir={setBusca} className="px-3 py-1.5" />
+              </li>
+            ) : null}
             {encontrados.length ? (
               encontrados.map((p) => (
                 <li key={p.id}>

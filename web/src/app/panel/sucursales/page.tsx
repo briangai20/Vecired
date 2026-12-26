@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
+import { buscarCorrigiendo } from "@/lib/busqueda";
 import { plata } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { cuantosReponer, reservasRetiradas, resumenVentas, ultimosCostos } from "@/lib/panel/consultas";
@@ -75,7 +77,16 @@ export default async function PaginaSucursales({ searchParams }: { searchParams:
   ]);
   const t = totalesLocales(numeros);
   const revision = new Map((estados.data ?? []).map((c) => [c.id, c.aprobado ? null : c.motivo_rechazo ? "Rechazada: revisá los datos" : "En revisión"]));
-  const encontrados = buscados.data ? stockPorLocal(buscados.data, locales) : null;
+  // Nada tal cual: puede ser un error de tipeo. Se busca lo parecido entre todos los productos de los locales.
+  const hallado =
+    q && buscados.data && !buscados.data.length
+      ? buscarCorrigiendo(
+          (await paginado((d, h) => supabase.from("productos").select("id, comercio_id, nombre, codigo, medida, color, stock, unidad, modo").in("comercio_id", ids).order("id").range(d, h))).data,
+          (p) => `${p.nombre} ${p.codigo ?? ""}`,
+          q,
+        )
+      : null;
+  const encontrados = buscados.data ? stockPorLocal(hallado?.lista ?? buscados.data, locales) : null;
   const esDueno = a.rol === "dueno";
   const mes = new Date(desdeMes).toLocaleString("es-AR", { month: "long", timeZone: "America/Argentina/Buenos_Aires" });
 
@@ -166,6 +177,7 @@ export default async function PaginaSucursales({ searchParams }: { searchParams:
             <input name="q" defaultValue={q} placeholder="Nombre o código del producto" aria-label="Producto" className="campo min-w-0 flex-1" />
             <button className="boton shrink-0 rounded-xl px-4 text-sm font-semibold">Buscar</button>
           </form>
+          {hallado?.aprox ? <AvisoCorreccion q={q} corregida={hallado.corregida} /> : null}
           {encontrados ? (
             encontrados.length ? (
               <div className="mt-3 overflow-x-auto">

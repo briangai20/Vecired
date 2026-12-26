@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { BotonVerMas } from "@/components/panel/ver-mas";
 import { useConCodigo } from "@/components/panel/codigo";
-import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
+import { buscarCorrigiendo } from "@/lib/busqueda";
 import { guardarCambiosReponer } from "../gestion-acciones";
 import { ElegirProveedor, type Proveedor } from "./elegir-proveedor";
 import { ajustar, textoCantidad, vaSuelto } from "@/lib/panel/peso";
@@ -30,12 +31,10 @@ export function ListaMinimos({ productos, proveedores, conMaximo }: { productos:
   const [guardando, empezar] = useTransition();
   const conCodigo = useConCodigo();
 
-  const lista = useMemo(() => {
-    const palabras = palabrasBuscadas(busca);
-    return productos.filter(
-      (p) => (!sinMinimo || p.minimo == null) && (!sinProveedor || p.proveedor == null) && (!palabras.length || coincideExacto(p.nombre, palabras)),
-    );
-  }, [busca, sinMinimo, sinProveedor, productos]);
+  const { lista, ...hallado } = useMemo(
+    () => buscarCorrigiendo(productos.filter((p) => (!sinMinimo || p.minimo == null) && (!sinProveedor || p.proveedor == null)), (p) => p.nombre, busca),
+    [busca, sinMinimo, sinProveedor, productos],
+  );
   const visibles = lista.slice(0, cuantos);
   const tildados = productos.filter((p) => elegidos.has(p.id)).map((p) => p.id);
   const todosVisibles = visibles.length > 0 && visibles.every((p) => elegidos.has(p.id));
@@ -152,6 +151,8 @@ export function ListaMinimos({ productos, proveedores, conMaximo }: { productos:
           </button>
         ) : null}
       </div>
+
+      {hallado.aprox ? <AvisoCorreccion q={busca} corregida={hallado.corregida} alCorregir={setBusca} /> : null}
 
       {/* Asignar a varios: queda pegado arriba mientras se baja por la lista. */}
       <div className="sticky top-0 z-10 mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-white px-3 py-2 text-sm shadow-sm ring-1 ring-marino/10">

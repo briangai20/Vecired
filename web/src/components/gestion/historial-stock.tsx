@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { VerMas } from "@/components/panel/ver-mas";
-import { coincideExacto, palabrasBuscadas } from "@/lib/busqueda";
+import { AvisoCorreccion } from "@/components/aviso-correccion";
+import { buscarCorrigiendo } from "@/lib/busqueda";
 import { textoCantidad } from "@/lib/panel/peso";
 
 export type Movimiento = {
@@ -37,10 +38,10 @@ const MOTIVOS: Record<Movimiento["motivo"], string> = {
 export function HistorialStock({ movimientos }: { movimientos: Movimiento[] }) {
   const [busca, setBusca] = useState("");
   const [motivo, setMotivo] = useState<"" | Movimiento["motivo"]>("");
-  const lista = useMemo(() => {
-    const palabras = palabrasBuscadas(busca);
-    return movimientos.filter((m) => (!motivo || m.motivo === motivo) && (!palabras.length || coincideExacto(m.producto, palabras)));
-  }, [busca, motivo, movimientos]);
+  const { lista, ...hallado } = useMemo(
+    () => buscarCorrigiendo(motivo ? movimientos.filter((m) => m.motivo === motivo) : movimientos, (m) => m.producto, busca),
+    [busca, motivo, movimientos],
+  );
 
   if (!movimientos.length) {
     return <p className="text-sm text-(--t-suave)">Todavía no hay cambios de stock anotados. Desde ahora queda registrado cada venta, reserva y cambio a mano.</p>;
@@ -58,6 +59,7 @@ export function HistorialStock({ movimientos }: { movimientos: Movimiento[] }) {
           ))}
         </select>
       </div>
+      {hallado.aprox ? <AvisoCorreccion q={busca} corregida={hallado.corregida} alCorregir={setBusca} /> : null}
       <VerMas inicial={15} className="mt-3 divide-y divide-(--t-borde)">
         {lista.map((m) => (
           <li key={m.id} className="flex items-center gap-3 py-2 text-xs">
