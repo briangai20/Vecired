@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Preguntas, type Pregunta } from "@/components/preguntas";
+import { enlaceSoporte } from "@/components/soporte";
 import { MAIL_CONTACTO } from "@/lib/legal";
 import { vistaPrevia } from "@/lib/sitio";
 
@@ -103,6 +104,7 @@ const PREGUNTAS: Pregunta[] = [
 ];
 
 export default function PaginaPreguntas() {
+  const whatsapp = enlaceSoporte("Hola, tengo una consulta sobre VeciRed: ");
   return (
     <div className="tarjeta mx-auto max-w-3xl rounded-3xl p-6 sm:p-8">
       <h1 className="text-2xl font-bold">Preguntas frecuentes</h1>
@@ -115,6 +117,14 @@ export default function PaginaPreguntas() {
         <a href={`mailto:${MAIL_CONTACTO}`} className="underline">
           {MAIL_CONTACTO}
         </a>
+        {whatsapp ? (
+          <>
+            {" "}o{" "}
+            <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="underline">
+              por WhatsApp
+            </a>
+          </>
+        ) : null}
         . ¿Tenés un comercio? Mirá <Link href="/comercios" className="underline">cómo sumarte</Link>.
       </p>
     </div>

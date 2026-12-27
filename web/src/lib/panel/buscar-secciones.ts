@@ -41,6 +41,7 @@ const PALABRAS: Record<string, string> = {
   seguridad: "código pin contraseña registro autorización",
   equipo: "empleados encargado permisos invitar personas",
   plan: "pago suscripción precio pro",
+  ayuda: "soporte cómo se hace dudas problema contacto",
 };
 
 // "como": se ve si se puede entrar a esa sección.

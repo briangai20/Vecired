@@ -90,9 +90,12 @@ function BuscadorSecciones({ secciones, alIr, alEntrar, children }: { secciones:
             ))}
           </ul>
         ) : (
-          <p role="status" className="px-2.5 py-3 text-sm text-white/70">
-            No hay ninguna sección con “{q.trim()}”.
-          </p>
+          <div role="status" className="px-2.5 py-3 text-sm text-white/70">
+            <p>No hay ninguna sección con “{q.trim()}”.</p>
+            <Link href={`/panel/ayuda?q=${encodeURIComponent(q.trim())}`} onClick={() => ir("ayuda")} className="mt-1 inline-block py-2 font-semibold text-white underline">
+              Buscarlo en Ayuda
+            </Link>
+          </div>
         )
       ) : (
         children

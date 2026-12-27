@@ -23,6 +23,7 @@ describe("buscar secciones del panel", () => {
     expect(busca("contador")[0]).toBe("contador");
     expect(busca("afip")).toEqual(["facturas"]);
     expect(busca("horarios")).toEqual(["comercio"]);
+    expect(busca("soporte")).toEqual(["ayuda"]);
   });
   it("perdona errores al escribir", () => {
     const r = buscarSecciones(todas, "vensimientos");

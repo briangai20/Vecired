@@ -8,6 +8,7 @@ import { IconoCarrito } from "@/components/icono-carrito";
 import { Buscador, BuscadorCargando } from "@/components/buscador";
 import { InstalarApp } from "@/components/instalar-app";
 import { UbicacionAlAbrir } from "@/components/ubicacion-al-abrir";
+import { enlaceSoporte } from "@/components/soporte";
 import { CUIT, MAIL_CONTACTO, TITULAR } from "@/lib/legal";
 import { AltoEncabezado } from "@/components/alto-encabezado";
 
@@ -17,6 +18,7 @@ const botonPie = "-mx-3 rounded-xl px-3 py-2 transition hover:bg-white/10 active
 // La parte de VeciRed para el vecino: encabezado con buscador, pie y barra de
 // abajo en el celular. El panel del comercio (app/panel) tiene la suya propia.
 export default function LayoutSitio({ children }: { children: React.ReactNode }) {
+  const whatsapp = enlaceSoporte("Hola, tengo una consulta sobre VeciRed: ");
   return (
     // En el celular, lugar abajo para la barra de navegación fija.
     <div className="flex min-h-full flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
@@ -88,6 +90,7 @@ export default function LayoutSitio({ children }: { children: React.ReactNode })
                 <Link href="/comercios" className={botonPie}>Sumá tu comercio</Link>
                 <Link href="/preguntas" className={botonPie}>Preguntas frecuentes</Link>
                 <a href={`mailto:${MAIL_CONTACTO}`} className={botonPie}>Contacto: {MAIL_CONTACTO}</a>
+                {whatsapp ? <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={botonPie}>WhatsApp de VeciRed</a> : null}
               </nav>
               <nav className="flex flex-col gap-1 sm:items-start" aria-label="Legales">
                 <Link href="/terminos" className={botonPie}>Términos y condiciones</Link>

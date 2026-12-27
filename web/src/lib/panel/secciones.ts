@@ -79,6 +79,7 @@ export const SECCIONES: Seccion[] = [
   { id: "seguridad", nombre: "Seguridad y registro", corto: "Seguridad", icono: "candado", grupo: "Cuenta", href: "/panel/seguridad", permiso: "plan", estado: "nuevo" },
   { id: "equipo", nombre: "Equipo", icono: "gente", grupo: "Cuenta", href: "/panel/equipo", permiso: "equipo", funcion: "equipo", estado: "nuevo" },
   { id: "plan", nombre: "Plan", icono: "estrella", grupo: "Cuenta", href: "/panel/plan", permiso: "plan", estado: "nuevo" },
+  { id: "ayuda", nombre: "Ayuda", icono: "preguntas", grupo: "Cuenta", href: "/panel/ayuda", estado: "nuevo" },
 ];
 
 // La sección del menú y las que van adentro, en el orden en que se muestran.
