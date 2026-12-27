@@ -422,7 +422,7 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
   
             <section className="caja p-4 sm:p-5">
               <h2 className="text-base font-bold">Planilla para el contador</h2>
-              <p className="mt-0.5 text-xs text-marino/60">Un Excel con todo el mes: resumen, ventas con su detalle, devoluciones, reservas de VeciRed retiradas, compras, cuentas corrientes, caja y cierres.</p>
+              <p className="mt-0.5 text-xs text-marino/60">Un Excel con todo el mes: resumen, ventas con su detalle, devoluciones, reservas de VeciRed retiradas, compras, facturas de proveedores, gastos, cuentas corrientes, caja y cierres.</p>
               <form action="/panel/caja/planilla" className="mt-3 flex flex-wrap items-center gap-2">
                 <select name="mes" defaultValue={meses[1] ?? meses[0]} aria-label="Mes de la planilla" className="campo w-auto flex-1 py-2 text-sm">
                   {meses.map((m) => (
@@ -434,6 +434,11 @@ export default async function PaginaCaja({ searchParams }: { searchParams: Promi
                 </select>
                 <button className="boton rounded-xl px-4 py-2 text-sm font-semibold">Bajar Excel</button>
               </form>
+              {usa(a, "contador") ? (
+                <Link href="/panel/contador" className="mt-3 inline-block text-sm font-semibold text-[#c2410c] underline">
+                  Ver la carpeta y darle acceso a tu contador
+                </Link>
+              ) : null}
             </section>
           </div>
         </ColumnaPegajosa>

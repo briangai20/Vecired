@@ -31,6 +31,7 @@ const PALABRAS: Record<string, string> = {
   ganancia: "margen costo rentabilidad",
   ganancia_mes: "gastos alquiler sueldos luz impuestos resultado balance mensual perdí",
   caja: "cierre arqueo turno gastos retiros excel planilla efectivo",
+  contador: "contadora estudio excel planilla iva impuestos bajar",
   facturas: "afip arca facturar monotributo",
   cobros: "mercado pago qr tarjeta",
   impresora: "ticket cajón imprimir",

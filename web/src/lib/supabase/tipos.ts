@@ -431,6 +431,12 @@ export type Database = {
         Update: { es_mercaderia?: boolean }
         Relationships: []
       }
+      accesos_contador: {
+        Row: { id: number; comercio_id: number; nombre: string; clave_hash: string; autor_id: string | null; creado_en: string; vence: string; ultimo_ingreso: string | null }
+        Insert: never
+        Update: { ultimo_ingreso?: string }
+        Relationships: []
+      }
       gastos_mes: {
         Row: { id: number; comercio_id: number; mes: string; concepto: string; monto: number; autor_id: string | null; creado_en: string }
         Insert: { comercio_id: number; mes: string; concepto: string; monto: number; autor_id: string }
@@ -1194,6 +1200,8 @@ export type Database = {
       cobrar_cliente: { Args: { p_cliente: number; p_monto: number; p_medio: string; p_nota?: string | null }; Returns: undefined }
       // Consultas rápidas del panel (supabase/33_consultas_rapidas.sql).
       cuantos_reponer: { Args: { p_comercio: number }; Returns: number }
+      dar_acceso_contador: { Args: { p_comercio: number; p_nombre: string; p_hash: string }; Returns: undefined }
+      sacar_acceso_contador: { Args: { p_id: number }; Returns: undefined }
       costos_al: { Args: { p_comercio: number; p_hasta: string }; Returns: { producto_id: number; costo_unitario: number }[] }
       ultimos_costos: { Args: { p_comercio: number }; Returns: { producto_id: number; costo_unitario: number }[] }
       resumen_ventas: { Args: { p_comercio: number; p_desde: string; p_hasta?: string }; Returns: Json }

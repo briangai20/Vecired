@@ -69,6 +69,7 @@ export const SECCIONES: Seccion[] = [
   { id: "ganancia", nombre: "Ganancia por producto", corto: "Ganancia", icono: "grafico", grupo: "Números", href: "/panel/ganancia", permiso: "numeros", funcion: "stock", estado: "nuevo" },
   { id: "ganancia_mes", nombre: "Cuánto gané este mes", corto: "Ganancia del mes", icono: "plata", grupo: "Números", href: "/panel/ganancia/mes", dentroDe: "ganancia", permiso: "numeros", funcion: "reportes", estado: "nuevo" },
   { id: "caja", nombre: "Ventas y caja", corto: "Caja", icono: "plata", grupo: "Números", href: "/panel/caja", permiso: "numeros", funcion: "reportes", estado: "nuevo" },
+  { id: "contador", nombre: "Carpeta del contador", corto: "Contador", icono: "historial", grupo: "Números", href: "/panel/contador", dentroDe: "caja", permiso: "numeros", funcion: "reportes", estado: "nuevo" },
   { id: "facturas", nombre: "Facturas de ARCA", corto: "Facturas", icono: "plata", grupo: "Cuenta", href: "/panel/facturas", permiso: "vender", estado: "nuevo" },
   { id: "cobros", nombre: "Cobros con Mercado Pago", corto: "Mercado Pago", icono: "plata", grupo: "Cuenta", href: "/panel/mercadopago", permiso: "vender", estado: "nuevo" },
   { id: "impresora", nombre: "Impresora y cajón", corto: "Impresora", icono: "mostrador", grupo: "Cuenta", href: "/panel/impresora", permiso: "vender", funcion: "stock", estado: "nuevo" },

@@ -2,13 +2,17 @@ import writeXlsxFile, { type Cell, type Row, type Sheet } from "write-excel-file
 import { nombrePago, partesPago } from "@/lib/panel/pagos";
 import { nombreMedio } from "@/lib/panel/gestion";
 import { unidadDe, UNIDADES, vaSuelto } from "@/lib/panel/peso";
-import type { supabaseServidor } from "@/lib/supabase/servidor";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { NOMBRE_TIPO, numeroFactura } from "@/lib/arca/piezas";
+import { comprasDelMes, facturasDelMes, gastosDelMes, pagosDelMes, sumarCompras, sumarFacturas } from "@/lib/panel/contador";
+import { nombreComprobante, nombrePago as nombrePagoCompra } from "@/lib/panel/factura";
+import type { Database } from "@/lib/supabase/tipos";
 import { todas } from "@/lib/supabase/todas";
 
 // Planilla de Excel de un mes para el contador: resumen, ventas del local (y
 // su detalle), reservas retiradas de VeciRed, compras, fiado y caja.
 
-type Cliente = Awaited<ReturnType<typeof supabaseServidor>>;
+type Cliente = SupabaseClient<Database>;
 
 const HORA_AR = 3 * 3_600_000; // Argentina: UTC−3 todo el año
 // Excel no tiene zona horaria: se escribe la hora de Argentina tal cual.
@@ -18,6 +22,8 @@ const PLATA = "#,##0.00";
 
 const titulo = (t: string): Cell => ({ value: t, fontWeight: "bold", backgroundColor: "#E8ECF3" });
 const fecha = (iso: string | null): Cell => (iso ? { value: enAR(iso), type: Date, format: FECHA } : null);
+// Una fecha sola ("2026-12-05"), sin hora.
+const dia = (f: string | null): Cell => (f ? { value: new Date(`${f.slice(0, 10)}T00:00:00Z`), type: Date, format: "dd/mm/yyyy" } : null);
 const plata = (n: number | null | undefined): Cell => (n == null ? null : { value: Number(n), type: Number, format: PLATA });
 const num = (n: number | null | undefined): Cell => (n == null ? null : { value: Number(n), type: Number });
 const txt = (s: string | null | undefined): Cell => (s ? { value: s, type: String } : null);
@@ -47,10 +53,24 @@ const hoja = (sheet: string, encabezado: string[], filas: Row[], anchos: number[
   stickyRowsCount: 1,
 });
 
-export async function armarPlanilla(supabase: Cliente, comercio: { id: number; nombre: string }, mes: string) {
+// La planilla como archivo para bajar.
+export function respuestaPlanilla(archivo: Buffer, comercio: string, mes: string) {
+  const nombre = `VeciRed ${comercio} ${mes}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w -]/g, "").trim().replace(/\s+/g, "-");
+  return new Response(new Uint8Array(archivo), {
+    headers: {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": `attachment; filename="${nombre}.xlsx"`,
+      "Cache-Control": "private, no-store",
+    },
+  });
+}
+
+// sinClientes: la que baja el contador con su enlace no lleva los nombres de los
+// clientes ni las notas de su cuenta (en las facturas emitidas sí, porque hacen falta).
+export async function armarPlanilla(supabase: Cliente, comercio: { id: number; nombre: string }, mes: string, { sinClientes = false } = {}) {
   const { desde, hasta } = rangoMes(mes);
   const c = comercio.id;
-  const [ventas, reservas, compras, cuenta, caja, cierres, devoluciones] = await Promise.all([
+  const [ventas, reservas, compras, cuenta, caja, cierres, devoluciones, comprobantes, facturas, gastos, pagosProv, proveedores] = await Promise.all([
     todas((d, h) =>
       supabase
         .from("ventas")
@@ -114,7 +134,14 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
         .order("id")
         .range(d, h),
     ),
+    comprasDelMes(supabase, c, mes),
+    facturasDelMes(supabase, c, mes),
+    gastosDelMes(supabase, c, mes),
+    pagosDelMes(supabase, c, mes),
+    todas((d, h) => supabase.from("proveedores").select("id, nombre").eq("comercio_id", c).order("id").range(d, h)),
   ]);
+  const nombreProveedor = new Map(proveedores.map((p) => [p.id, p.nombre]));
+  const deCompras = sumarCompras(comprobantes);
 
   const validas = ventas.filter((v) => !v.anulada_en);
   const anuladas = ventas.filter((v) => v.anulada_en);
@@ -155,8 +182,15 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
     [titulo("Reservas de VeciRed retiradas"), titulo("Cantidad"), titulo("Total")],
     [txt("Retiradas en el mes"), num(reservas.length), plata(suma(reservas.map((r) => totalReserva(r) ?? 0)))],
     [],
+    [titulo("Facturas de ARCA hechas con VeciRed"), titulo("Cantidad"), titulo("Total")],
+    [txt("Emitidas en el mes (las notas de crédito restan)"), num(facturas.length), plata(sumarFacturas(facturas))],
+    [],
     [titulo("Compras y caja"), titulo("Cantidad"), titulo("Total")],
     [txt("Compras a proveedores"), num(compras.length), plata(suma(compras.map((x) => Number(x.total))))],
+    [txt("Comprobantes de compra con fecha del mes"), num(deCompras.cantidad), plata(deCompras.total)],
+    [txt("IVA de esos comprobantes"), null, plata(deCompras.iva)],
+    [txt("Pagos a proveedores"), num(pagosProv.length), plata(suma(pagosProv.map((x) => Number(x.monto))))],
+    [txt("Gastos del mes (no salieron de la caja)"), num(gastos.length), plata(suma(gastos.map((x) => Number(x.monto))))],
     [txt("Gastos pagados de la caja"), num(caja.filter((m) => m.tipo === "gasto").length), plata(porTipoCaja("gasto"))],
     [txt("Retiros de la caja"), num(caja.filter((m) => m.tipo === "retiro").length), plata(porTipoCaja("retiro"))],
     [txt("Ingresos a la caja"), num(caja.filter((m) => m.tipo === "ingreso").length), plata(porTipoCaja("ingreso"))],
@@ -164,11 +198,11 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
   ];
 
   const hojas: Sheet<never>[] = [
-    { sheet: "Resumen", data: resumen, columns: [{ width: 38 }, { width: 12 }, { width: 16 }] },
+    { sheet: "Resumen", data: resumen, columns: [{ width: 44 }, { width: 12 }, { width: 16 }] },
     hoja(
       "Ventas",
       ["N.º", "Fecha", "Medio de pago", "Cliente", "Total", "Estado"],
-      ventas.map((v) => [num(v.numero), fecha(v.creada_en), txt(nombrePago(v)), txt(v.cliente?.nombre), plata(v.total), txt(v.anulada_en ? "Anulada" : "Válida")]),
+      ventas.map((v) => [num(v.numero), fecha(v.creada_en), txt(nombrePago(v)), txt(sinClientes ? null : v.cliente?.nombre), plata(v.total), txt(v.anulada_en ? "Anulada" : "Válida")]),
       [8, 18, 16, 24, 14, 10],
     ),
     hoja(
@@ -239,16 +273,66 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
       [9, 18, 22, 18, 36, 10, 15, 14],
     ),
     hoja(
+      "Facturas de proveedores",
+      ["Compra", "Fecha", "Proveedor", "Razón social", "CUIT", "Comprobante", "Número", "Neto", "IVA", "Otros impuestos", "Descuento", "Total", "Forma de pago", "Vence"],
+      comprobantes.map((x) => [
+        num(x.id),
+        x.fecha ? dia(x.fecha) : dia(enAR(x.creada_en).toISOString()),
+        txt(x.proveedor?.nombre ?? "Sin proveedor"),
+        txt(x.proveedor?.razon_social),
+        txt(x.proveedor?.cuit),
+        txt(nombreComprobante(x.comprobante) ?? "Sin comprobante"),
+        txt(x.numero ?? x.remito),
+        plata(x.neto),
+        plata(x.iva),
+        plata(x.otros_impuestos),
+        plata(x.descuento),
+        plata(x.total_factura ?? x.total),
+        txt(nombrePagoCompra(x.pago)),
+        dia(x.vence_pago),
+      ]),
+      [9, 12, 24, 28, 16, 16, 18, 14, 14, 15, 12, 14, 16, 12],
+    ),
+    hoja(
+      "Facturas emitidas",
+      ["Fecha", "Tipo", "Número", "Cliente", "Documento", "Total", "CAE", "Vence el CAE"],
+      facturas.map((f) => [
+        dia(f.fecha),
+        txt(NOMBRE_TIPO[f.tipo] ?? `Tipo ${f.tipo}`),
+        txt(f.numero == null ? null : numeroFactura(f.punto_venta, f.numero)),
+        txt(f.receptor_nombre ?? "Consumidor final"),
+        txt(f.doc_nro === "0" ? null : f.doc_nro),
+        plata(f.total),
+        txt(f.cae),
+        dia(f.cae_vence),
+      ]),
+      [12, 20, 18, 28, 16, 14, 18, 12],
+    ),
+    hoja("Gastos del mes", ["Gasto", "Monto"], gastos.map((g) => [txt(g.concepto), plata(g.monto)]), [36, 14]),
+    hoja(
+      "Pagos a proveedores",
+      ["Fecha", "Proveedor", "Medio de pago", "Monto", "Salió de la caja", "Nota"],
+      pagosProv.map((p) => [
+        fecha(p.creado_en),
+        txt(p.proveedor_id == null ? "Sin proveedor" : (nombreProveedor.get(p.proveedor_id) ?? "Proveedor")),
+        txt(p.medio_pago === "cheque" ? "Cheque" : nombreMedio(p.medio_pago ?? "otro")),
+        plata(p.monto),
+        txt(p.caja_id ? "Sí" : "No"),
+        txt(p.nota),
+      ]),
+      [18, 26, 16, 14, 15, 30],
+    ),
+    hoja(
       "Cuenta corriente",
       ["Fecha", "Cliente", "Movimiento", "Medio de pago", "Monto", "Venta N.º", "Nota"],
       cuenta.map((m) => [
         fecha(m.creado_en),
-        txt(m.cliente?.nombre),
+        txt(sinClientes ? null : m.cliente?.nombre),
         txt(m.tipo === "pago" ? "Pagó" : m.tipo === "anulacion" ? "Venta anulada" : m.tipo === "devolucion" ? "Devolución" : "Compra a cuenta corriente"),
         txt(m.medio_pago ? nombreMedio(m.medio_pago) : null),
         plata(m.monto),
         num(m.venta_id ? (numeroVenta.get(m.venta_id) ?? null) : null),
-        txt(m.nota),
+        txt(sinClientes ? null : m.nota),
       ]),
       [18, 24, 14, 16, 14, 10, 30],
     ),

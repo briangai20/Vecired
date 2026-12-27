@@ -6,12 +6,14 @@ import { devolverParte } from "@/lib/mercadopago/cobros";
 import { plataExacta } from "@/lib/formato";
 import { accesoPanel, puede, usa } from "@/lib/panel/acceso";
 import { mensajeCodigo } from "@/lib/panel/codigos";
+import { claveNueva, huella } from "@/lib/panel/contador-acceso";
 import { limpiarFactura, type DatosFactura } from "@/lib/panel/factura";
 import { correrMes, esMes } from "@/lib/panel/ganancia-mes";
 import type { Medio, Momento, RolTarea } from "@/lib/panel/gestion";
 import { DIAS_PEDIDO } from "@/lib/panel/pedidos";
 import { limpiarCantidad, redondear3, sumarCantidades } from "@/lib/panel/peso";
 import type { Permiso } from "@/lib/panel/secciones";
+import { SITIO } from "@/lib/sitio";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { todas } from "@/lib/supabase/todas";
 import type { TablesInsert } from "@/lib/supabase/tipos";
@@ -158,6 +160,29 @@ export async function guardarFactura(compra: number, remito: string, factura: Pa
   if (error) return { error: motivo(error, "guardar la factura") };
   refresh();
   return { ok: "Factura guardada." };
+}
+
+// ---------------------------------------------------------------------
+// Acceso del contador a su carpeta (supabase/84_carpeta_del_contador.sql)
+// ---------------------------------------------------------------------
+
+// Devuelve el enlace una sola vez: en la base queda solo su huella.
+export async function darAccesoContador(nombre: string): Promise<Resultado & { enlace?: string }> {
+  const { a, supabase } = await con("plan");
+  const clave = claveNueva();
+  const { error } = await supabase.rpc("dar_acceso_contador", { p_comercio: a.comercio.id, p_nombre: String(nombre ?? "").slice(0, 60), p_hash: huella(clave) });
+  if (error) return { error: motivo(error, "crear el enlace") };
+  refresh();
+  return { enlace: `${process.env.NODE_ENV === "production" ? SITIO : "http://localhost:3000"}/contador/${clave}` };
+}
+
+export async function sacarAccesoContador(id: number): Promise<Resultado> {
+  const { supabase } = await con("plan");
+  if (!esId(id)) return { error: "No encontramos ese acceso." };
+  const { error } = await supabase.rpc("sacar_acceso_contador", { p_id: id });
+  if (error) return { error: motivo(error, "sacar el acceso") };
+  refresh();
+  return { ok: "Acceso sacado." };
 }
 
 // ---------------------------------------------------------------------

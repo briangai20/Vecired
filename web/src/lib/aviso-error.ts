@@ -18,6 +18,9 @@ const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 // Nunca mandar claves por mail, aunque vengan dentro del mensaje de error.
 const sinClaves = (t: string) => t.replace(/(sb_secret_|sb_publishable_|re_|eyJ)[A-Za-z0-9._-]{8,}/g, "[clave oculta]");
 
+// Ni el enlace del contador, que es la llave de su carpeta.
+const sinEnlaces = (t: string) => t.replace(/(\/contador\/)[\w-]{20,}/g, "$1[oculto]");
+
 export type DatosError = {
   donde: "servidor" | "navegador";
   mensaje: string;
@@ -32,6 +35,7 @@ export async function avisarError(e: DatosError) {
   const clave = process.env.RESEND_API_KEY;
   if (!clave) return;
 
+  e = { ...e, mensaje: sinEnlaces(e.mensaje ?? ""), pagina: e.pagina && sinEnlaces(e.pagina), detalle: e.detalle && sinEnlaces(e.detalle) };
   const mensaje = sinClaves(e.mensaje || "Error sin mensaje").slice(0, 500);
   const firma = `${e.donde}|${e.pagina ?? ""}|${mensaje.slice(0, 160)}`;
   const ahora = Date.now();

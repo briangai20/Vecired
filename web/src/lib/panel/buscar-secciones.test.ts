@@ -20,6 +20,7 @@ describe("buscar secciones del panel", () => {
     expect(busca("cuánto debo")[0]).toBe("deudas");
     expect(busca("alquiler")).toEqual(["ganancia_mes"]);
     expect(busca("cuánto gané")[0]).toBe("ganancia_mes");
+    expect(busca("contador")[0]).toBe("contador");
     expect(busca("afip")).toEqual(["facturas"]);
     expect(busca("horarios")).toEqual(["comercio"]);
   });
