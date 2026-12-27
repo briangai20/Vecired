@@ -67,6 +67,7 @@ export const SECCIONES: Seccion[] = [
   { id: "deudas", nombre: "Cuánto les debo a mis proveedores", corto: "Deudas", icono: "plata", grupo: "Mercadería", href: "/panel/compras/deudas", dentroDe: "compras", permiso: "productos", funcion: "gestion", estado: "nuevo" },
   { id: "estadisticas", nombre: "Estadísticas", icono: "grafico", grupo: "Números", href: "/panel/estadisticas", permiso: "numeros", estado: "nuevo" },
   { id: "ganancia", nombre: "Ganancia por producto", corto: "Ganancia", icono: "grafico", grupo: "Números", href: "/panel/ganancia", permiso: "numeros", funcion: "stock", estado: "nuevo" },
+  { id: "ganancia_mes", nombre: "Cuánto gané este mes", corto: "Ganancia del mes", icono: "plata", grupo: "Números", href: "/panel/ganancia/mes", dentroDe: "ganancia", permiso: "numeros", funcion: "reportes", estado: "nuevo" },
   { id: "caja", nombre: "Ventas y caja", corto: "Caja", icono: "plata", grupo: "Números", href: "/panel/caja", permiso: "numeros", funcion: "reportes", estado: "nuevo" },
   { id: "facturas", nombre: "Facturas de ARCA", corto: "Facturas", icono: "plata", grupo: "Cuenta", href: "/panel/facturas", permiso: "vender", estado: "nuevo" },
   { id: "cobros", nombre: "Cobros con Mercado Pago", corto: "Mercado Pago", icono: "plata", grupo: "Cuenta", href: "/panel/mercadopago", permiso: "vender", estado: "nuevo" },
@@ -80,7 +81,7 @@ export const SECCIONES: Seccion[] = [
 ];
 
 // La sección del menú y las que van adentro, en el orden en que se muestran.
-const ORDEN_PARTES = ["productos", "conteo", "perdidas", "historial", "promos", "ofertas", "compras", "deudas"];
+const ORDEN_PARTES = ["productos", "conteo", "perdidas", "historial", "promos", "ofertas", "compras", "deudas", "ganancia", "ganancia_mes"];
 export function seccionConPartes(id: string) {
   const madre = SECCIONES.find((s) => s.id === id)?.dentroDe ?? id;
   return SECCIONES.filter((s) => s.id === madre || s.dentroDe === madre).sort((a, b) => ORDEN_PARTES.indexOf(a.id) - ORDEN_PARTES.indexOf(b.id));

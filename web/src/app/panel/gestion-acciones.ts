@@ -7,6 +7,7 @@ import { plataExacta } from "@/lib/formato";
 import { accesoPanel, puede, usa } from "@/lib/panel/acceso";
 import { mensajeCodigo } from "@/lib/panel/codigos";
 import { limpiarFactura, type DatosFactura } from "@/lib/panel/factura";
+import { correrMes, esMes } from "@/lib/panel/ganancia-mes";
 import type { Medio, Momento, RolTarea } from "@/lib/panel/gestion";
 import { DIAS_PEDIDO } from "@/lib/panel/pedidos";
 import { limpiarCantidad, redondear3, sumarCantidades } from "@/lib/panel/peso";
@@ -157,6 +158,69 @@ export async function guardarFactura(compra: number, remito: string, factura: Pa
   if (error) return { error: motivo(error, "guardar la factura") };
   refresh();
   return { ok: "Factura guardada." };
+}
+
+// ---------------------------------------------------------------------
+// Cuánto gané este mes (supabase/83_cuanto_gane.sql)
+// ---------------------------------------------------------------------
+
+const montoOk = (n: number) => Number.isFinite(n) && n > 0 && n < 1e10;
+
+export async function sumarGastoMes(d: { mes: string; concepto: string; monto: number }): Promise<Resultado> {
+  const { a, supabase } = await con("numeros");
+  const concepto = String(d.concepto ?? "").trim().slice(0, 60);
+  if (!esMes(d.mes)) return { error: "Ese mes no es válido." };
+  if (!concepto) return { error: "Poné qué gasto fue." };
+  if (!montoOk(d.monto)) return { error: "Poné cuánto fue." };
+  const { error } = await supabase.from("gastos_mes").insert({ comercio_id: a.comercio.id, mes: `${d.mes}-01`, concepto, monto: d.monto, autor_id: a.usuario.id });
+  if (error) return { error: motivo(error, "anotar el gasto") };
+  refresh();
+  return { ok: "Gasto anotado." };
+}
+
+export async function cambiarGastoMes(id: number, monto: number): Promise<Resultado> {
+  const { a, supabase } = await con("numeros");
+  if (!esId(id) || !montoOk(monto)) return { error: "Poné cuánto fue." };
+  const { error } = await supabase.from("gastos_mes").update({ monto }).eq("id", id).eq("comercio_id", a.comercio.id);
+  if (error) return { error: motivo(error, "cambiar el gasto") };
+  refresh();
+  return { ok: "Gasto cambiado." };
+}
+
+export async function borrarGastoMes(id: number): Promise<Resultado> {
+  const { a, supabase } = await con("numeros");
+  if (!esId(id)) return { error: "No encontramos ese gasto." };
+  const { error } = await supabase.from("gastos_mes").delete().eq("id", id).eq("comercio_id", a.comercio.id);
+  if (error) return { error: motivo(error, "borrar el gasto") };
+  refresh();
+  return { ok: "Gasto borrado." };
+}
+
+// Los del mes anterior que todavía no están en este, con el mismo monto.
+export async function copiarGastosMes(mes: string): Promise<Resultado> {
+  const { a, supabase } = await con("numeros");
+  if (!esMes(mes)) return { error: "Ese mes no es válido." };
+  const antes = `${correrMes(mes, -1)}-01`;
+  const { data, error } = await supabase.from("gastos_mes").select("mes, concepto, monto").eq("comercio_id", a.comercio.id).in("mes", [antes, `${mes}-01`]).order("id");
+  if (error) return { error: motivo(error, "copiar los gastos") };
+  const ya = new Set(data.filter((g) => g.mes !== antes).map((g) => g.concepto.trim().toLowerCase()));
+  const nuevos = data.filter((g) => g.mes === antes && !ya.has(g.concepto.trim().toLowerCase()));
+  if (!nuevos.length) return { error: "Ya están todos los del mes anterior." };
+  const { error: e2 } = await supabase.from("gastos_mes").insert(nuevos.map((g) => ({ comercio_id: a.comercio.id, mes: `${mes}-01`, concepto: g.concepto, monto: Number(g.monto), autor_id: a.usuario.id })));
+  if (e2) return { error: motivo(e2, "copiar los gastos") };
+  refresh();
+  return { ok: "Gastos copiados." };
+}
+
+// Un gasto de la caja que fue para comprar mercadería no se resta de la ganancia.
+export async function marcarMercaderia(ids: number[], es: boolean): Promise<Resultado> {
+  const { a, supabase } = await con("numeros");
+  const validos = ids.filter(esId).slice(0, 500);
+  if (!validos.length) return { error: "No encontramos ese gasto." };
+  const { error } = await supabase.from("caja_movimientos").update({ es_mercaderia: es === true }).in("id", validos).eq("comercio_id", a.comercio.id).eq("tipo", "gasto");
+  if (error) return { error: motivo(error, "cambiar el gasto") };
+  refresh();
+  return { ok: "Listo." };
 }
 
 // ---------------------------------------------------------------------

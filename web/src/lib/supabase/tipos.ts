@@ -426,9 +426,15 @@ export type Database = {
         Relationships: [{ foreignKeyName: "cuenta_movimientos_cliente_id_fkey"; columns: ["cliente_id"]; isOneToOne: false; referencedRelation: "clientes"; referencedColumns: ["id"] }]
       }
       caja_movimientos: {
-        Row: { id: number; comercio_id: number; tipo: "gasto" | "retiro" | "ingreso" | "absorbido"; monto: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro"; concepto: string; autor_id: string | null; creado_en: string }
+        Row: { id: number; comercio_id: number; tipo: "gasto" | "retiro" | "ingreso" | "absorbido"; monto: number; medio_pago: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro"; concepto: string; autor_id: string | null; creado_en: string; es_mercaderia: boolean }
         Insert: { comercio_id: number; tipo: "gasto" | "retiro" | "ingreso" | "absorbido"; monto: number; medio_pago?: "efectivo" | "transferencia" | "debito" | "credito" | "qr" | "otro"; concepto: string; autor_id?: string }
-        Update: never
+        Update: { es_mercaderia?: boolean }
+        Relationships: []
+      }
+      gastos_mes: {
+        Row: { id: number; comercio_id: number; mes: string; concepto: string; monto: number; autor_id: string | null; creado_en: string }
+        Insert: { comercio_id: number; mes: string; concepto: string; monto: number; autor_id: string }
+        Update: { concepto?: string; monto?: number }
         Relationships: []
       }
       proveedor_cuenta: {
@@ -1188,6 +1194,7 @@ export type Database = {
       cobrar_cliente: { Args: { p_cliente: number; p_monto: number; p_medio: string; p_nota?: string | null }; Returns: undefined }
       // Consultas rápidas del panel (supabase/33_consultas_rapidas.sql).
       cuantos_reponer: { Args: { p_comercio: number }; Returns: number }
+      costos_al: { Args: { p_comercio: number; p_hasta: string }; Returns: { producto_id: number; costo_unitario: number }[] }
       ultimos_costos: { Args: { p_comercio: number }; Returns: { producto_id: number; costo_unitario: number }[] }
       resumen_ventas: { Args: { p_comercio: number; p_desde: string; p_hasta?: string }; Returns: Json }
       deudores_comercio: { Args: { p_comercio: number }; Returns: { cliente_id: number; saldo: number; desde: string | null }[] }

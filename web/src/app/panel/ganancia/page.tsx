@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bloqueado, Encabezado } from "@/components/panel/partes";
+import { PartesSeccion } from "@/components/panel/partes-seccion";
 import { plata } from "@/lib/formato";
 import { accesoPanel, estadoSeccion, usa } from "@/lib/panel/acceso";
 import { reservasRetiradas, resumenVentas, ultimosCostos } from "@/lib/panel/consultas";
@@ -73,6 +74,7 @@ export default async function PaginaGanancia({ searchParams }: { searchParams: P
   return (
     <>
       <Encabezado titulo="Ganancia por producto" detalle="Cuánto te deja cada producto, cuáles hacen la mayor parte de la venta y cuánta plata tenés en mercadería." />
+      <PartesSeccion acceso={a} actual="ganancia" />
 
       <div className="mb-4 flex flex-wrap gap-1.5 text-xs" role="group" aria-label="Período">
         {LAPSOS.map((d) => (

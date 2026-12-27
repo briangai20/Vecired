@@ -29,6 +29,7 @@ const PALABRAS: Record<string, string> = {
   deudas: "deuda debo pagar pagos cuenta corriente cheque vence factura",
   estadisticas: "ventas gráficos números visitas",
   ganancia: "margen costo rentabilidad",
+  ganancia_mes: "gastos alquiler sueldos luz impuestos resultado balance mensual perdí",
   caja: "cierre arqueo turno gastos retiros excel planilla efectivo",
   facturas: "afip arca facturar monotributo",
   cobros: "mercado pago qr tarjeta",

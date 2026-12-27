@@ -12,6 +12,7 @@ describe("secciones que van dentro de otra", () => {
     for (const id of ["productos", "historial"]) expect(seccionConPartes(id).map((s) => s.id)).toEqual(["productos", "conteo", "perdidas", "historial"]);
     for (const id of ["promos", "ofertas"]) expect(seccionConPartes(id).map((s) => s.id)).toEqual(["promos", "ofertas"]);
     expect(seccionConPartes("deudas").map((s) => s.id)).toEqual(["compras", "deudas"]);
+    expect(seccionConPartes("ganancia").map((s) => s.id)).toEqual(["ganancia", "ganancia_mes"]);
   });
   it("no salen en el menú, que marca la sección que las contiene", async () => {
     const { MenuPanel } = await import("@/components/panel/menu-panel");

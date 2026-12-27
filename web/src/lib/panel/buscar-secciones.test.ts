@@ -18,6 +18,8 @@ describe("buscar secciones del panel", () => {
     expect(busca("empleados")).toEqual(["equipo"]);
     expect(busca("inventario")).toEqual(["conteo"]);
     expect(busca("cuánto debo")[0]).toBe("deudas");
+    expect(busca("alquiler")).toEqual(["ganancia_mes"]);
+    expect(busca("cuánto gané")[0]).toBe("ganancia_mes");
     expect(busca("afip")).toEqual(["facturas"]);
     expect(busca("horarios")).toEqual(["comercio"]);
   });
