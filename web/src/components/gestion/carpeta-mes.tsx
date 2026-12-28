@@ -34,7 +34,7 @@ export function CarpetaDelMes({ c, mes, actual, alta, ruta, planilla }: { c: Car
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Dato titulo="Vendido en el local" valor={plata(c.ventas.total)} detalle={`${cuantas(c.ventas.cantidad, "venta", "ventas")}, sin las anuladas ni lo devuelto`} />
         <Dato titulo="Reservas de VeciRed retiradas" valor={plata(c.reservas.total)} detalle={cuantas(c.reservas.cantidad, "retirada", "retiradas")} />
-        <Dato titulo="Facturado en ARCA desde VeciRed" valor={plata(c.facturas.total)} detalle={c.facturas.cantidad ? cuantas(c.facturas.cantidad, "comprobante", "comprobantes") : "Sin facturas emitidas desde VeciRed"} />
+        <Dato titulo="Facturado en ARCA desde VeciRed" valor={plata(c.facturas.total)} detalle={c.facturas.cantidad ? `${cuantas(c.facturas.cantidad, "comprobante", "comprobantes")}${c.facturas.iva ? ` · IVA ${plata(c.facturas.iva)}` : ""}` : "Sin facturas emitidas desde VeciRed"} />
         <Dato
           titulo="Compras a proveedores"
           valor={plata(c.compras.total)}

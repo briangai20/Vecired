@@ -295,18 +295,21 @@ export async function armarPlanilla(supabase: Cliente, comercio: { id: number; n
     ),
     hoja(
       "Facturas emitidas",
-      ["Fecha", "Tipo", "Número", "Cliente", "Documento", "Total", "CAE", "Vence el CAE"],
+      ["Fecha", "Tipo", "Número", "Cliente", "Documento", "Neto", "IVA", "Exento", "Total", "CAE", "Vence el CAE"],
       facturas.map((f) => [
         dia(f.fecha),
         txt(NOMBRE_TIPO[f.tipo] ?? `Tipo ${f.tipo}`),
         txt(f.numero == null ? null : numeroFactura(f.punto_venta, f.numero)),
         txt(f.receptor_nombre ?? "Consumidor final"),
         txt(f.doc_nro === "0" ? null : f.doc_nro),
+        plata(f.neto),
+        plata(f.iva),
+        plata(f.exento),
         plata(f.total),
         txt(f.cae),
         dia(f.cae_vence),
       ]),
-      [12, 20, 18, 28, 16, 14, 18, 12],
+      [12, 20, 18, 28, 16, 14, 14, 14, 14, 18, 12],
     ),
     hoja("Gastos del mes", ["Gasto", "Monto"], gastos.map((g) => [txt(g.concepto), plata(g.monto)]), [36, 14]),
     hoja(

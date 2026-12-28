@@ -3,6 +3,7 @@
 import { useConCodigo } from "@/components/panel/codigo";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { ConVoz } from "@/components/con-voz";
+import { ALICUOTAS, LISTA_ALICUOTAS, type Alicuota } from "@/lib/arca/iva";
 import { buscarCorrigiendo } from "@/lib/busqueda";
 import { VER_PRODUCTO } from "./aviso-repetido";
 import { cambiarEnBloque, guardarVarios, type AccionLote } from "./acciones";
@@ -13,6 +14,7 @@ const ACCIONES: { valor: AccionLote; texto: string; numero?: string }[] = [
   { valor: "precio", texto: "Precio en %", numero: "% (ej.: 10 o -5)" },
   { valor: "margen", texto: "Precio = costo + margen", numero: "% de ganancia sobre el costo (ej.: 40)" },
   { valor: "minimo", texto: "Stock mínimo (para avisar)", numero: "Mínimo" },
+  { valor: "iva", texto: "IVA (para las facturas)" },
   { valor: "pausar", texto: "Pausar (ocultar)" },
   { valor: "activar", texto: "Activar (mostrar)" },
 ];
@@ -34,12 +36,13 @@ const SIN_FILTROS: Filtros = { marca: "", grupo: "", estado: "", stock: "", sinF
 // - "Guardar todo" guarda juntos todos los productos que se modificaron.
 export type ItemStock = { id: number; texto: string; marca: string; grupo: string; activo: "1" | "0"; stock: string; foto: "1" | "0" };
 
-export function HerramientasProductos({ items, children }: { items: ItemStock[]; children: ReactNode }) {
+export function HerramientasProductos({ items, iva, children }: { items: ItemStock[]; iva?: Alicuota; children: ReactNode }) {
   const lista = useRef<HTMLDivElement>(null);
   const [tildados, setTildados] = useState(0);
   const [cambiados, setCambiados] = useState(0);
   const [accion, setAccion] = useState<AccionLote>("sumar");
   const [valor, setValor] = useState("");
+  const [ivaNuevo, setIvaNuevo] = useState("");
   const [aviso, setAviso] = useState<{ texto: string; error?: boolean } | null>(null);
   const [trabajando, empezar] = useTransition();
   const conCodigo = useConCodigo();
@@ -120,7 +123,7 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
       // De a tandas: con muchos tildados, un solo pedido tardaría demasiado.
       const r = { cambiados: 0, salteados: 0 };
       for (let i = 0; i < ids.length; i += TANDA) {
-        const parte = await conCodigo(() => cambiarEnBloque(ids.slice(i, i + TANDA), accion, numero));
+        const parte = await conCodigo(() => cambiarEnBloque(ids.slice(i, i + TANDA), accion, numero, ivaNuevo));
         if (parte.error) {
           // Quedan tildados solo los que faltan, para no cambiar dos veces los mismos.
           const hechos = new Set(ids.slice(0, i));
@@ -308,7 +311,7 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
             aria-label="Qué cambiar"
             className="campo min-w-0 basis-full py-2 sm:flex-1 sm:basis-auto"
           >
-            {ACCIONES.map((a) => (
+            {ACCIONES.filter((a) => a.valor !== "iva" || iva).map((a) => (
               <option key={a.valor} value={a.valor}>
                 {a.texto}
               </option>
@@ -323,6 +326,16 @@ export function HerramientasProductos({ items, children }: { items: ItemStock[];
               placeholder={PISTA[accion] ?? "Nº"}
               className="campo w-24 min-w-0 flex-1 py-2 sm:flex-none"
             />
+          ) : null}
+          {accion === "iva" && iva ? (
+            <select value={ivaNuevo} onChange={(e) => setIvaNuevo(e.target.value)} aria-label="Qué IVA llevan" className="campo min-w-0 flex-1 py-2 sm:w-52 sm:flex-none">
+              <option value="">El de siempre ({ALICUOTAS[iva].t})</option>
+              {LISTA_ALICUOTAS.map((x) => (
+                <option key={x} value={x}>
+                  {ALICUOTAS[x].t}
+                </option>
+              ))}
+            </select>
           ) : null}
           <button type="button" onClick={aplicar} disabled={trabajando || !tildados} className="boton ml-auto shrink-0 rounded-xl px-4 py-2.5 text-xs font-semibold">
             {trabajando && tildados ? "…" : tildados ? `Aplicar a ${tildados}` : "Aplicar"}

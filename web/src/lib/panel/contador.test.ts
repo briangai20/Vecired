@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mesDeCarpeta, sumarCompras, sumarFacturas } from "./contador";
+import { mesDeCarpeta, sumarCompras, sumarFacturas, sumarIVA } from "./contador";
 
 describe("carpeta del contador", () => {
   it("abre el mes que terminó, o el actual si el comercio es nuevo", () => {
@@ -12,6 +12,10 @@ describe("carpeta del contador", () => {
   });
   it("las notas de crédito restan de lo facturado", () => {
     expect(sumarFacturas([{ tipo: 11, total: 1000.5 }, { tipo: 12, total: 100 }, { tipo: 13, total: 300 }])).toBe(800.5);
+  });
+  it("cuenta A, B y C, y el IVA solo de las que lo discriminan", () => {
+    expect(sumarFacturas([{ tipo: 1, total: 1210 }, { tipo: 3, total: 121 }, { tipo: 8, total: 100 }])).toBe(989);
+    expect(sumarIVA([{ tipo: 1, iva: 210 }, { tipo: 3, iva: 21 }, { tipo: 11, iva: null }])).toBe(189);
   });
   it("suma las compras por el total de la factura y cuenta las que no tienen", () => {
     expect(

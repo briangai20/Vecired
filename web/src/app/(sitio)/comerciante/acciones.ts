@@ -22,6 +22,7 @@ import { limpiarFrases } from "@/lib/respuestas-rapidas";
 import { MAX_HISTORIAL, type ReservaVieja } from "@/lib/panel/historial-reservas";
 import { mensajeCodigo } from "@/lib/panel/codigos";
 import { usaFuncion } from "@/lib/panel/modulos";
+import { esAlicuota } from "@/lib/arca/iva";
 import { ajustar, limpiarCantidad, redondear3, unidadDe, vaSuelto } from "@/lib/panel/peso";
 import { guardarLocal } from "@/app/panel/sucursales/acciones";
 import { COOKIE_LOCAL } from "@/lib/panel/acceso";
@@ -274,6 +275,8 @@ function leerProducto(d: FormData) {
     color: opcional(d, "color")?.slice(0, 40) ?? null,
     // Si el formulario no trae el campo (p. ej. una versión vieja de la página), no se toca.
     ...(d.has("ubicacion") ? { ubicacion: opcional(d, "ubicacion")?.replace(/\s+/g, " ").slice(0, 60) ?? null } : {}),
+    // Vacío: el IVA de siempre del comercio.
+    ...(d.has("iva") ? { iva: esAlicuota(texto(d, "iva")) ? texto(d, "iva") : null } : {}),
     grupo: opcional(d, "grupo"),
     descripcion: opcional(d, "descripcion"),
     codigo: opcional(d, "codigo"),
@@ -333,11 +336,11 @@ export async function guardarVarios(formularios: [string, string][][]): Promise<
   return { guardados, errores };
 }
 
-export type AccionLote = "sumar" | "fijar" | "precio" | "margen" | "minimo" | "pausar" | "activar";
+export type AccionLote = "sumar" | "fijar" | "precio" | "margen" | "minimo" | "iva" | "pausar" | "activar";
 
 // Cambios en bloque sobre los productos tildados: sumar o restar stock,
 // fijar el stock, cambiar el precio en % (redondeado al peso), pausar o activar.
-export async function cambiarEnBloque(ids: number[], accion: AccionLote, valor: number): Promise<{ cambiados: number; salteados: number; error?: string }> {
+export async function cambiarEnBloque(ids: number[], accion: AccionLote, valor: number, iva = ""): Promise<{ cambiados: number; salteados: number; error?: string }> {
   const supabase = await comerciante();
   const lista = [...new Set(ids.filter((n) => Number.isInteger(n) && n > 0))].slice(0, 1000);
   if (!lista.length) return { cambiados: 0, salteados: 0, error: "Tildá al menos un producto." };
@@ -364,6 +367,7 @@ export async function cambiarEnBloque(ids: number[], accion: AccionLote, valor: 
     else if (accion === "sumar") cambios = { modo: "exacto", stock: Math.max(0, ajustar((p.modo === "exacto" ? (p.stock ?? 0) : 0) + ajustar(valor, p.unidad), p.unidad)), semaforo: null };
     else if (accion === "precio") cambios = p.precio == null ? null : { precio: Math.max(0, Math.round(p.precio * (1 + valor / 100))) };
     else if (accion === "margen") cambios = costo.has(p.id) ? { precio: Math.round(costo.get(p.id)! * (1 + valor / 100)) } : null;
+    else if (accion === "iva") cambios = { iva: esAlicuota(iva) ? iva : null };
     else if (accion === "minimo") cambios = { stock_minimo: Math.max(0, Math.min(99999, ajustar(valor, p.unidad))) };
     if (!cambios) {
       salteados++;

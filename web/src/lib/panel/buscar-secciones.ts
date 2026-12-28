@@ -32,7 +32,7 @@ const PALABRAS: Record<string, string> = {
   ganancia_mes: "gastos alquiler sueldos luz impuestos resultado balance mensual perdí",
   caja: "cierre arqueo turno gastos retiros excel planilla efectivo",
   contador: "contadora estudio excel planilla iva impuestos bajar",
-  facturas: "afip arca facturar monotributo",
+  facturas: "afip arca facturar monotributo responsable inscripto iva factura a b c nota de credito",
   cobros: "mercado pago qr tarjeta",
   impresora: "ticket cajón imprimir",
   sucursales: "locales",

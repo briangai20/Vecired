@@ -1,13 +1,16 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
+import { ALICUOTAS, LISTA_ALICUOTAS } from "@/lib/arca/iva";
+import type { CondicionEmisor } from "@/lib/arca/tipos";
 import { guardarDatosARCA, probarARCA, type EstadoDatos } from "./acciones";
 
 type Datos = {
   cuit: string;
   razon_social: string;
   domicilio: string;
-  condicion: "monotributo" | "exento";
+  condicion: CondicionEmisor;
+  iva_defecto: string;
   punto_venta: number;
   inicio_actividades: string | null;
   ingresos_brutos: string | null;
@@ -17,6 +20,8 @@ type Datos = {
 // si cambió el CUIT o el punto de venta, se prueba sola la conexión con ARCA.
 export function FormDatosARCA({ datos, sugeridos, puedeEditar }: { datos: Datos; sugeridos: { razon: string; domicilio: string; cuit: string }; puedeEditar: boolean }) {
   const [estado, accion, guardando] = useActionState<EstadoDatos, FormData>(guardarDatosARCA, {});
+  const [condicion, setCondicion] = useState<CondicionEmisor>(datos?.condicion ?? "monotributo");
+  const inscripto = condicion === "responsable_inscripto";
   const c = estado.campos ?? {};
   const error = (k: string) => (c[k] ? <span className="mt-1 block text-xs text-[#b42318]">{c[k]}</span> : null);
   return (
@@ -39,10 +44,12 @@ export function FormDatosARCA({ datos, sugeridos, puedeEditar }: { datos: Datos;
         </label>
         <label className="text-sm font-semibold">
           Condición frente al IVA
-          <select name="condicion" defaultValue={datos?.condicion ?? "monotributo"} className="campo mt-1 py-1.5">
+          <select name="condicion" value={condicion} onChange={(e) => setCondicion(e.target.value as CondicionEmisor)} className="campo mt-1 py-1.5">
             <option value="monotributo">Monotributista</option>
+            <option value="responsable_inscripto">Responsable inscripto</option>
             <option value="exento">IVA exento</option>
           </select>
+          <span className="mt-1 block text-xs font-normal text-marino/70">{inscripto ? "Vas a hacer Factura A a empresas y monotributistas, y Factura B a los demás." : "Vas a hacer Factura C a todos."}</span>
         </label>
         <label className="text-sm font-semibold">
           Punto de venta (el que creaste para VeciRed)
@@ -50,14 +57,28 @@ export function FormDatosARCA({ datos, sugeridos, puedeEditar }: { datos: Datos;
           {error("punto_venta")}
         </label>
         <label className="text-sm font-semibold">
-          Inicio de actividades <span className="font-normal text-marino/60">(opcional)</span>
-          <input name="inicio_actividades" type="date" defaultValue={datos?.inicio_actividades ?? ""} className="campo mt-1 py-1.5" />
+          Inicio de actividades {inscripto ? null : <span className="font-normal text-marino/60">(opcional)</span>}
+          <input name="inicio_actividades" type="date" required={inscripto} defaultValue={datos?.inicio_actividades ?? ""} className="campo mt-1 py-1.5" />
           {error("inicio_actividades")}
         </label>
         <label className="text-sm font-semibold">
-          Ingresos brutos <span className="font-normal text-marino/60">(opcional)</span>
-          <input name="ingresos_brutos" maxLength={30} defaultValue={datos?.ingresos_brutos ?? ""} placeholder="N.º o “Exento”" className="campo mt-1 py-1.5" />
+          Ingresos brutos {inscripto ? null : <span className="font-normal text-marino/60">(opcional)</span>}
+          <input name="ingresos_brutos" required={inscripto} maxLength={30} defaultValue={datos?.ingresos_brutos ?? ""} placeholder="N.º o “Exento”" className="campo mt-1 py-1.5" />
+          {error("ingresos_brutos")}
         </label>
+        {inscripto ? (
+          <label className="text-sm font-semibold sm:col-span-2">
+            IVA de la mayoría de tus productos
+            <select name="iva_defecto" defaultValue={datos?.iva_defecto ?? "21"} className="campo mt-1 py-1.5">
+              {LISTA_ALICUOTAS.map((x) => (
+                <option key={x} value={x}>
+                  {ALICUOTAS[x].t}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-xs font-normal text-marino/70">Tus precios son finales, con el IVA adentro: la factura lo separa sola. A los productos con otro IVA se lo cambiás en Productos y stock, de a uno o varios juntos. Si dudás de cuál lleva alguno, preguntale a tu contador.</span>
+          </label>
+        ) : null}
       </fieldset>
       {puedeEditar ? (
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">

@@ -5,6 +5,7 @@ import { diasParaVencer } from "@/lib/panel/revisar-stock";
 import { connection } from "next/server";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { paginado } from "@/lib/supabase/todas";
+import { esAlicuota } from "@/lib/arca/iva";
 import type { Tabla } from "@/lib/supabase/tipos";
 import { AlDuplicar } from "./al-duplicar";
 import { FotosEnLote } from "./fotos-en-lote";
@@ -15,7 +16,7 @@ import { ProductoFila, type InicialProducto } from "./producto-fila";
 // Todo lo que se puede editar de un producto: si algo cambia, su formulario se
 // vuelve a armar con los valores nuevos.
 const claveProducto = (p: Tabla<"productos">) =>
-  [p.id, p.actualizado_en, p.nombre, p.precio, p.stock, p.unidad, p.modo, p.semaforo, p.activo, p.marca, p.medida, p.material, p.color, p.grupo, p.codigo, p.descripcion, p.foto_url, (p.fotos ?? []).length].join("|");
+  [p.id, p.actualizado_en, p.nombre, p.precio, p.stock, p.unidad, p.modo, p.semaforo, p.activo, p.marca, p.medida, p.material, p.color, p.grupo, p.codigo, p.descripcion, p.iva, p.foto_url, (p.fotos ?? []).length].join("|");
 
 // Productos y stock del comercio: cargar (a mano, Excel o fotos) y control de
 // stock. El historial es otra parte de la sección (/panel/historial).
@@ -43,10 +44,13 @@ export async function SeccionProductos({
   await connection(); // usa la hora actual: siempre en el momento del pedido
   const supabase = await supabaseServidor();
   const ahora = new Date();
-  const [{ data: productos }, esperas] = await Promise.all([
+  const [{ data: productos }, esperas, { data: fiscal }] = await Promise.all([
     paginado((d, h) => supabase.from("productos").select("*").eq("comercio_id", comercio.id).order("nombre").order("id").range(d, h)),
     conEspera ? esperasDe(supabase, comercio.id) : new Map<number, number>(),
+    supabase.from("arca_datos").select("condicion, iva_defecto").eq("comercio_id", comercio.id).maybeSingle(),
   ]);
+  // El IVA de cada producto se pide solo a los responsables inscriptos (facturas A y B).
+  const iva = fiscal?.condicion === "responsable_inscripto" ? (esAlicuota(fiscal.iva_defecto) ? fiscal.iva_defecto : "21") : undefined;
   const original = copiar ? (productos ?? []).find((p) => p.id === copiar) : undefined;
   // La cantidad, el código y la foto son de cada producto: no se copian.
   const copia: InicialProducto | undefined = original && {
@@ -62,6 +66,7 @@ export async function SeccionProductos({
     grupo: original.grupo,
     ubicacion: original.ubicacion,
     descripcion: original.descripcion,
+    iva: original.iva,
   };
   const porRevisar = conRevision ? (productos ?? []).filter((p) => p.activo && diasParaVencer(p, ahora) != null).length : 0;
 
@@ -115,6 +120,7 @@ export async function SeccionProductos({
           <summary className="cursor-pointer font-semibold">➕ Agregar un producto a mano</summary>
           {original ? <AlDuplicar key={`aviso-${original.id}`} nombre={original.nombre} /> : null}
           <ProductoFila
+            iva={iva}
             key={original?.id ?? "nuevo"}
             comercioId={comercio.id}
             ahora={ahora}
@@ -139,6 +145,7 @@ export async function SeccionProductos({
             <p className="mt-2 text-xs text-(--t-suave)">Buscá un producto o filtralo, cambiá el stock o el precio y guardá. Con las casillas cambiás varios de una vez.</p>
             <div className="mt-3">
               <HerramientasProductos
+                iva={iva}
                 items={(productos ?? []).map((p) => {
                   const d = disponibilidad(p, ahora);
                   return {
@@ -155,7 +162,7 @@ export async function SeccionProductos({
                 {(productos ?? []).map((p) => (
                   // La clave cambia con los datos guardados: así, al guardar (uno, varios o
                   // en bloque) los campos muestran enseguida lo nuevo, sin recargar.
-                  <ProductoFila key={claveProducto(p)} p={p} esperan={esperas.get(p.id)} comercioId={comercio.id} ahora={ahora} conPeso={conPeso} />
+                  <ProductoFila key={claveProducto(p)} iva={iva} p={p} esperan={esperas.get(p.id)} comercioId={comercio.id} ahora={ahora} conPeso={conPeso} />
                 ))}
               </HerramientasProductos>
             </div>

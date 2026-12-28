@@ -2,6 +2,7 @@ import { AvisosCelular } from "@/components/avisos-celular";
 import { BotonEnviar } from "@/components/boton-enviar";
 import { Conversacion } from "@/components/conversacion";
 import { FotoPerfil } from "@/components/foto-perfil";
+import { configARCA } from "@/lib/arca/api";
 import { disponibilidad, plata, totalReserva } from "@/lib/formato";
 import { connection } from "next/server";
 import { frasesComoRespuestas, respuestasPara } from "@/lib/respuestas-rapidas";
@@ -220,7 +221,7 @@ export async function SeccionReservas({ comercio, usuarioId, conTitulo = true, p
           </div>
         )}
         {puedeFrases && !sinFrases ? <FrasesPropias key={comercio.id} comercioId={comercio.id} iniciales={frases} /> : null}
-        {terminadas ? <HistorialReservas comercio={comercio.id} cuantas={terminadas} etiquetas={ESTADOS} /> : null}
+        {terminadas ? <HistorialReservas comercio={comercio.id} cuantas={terminadas} etiquetas={ESTADOS} conFactura={!!configARCA()} /> : null}
     </>
   );
 }

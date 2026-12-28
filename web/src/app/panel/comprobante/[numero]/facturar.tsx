@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { facturarVenta, notaDeCredito, reintentarFactura, type Receptor } from "@/app/panel/facturas/acciones";
-import { CONDICIONES_RECEPTOR, type CondicionReceptor, type TipoDoc } from "@/lib/arca/piezas";
-import { plata } from "@/lib/formato";
+import { facturarReservas, facturarVenta, notaDeCredito, reintentarFactura, type Receptor } from "@/app/panel/facturas/acciones";
+import { CONDICIONES_RECEPTOR, esFactura, esNotaCredito, letraPara, NOMBRE_TIPO, type CondicionEmisor, type CondicionReceptor, type TipoDoc } from "@/lib/arca/tipos";
+import { plataExacta as plata } from "@/lib/formato";
 
 export type FacturaVenta = { id: number; tipo: number; numero: string | null; estado: "pendiente" | "emitida" | "rechazada"; total: number; error: string | null; devolucion_id: number | null };
 
-// La factura de ARCA de una venta: hacerla (con o sin datos del cliente),
+// La factura de ARCA de una venta (o de unas reservas retiradas): hacerla (con o sin datos del cliente),
 // verla, reintentarla si quedó a medias y las notas de crédito por
 // devoluciones o por la anulación de la venta.
 export function FacturaDeVenta({
-  ventaId,
+  de,
+  emisor,
   lista,
   facturas,
   devolucionesSinNota,
@@ -21,7 +22,8 @@ export function FacturaDeVenta({
   cliente,
   abierto,
 }: {
-  ventaId: number;
+  de: { venta: number } | { reservas: number[] };
+  emisor: CondicionEmisor; // de su condición y la del cliente sale la letra
   lista: boolean; // datos cargados y conexión probada
   facturas: FacturaVenta[];
   devolucionesSinNota: { id: number; total: number }[];
@@ -33,11 +35,13 @@ export function FacturaDeVenta({
   const [mensaje, setMensaje] = useState<{ ok?: string; error?: string }>({});
   const [ocupado, empezar] = useTransition();
   const [form, setForm] = useState(abierto);
-  const [r, setR] = useState<Receptor>({ doc: "sinIdentificar", numero: "", condicion: "consumidorFinal", nombre: cliente ?? "" });
+  const [r, setR] = useState<Receptor>({ doc: "sinIdentificar", numero: "", condicion: "consumidorFinal", nombre: cliente ?? "", domicilio: "" });
+  const letra = letraPara(emisor, r.condicion);
+  const esReserva = "reservas" in de;
 
-  const factura = facturas.find((f) => f.tipo === 11 && f.estado !== "rechazada");
-  const rechazada = !factura ? facturas.find((f) => f.tipo === 11 && f.estado === "rechazada") : undefined;
-  const notas = facturas.filter((f) => f.tipo === 13);
+  const factura = facturas.find((f) => esFactura(f.tipo) && f.estado !== "rechazada");
+  const rechazada = !factura ? facturas.find((f) => esFactura(f.tipo) && f.estado === "rechazada") : undefined;
+  const notas = facturas.filter((f) => esNotaCredito(f.tipo));
   const anulacion = notas.find((n) => n.devolucion_id === null && n.estado !== "rechazada");
   const correr = (fn: () => Promise<{ error?: string }>, ok: string) =>
     empezar(async () => {
@@ -67,9 +71,9 @@ export function FacturaDeVenta({
 
       {factura ? (
         <div className="mt-2 space-y-2">
-          <Fila f={factura} nombre="Factura C" onReintentar={() => correr(() => reintentarFactura(factura.id), "Factura emitida.")} ocupado={ocupado} />
+          <Fila f={factura} nombre={NOMBRE_TIPO[factura.tipo]} onReintentar={() => correr(() => reintentarFactura(factura.id), "Factura emitida.")} ocupado={ocupado} />
           {notas.map((n) => (
-            <Fila key={n.id} f={n} nombre={n.devolucion_id ? "Nota de crédito (devolución)" : "Nota de crédito (anulación)"} onReintentar={() => correr(() => reintentarFactura(n.id), "Nota de crédito emitida.")} ocupado={ocupado} />
+            <Fila key={n.id} f={n} nombre={`${NOMBRE_TIPO[n.tipo]} (${n.devolucion_id ? "devolución" : "anulación"})`} onReintentar={() => correr(() => reintentarFactura(n.id), "Nota de crédito emitida.")} ocupado={ocupado} />
           ))}
           {factura.estado === "emitida"
             ? devolucionesSinNota.map((d) => (
@@ -83,11 +87,19 @@ export function FacturaDeVenta({
               La venta está anulada: hacer la nota de crédito que anula la factura
             </button>
           ) : null}
+          {factura.estado === "emitida" && esReserva && !anulacion ? (
+            <details>
+              <summary className="cursor-pointer text-xs text-marino/70">¿Te devolvieron la compra o la factura está mal?</summary>
+              <button type="button" disabled={ocupado} onClick={() => correr(() => notaDeCredito(factura.id, null), "Factura anulada con nota de crédito.")} className="mt-2 block rounded-xl border border-[#b42318]/40 bg-white px-3 py-2 text-left font-semibold text-[#b42318] hover:bg-[#b42318]/5 disabled:opacity-70">
+                Anular la factura con una nota de crédito por {plata(factura.total)}
+              </button>
+            </details>
+          ) : null}
         </div>
       ) : anulada ? (
         <p className="mt-1 text-marino/70">La venta está anulada: no se puede facturar.</p>
       ) : quedaPorFacturar <= 0 ? (
-        <p className="mt-1 text-marino/70">No queda nada para facturar en esta venta.</p>
+        <p className="mt-1 text-marino/70">No hay nada para facturar acá.</p>
       ) : !form ? (
         <div className="mt-2">
           {rechazada?.error ? <p className="mb-2 text-xs break-words text-[#b42318]">La vez anterior ARCA la rechazó: {rechazada.error}</p> : null}
@@ -100,7 +112,7 @@ export function FacturaDeVenta({
           className="mt-2 grid gap-2 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
-            correr(() => facturarVenta(ventaId, r), "Factura emitida.");
+            correr(() => ("venta" in de ? facturarVenta(de.venta, r) : facturarReservas(de.reservas, r)), "Factura emitida.");
           }}
         >
           <label className="text-xs font-semibold">
@@ -131,12 +143,18 @@ export function FacturaDeVenta({
             </label>
           ) : null}
           <label className="text-xs font-semibold">
-            Nombre <span className="font-normal text-marino/60">(opcional)</span>
-            <input value={r.nombre} onChange={(e) => setR({ ...r, nombre: e.target.value })} maxLength={120} className="campo mt-1 py-1.5" />
+            {letra === "A" ? "Nombre o razón social" : <>Nombre <span className="font-normal text-marino/60">(opcional)</span></>}
+            <input value={r.nombre} onChange={(e) => setR({ ...r, nombre: e.target.value })} maxLength={120} required={letra === "A"} className="campo mt-1 py-1.5" />
           </label>
+          {letra === "A" ? (
+            <label className="text-xs font-semibold">
+              Domicilio
+              <input value={r.domicilio} onChange={(e) => setR({ ...r, domicilio: e.target.value })} maxLength={160} required className="campo mt-1 py-1.5" />
+            </label>
+          ) : null}
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
             <button disabled={ocupado} className="boton rounded-xl px-4 py-2 font-semibold disabled:opacity-70">
-              {ocupado ? "Pidiendo el CAE a ARCA…" : `Emitir Factura C por ${plata(quedaPorFacturar)}`}
+              {ocupado ? "Pidiendo el CAE a ARCA…" : `Emitir Factura ${letra} por ${plata(quedaPorFacturar)}`}
             </button>
             <button type="button" onClick={() => setForm(false)} className="rounded-xl px-3 py-2 text-marino/70 hover:bg-marino/5">
               Cancelar

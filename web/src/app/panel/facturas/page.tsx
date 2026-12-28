@@ -25,8 +25,8 @@ export default async function PaginaFacturas() {
   if (estado !== "ok") return <Bloqueado motivo={estado} plan={a.plan} />;
   const supabase = await supabaseServidor();
   const [{ data: datos }, { data: facturas }, { data: verif }] = await Promise.all([
-    supabase.from("arca_datos").select("cuit, razon_social, domicilio, condicion, punto_venta, inicio_actividades, ingresos_brutos, probada_en, entorno").eq("comercio_id", a.comercio.id).maybeSingle(),
-    supabase.from("facturas").select("id, tipo, punto_venta, numero, total, estado, error, receptor_nombre, creada_en, entorno, venta:ventas(numero)").eq("comercio_id", a.comercio.id).order("creada_en", { ascending: false }).limit(30),
+    supabase.from("arca_datos").select("cuit, razon_social, domicilio, condicion, iva_defecto, punto_venta, inicio_actividades, ingresos_brutos, probada_en, entorno").eq("comercio_id", a.comercio.id).maybeSingle(),
+    supabase.from("facturas").select("id, tipo, punto_venta, numero, total, estado, error, receptor_nombre, creada_en, entorno, reservas, venta:ventas(numero)").eq("comercio_id", a.comercio.id).order("creada_en", { ascending: false }).limit(30),
     supabase.from("verificaciones_comercio").select("cuit").eq("comercio_id", a.comercio.id).maybeSingle(),
   ]);
   const conf = configARCA();
@@ -36,7 +36,7 @@ export default async function PaginaFacturas() {
 
   return (
     <>
-      <Encabezado titulo="Facturas de ARCA" detalle="Hacé facturas electrónicas desde el mostrador, sin pagar ningún sistema aparte. Por ahora: Factura C (monotributistas y exentos)." />
+      <Encabezado titulo="Facturas de ARCA" detalle="Hacé facturas electrónicas de tus ventas y reservas, sin pagar ningún sistema aparte: C si sos monotributista o exento, A y B si sos responsable inscripto." />
 
       {!habilitada ? (
         <section className="caja p-5">
@@ -71,7 +71,7 @@ export default async function PaginaFacturas() {
                 <b className="whitespace-nowrap">{cuitConGuiones(conf.cuit)}</b> y confirmá.
               </li>
               <li>
-                <b>Creá un punto de venta para VeciRed.</b> En ARCA → <b>Administración de puntos de venta y domicilios</b> → Agregar, con el sistema <b>“Factura Electrónica - Monotributo - Web Services”</b> (si sos exento, “RECE para aplicativo y web services”). Anotá el número.
+                <b>Creá un punto de venta para VeciRed.</b> En ARCA → <b>Administración de puntos de venta y domicilios</b> → Agregar, con el sistema que corresponda a tu condición: <b>“Factura Electrónica - Monotributo - Web Services”</b> si sos monotributista, <b>“RECE para aplicativo y web services”</b> si sos responsable inscripto o <b>“Comprobantes - Exento en IVA - Web Services”</b> si sos exento. Anotá el número.
               </li>
               <li>
                 <b>Cargá tus datos acá abajo</b> y guardalos: VeciRed prueba sola la conexión.
@@ -103,7 +103,7 @@ export default async function PaginaFacturas() {
                   <b>{NOMBRE_TIPO[f.tipo] ?? "Comprobante"}</b> {f.numero ? numeroFactura(f.punto_venta, f.numero) : ""}
                   <span className="block text-xs text-marino/60">
                     {new Date(f.creada_en).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
-                    {f.venta ? ` · venta N.º ${String(f.venta.numero).padStart(5, "0")}` : ""}
+                    {f.venta ? ` · venta N.º ${String(f.venta.numero).padStart(5, "0")}` : f.reservas ? " · reserva" : ""}
                     {f.receptor_nombre ? ` · ${f.receptor_nombre}` : ""}
                     {f.entorno === "homologacion" ? " · prueba" : ""}
                   </span>
@@ -120,13 +120,17 @@ export default async function PaginaFacturas() {
                     <Link href={`/panel/comprobante/${f.venta.numero}`} className="underline">
                       Ir a la venta
                     </Link>
+                  ) : f.reservas ? (
+                    <Link href={`/panel/factura/reserva/${f.reservas[0]}`} className="underline">
+                      Ir a la reserva
+                    </Link>
                   ) : null}
                 </span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-2 text-sm text-marino/70">Todavía no hiciste facturas. Se hacen desde el comprobante de cada venta del mostrador (botón “Hacer factura”).</p>
+          <p className="mt-2 text-sm text-marino/70">Todavía no hiciste facturas. Se hacen desde el comprobante de cada venta del mostrador (botón “Hacer factura”) o desde el historial de Reservas, en las que ya retiraron.</p>
         )}
       </section>
     </>

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { esNotaCredito } from "@/lib/arca/tipos";
 import { reservasRetiradas, resumenVentas } from "@/lib/panel/consultas";
 import { correrMes, inicioMes } from "@/lib/panel/ganancia-mes";
 import type { Database } from "@/lib/supabase/tipos";
@@ -29,7 +30,7 @@ export function facturasDelMes(supabase: Cliente, comercio: number, mes: string)
   return todas((d, h) =>
     supabase
       .from("facturas")
-      .select("id, tipo, punto_venta, numero, fecha, total, doc_tipo, doc_nro, receptor_nombre, cae, cae_vence")
+      .select("id, tipo, punto_venta, numero, fecha, total, doc_tipo, doc_nro, receptor_nombre, cae, cae_vence, neto, iva, exento")
       .eq("comercio_id", comercio)
       .eq("estado", "emitida")
       .eq("entorno", "produccion")
@@ -59,10 +60,12 @@ export async function gastosDelMes(supabase: Cliente, comercio: number, mes: str
   return data ?? [];
 }
 
-const NOTA_DE_CREDITO = 13;
+const signo = (tipo: number) => (esNotaCredito(tipo) ? -1 : 1);
 const suma = (xs: number[]) => Math.round(xs.reduce((t, x) => t + x, 0) * 100) / 100;
 
-export const sumarFacturas = (fs: { tipo: number; total: number }[]) => suma(fs.map((f) => (f.tipo === NOTA_DE_CREDITO ? -1 : 1) * Number(f.total)));
+export const sumarFacturas = (fs: { tipo: number; total: number }[]) => suma(fs.map((f) => signo(f.tipo) * Number(f.total)));
+// El IVA de las facturas A y B (las C no lo discriminan).
+export const sumarIVA = (fs: { tipo: number; iva: number | null }[]) => suma(fs.map((f) => signo(f.tipo) * Number(f.iva ?? 0)));
 export function sumarCompras(cs: { total: number; total_factura: number | null; iva: number | null; comprobante: string | null }[]) {
   return {
     cantidad: cs.length,
@@ -91,7 +94,7 @@ export async function carpetaDelMes(supabase: Cliente, comercio: number, mes: st
     ventas: { cantidad: ventas.cantidad, total: ventas.total, porMedio: ventas.porMedio },
     reservas: { cantidad: retiradas.length, total: suma(retiradas.map((r) => r.vendido)) },
     compras: sumarCompras(compras),
-    facturas: { cantidad: facturas.length, total: sumarFacturas(facturas) },
+    facturas: { cantidad: facturas.length, total: sumarFacturas(facturas), iva: sumarIVA(facturas) },
     gastos: { cantidad: gastos.length + caja.length, total: suma([...gastos, ...caja].map((g) => Number(g.monto))) },
   };
 }

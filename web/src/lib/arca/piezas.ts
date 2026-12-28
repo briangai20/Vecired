@@ -7,6 +7,7 @@
 // delega en VeciRed su facturación desde la página de ARCA.
 
 import forge from "node-forge";
+import { ALICUOTAS, sumar, type Desglose } from "./iva";
 
 export type Entorno = "homologacion" | "produccion";
 export const URLS: Record<Entorno, { wsaa: string; wsfe: string }> = {
@@ -14,22 +15,7 @@ export const URLS: Record<Entorno, { wsaa: string; wsfe: string }> = {
   produccion: { wsaa: "https://wsaa.afip.gov.ar/ws/services/LoginCms", wsfe: "https://servicios1.afip.gov.ar/wsfev1/service.asmx" },
 };
 
-// Tipos de comprobante (por ahora, los de monotributistas y exentos).
-export const TIPOS = { facturaC: 11, notaDebitoC: 12, notaCreditoC: 13 } as const;
-export const NOMBRE_TIPO: Record<number, string> = { 11: "Factura C", 12: "Nota de débito C", 13: "Nota de crédito C" };
-
-// Documento del cliente.
-export const DOCS = { cuit: 80, cuil: 86, dni: 96, sinIdentificar: 99 } as const;
-export type TipoDoc = keyof typeof DOCS;
-
-// Condición frente al IVA de quien recibe la factura (obligatoria desde 2025).
-export const CONDICIONES_RECEPTOR = {
-  consumidorFinal: { id: 5, t: "Consumidor final" },
-  responsableInscripto: { id: 1, t: "Responsable inscripto" },
-  monotributo: { id: 6, t: "Monotributista" },
-  exento: { id: 4, t: "Exento" },
-} as const;
-export type CondicionReceptor = keyof typeof CONDICIONES_RECEPTOR;
+export * from "./tipos";
 
 // ---------------------------------------------------------------------
 // Utilidades
@@ -129,11 +115,16 @@ export type Comprobante = {
   docTipo: number;
   docNro: string;
   condicionReceptor: number;
+  alicuotas?: Desglose[]; // solo en A y B
   asociado?: { tipo: number; ptoVta: number; numero: number; cuit: string; fecha: string }; // para notas de crédito
 };
 
-// Factura C (o nota C): sin IVA discriminado, todo va como neto.
+// Factura C (o nota C): sin IVA discriminado, todo va como neto. En las A y B
+// van el neto, el IVA de cada alícuota y lo exento.
 export function sobreSolicitar(a: Acceso, cuit: string, c: Comprobante) {
+  const s = c.alicuotas ? sumar(c.alicuotas) : { neto: c.total, iva: 0, exento: 0 };
+  const conIVA = (c.alicuotas ?? []).filter((d) => ALICUOTAS[d.alicuota].id != null && d.base > 0);
+  const cero = (n: number) => (n ? importe(n) : "0");
   const det = [
     `<ar:Concepto>1</ar:Concepto>`, // productos
     `<ar:DocTipo>${c.docTipo}</ar:DocTipo>`,
@@ -143,15 +134,18 @@ export function sobreSolicitar(a: Acceso, cuit: string, c: Comprobante) {
     `<ar:CbteFch>${c.fecha}</ar:CbteFch>`,
     `<ar:ImpTotal>${importe(c.total)}</ar:ImpTotal>`,
     `<ar:ImpTotConc>0</ar:ImpTotConc>`,
-    `<ar:ImpNeto>${importe(c.total)}</ar:ImpNeto>`,
-    `<ar:ImpOpEx>0</ar:ImpOpEx>`,
+    `<ar:ImpNeto>${importe(s.neto)}</ar:ImpNeto>`,
+    `<ar:ImpOpEx>${cero(s.exento)}</ar:ImpOpEx>`,
     `<ar:ImpTrib>0</ar:ImpTrib>`,
-    `<ar:ImpIVA>0</ar:ImpIVA>`,
+    `<ar:ImpIVA>${cero(s.iva)}</ar:ImpIVA>`,
     `<ar:MonId>PES</ar:MonId>`,
     `<ar:MonCotiz>1</ar:MonCotiz>`,
     `<ar:CondicionIVAReceptorId>${c.condicionReceptor}</ar:CondicionIVAReceptorId>`,
     c.asociado
       ? `<ar:CbtesAsoc><ar:CbteAsoc><ar:Tipo>${c.asociado.tipo}</ar:Tipo><ar:PtoVta>${c.asociado.ptoVta}</ar:PtoVta><ar:Nro>${c.asociado.numero}</ar:Nro><ar:Cuit>${c.asociado.cuit}</ar:Cuit><ar:CbteFch>${c.asociado.fecha}</ar:CbteFch></ar:CbteAsoc></ar:CbtesAsoc>`
+      : "",
+    conIVA.length
+      ? `<ar:Iva>${conIVA.map((d) => `<ar:AlicIva><ar:Id>${ALICUOTAS[d.alicuota].id}</ar:Id><ar:BaseImp>${importe(d.base)}</ar:BaseImp><ar:Importe>${importe(d.iva)}</ar:Importe></ar:AlicIva>`).join("")}</ar:Iva>`
       : "",
   ].join("");
   return sobre(

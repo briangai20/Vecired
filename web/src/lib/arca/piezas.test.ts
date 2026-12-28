@@ -64,6 +64,47 @@ describe("WSFEv1", () => {
     expect(x).toContain("<ar:ImpIVA>0</ar:ImpIVA><ar:MonId>PES</ar:MonId><ar:MonCotiz>1</ar:MonCotiz><ar:CondicionIVAReceptorId>5</ar:CondicionIVAReceptorId>");
     expect(x).not.toContain("CbtesAsoc");
   });
+  it("arma la Factura A con el IVA por alícuota y lo exento aparte", () => {
+    const x = sobreSolicitar(acceso, "30711111118", {
+      ptoVta: 3,
+      tipo: 1,
+      numero: 1,
+      fecha: "20261228",
+      total: 2615,
+      docTipo: 80,
+      docNro: "20123456786",
+      condicionReceptor: 1,
+      alicuotas: [
+        { alicuota: "21", base: 1000, iva: 210 },
+        { alicuota: "10.5", base: 1000, iva: 105 },
+        { alicuota: "exento", base: 300, iva: 0 },
+      ],
+    });
+    expect(x).toContain("<ar:ImpTotal>2615.00</ar:ImpTotal><ar:ImpTotConc>0</ar:ImpTotConc><ar:ImpNeto>2000.00</ar:ImpNeto><ar:ImpOpEx>300.00</ar:ImpOpEx><ar:ImpTrib>0</ar:ImpTrib><ar:ImpIVA>315.00</ar:ImpIVA>");
+    expect(x).toContain(
+      "<ar:Iva><ar:AlicIva><ar:Id>5</ar:Id><ar:BaseImp>1000.00</ar:BaseImp><ar:Importe>210.00</ar:Importe></ar:AlicIva><ar:AlicIva><ar:Id>4</ar:Id><ar:BaseImp>1000.00</ar:BaseImp><ar:Importe>105.00</ar:Importe></ar:AlicIva></ar:Iva></ar:FECAEDetRequest>",
+    );
+  });
+  it("la nota de crédito B lleva primero la factura asociada y después el IVA (el orden que pide ARCA)", () => {
+    const x = sobreSolicitar(acceso, "30711111118", {
+      ptoVta: 3,
+      tipo: 8,
+      numero: 1,
+      fecha: "20261228",
+      total: 121,
+      docTipo: 99,
+      docNro: "0",
+      condicionReceptor: 5,
+      alicuotas: [{ alicuota: "21", base: 100, iva: 21 }],
+      asociado: { tipo: 6, ptoVta: 3, numero: 9, cuit: "30711111118", fecha: "20261228" },
+    });
+    expect(x).toMatch(/<\/ar:CbtesAsoc><ar:Iva>/);
+  });
+  it("todo exento: sin bloque de IVA", () => {
+    const x = sobreSolicitar(acceso, "30711111118", { ptoVta: 3, tipo: 6, numero: 1, fecha: "20261228", total: 300, docTipo: 99, docNro: "0", condicionReceptor: 5, alicuotas: [{ alicuota: "exento", base: 300, iva: 0 }] });
+    expect(x).toContain("<ar:ImpNeto>0.00</ar:ImpNeto><ar:ImpOpEx>300.00</ar:ImpOpEx>");
+    expect(x).not.toContain("<ar:Iva>");
+  });
   it("la nota de crédito lleva la factura asociada", () => {
     const x = sobreSolicitar(acceso, "20123456786", {
       ptoVta: 3,

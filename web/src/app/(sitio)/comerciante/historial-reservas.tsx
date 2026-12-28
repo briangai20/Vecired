@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { BotonVoz } from "@/components/boton-voz";
 import { ListaConMas } from "@/components/lista-con-mas";
@@ -11,7 +12,7 @@ const fecha = (iso: string) => new Date(iso).toLocaleDateString("es-AR", { day: 
 
 // Las reservas terminadas. Se traen recién al abrirlo, para no demorar las que
 // hay que responder, y se vuelven a traer cada vez que se abre.
-export function HistorialReservas({ comercio, cuantas, etiquetas }: { comercio: number; cuantas: number; etiquetas: Record<string, string> }) {
+export function HistorialReservas({ comercio, cuantas, etiquetas, conFactura = false }: { comercio: number; cuantas: number; etiquetas: Record<string, string>; conFactura?: boolean }) {
   const [lista, setLista] = useState<ReservaVieja[] | null>(null);
   const [error, setError] = useState(false);
   const [q, setQ] = useState("");
@@ -63,6 +64,14 @@ export function HistorialReservas({ comercio, cuantas, etiquetas }: { comercio: 
                   {r.nota ? <p className="text-xs break-words text-(--t-suave)">📝 {r.nota}</p> : null}
                   <p className="text-xs text-(--t-suave)">
                     {fecha(r.creada)} · {etiquetas[r.estado] ?? r.estado}
+                    {conFactura && r.estado === "retirada" && r.total ? (
+                      <>
+                        {" · "}
+                        <Link href={`/panel/factura/reserva/${r.id}`} prefetch={false} className="font-semibold underline">
+                          Factura
+                        </Link>
+                      </>
+                    ) : null}
                   </p>
                 </div>
                 <b className="shrink-0">{plata(r.total)}</b>

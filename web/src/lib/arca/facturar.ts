@@ -1,7 +1,8 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { configARCA, consultarComprobante, ErrorARCA, pedirCAE, ultimoComprobante } from "./api";
-import { fechaARCA, TIPOS } from "./piezas";
+import type { Desglose } from "./iva";
+import { esNotaCredito, fechaARCA } from "./piezas";
 
 // Pide el CAE de una factura ya cargada como "pendiente" (ver facturas en
 // supabase/47_facturas_arca.sql).
@@ -22,7 +23,7 @@ export async function emitirFactura(id: number): Promise<{ ok: true } | { error:
   if (f.entorno !== conf.entorno) return { error: "Esta factura se preparó en el modo de prueba de ARCA y ya no se puede emitir." };
 
   let asociado;
-  if (f.tipo === TIPOS.notaCreditoC) {
+  if (esNotaCredito(f.tipo)) {
     const { data: o } = f.asociada_id ? await db.from("facturas").select("tipo, punto_venta, numero, cuit_emisor, fecha, estado").eq("id", f.asociada_id).maybeSingle() : { data: null };
     if (!o || o.estado !== "emitida" || !o.numero) return { error: "La nota de crédito necesita la factura original emitida." };
     asociado = { tipo: o.tipo, ptoVta: o.punto_venta, numero: o.numero, cuit: o.cuit_emisor, fecha: o.fecha.replace(/-/g, "") };
@@ -57,6 +58,7 @@ export async function emitirFactura(id: number): Promise<{ ok: true } | { error:
         docTipo: f.doc_tipo,
         docNro: f.doc_nro,
         condicionReceptor: f.condicion_receptor,
+        alicuotas: (f.alicuotas as Desglose[] | null) ?? undefined,
         asociado,
       });
       if (r.aprobado) {

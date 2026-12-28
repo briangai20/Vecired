@@ -550,14 +550,14 @@ export type Database = {
         Relationships: []
       }
       arca_datos: {
-        Row: { comercio_id: number; cuit: string; razon_social: string; domicilio: string; condicion: "monotributo" | "exento"; punto_venta: number; inicio_actividades: string | null; ingresos_brutos: string | null; probada_en: string | null; entorno: "homologacion" | "produccion"; actualizado_en: string; actualizado_por: string | null }
-        Insert: { comercio_id: number; cuit: string; razon_social: string; domicilio: string; condicion?: "monotributo" | "exento"; punto_venta: number; inicio_actividades?: string | null; ingresos_brutos?: string | null; probada_en?: string | null; entorno?: "homologacion" | "produccion"; actualizado_en?: string; actualizado_por?: string | null }
-        Update: { cuit?: string; razon_social?: string; domicilio?: string; condicion?: "monotributo" | "exento"; punto_venta?: number; inicio_actividades?: string | null; ingresos_brutos?: string | null; probada_en?: string | null; entorno?: "homologacion" | "produccion"; actualizado_en?: string; actualizado_por?: string | null }
+        Row: { comercio_id: number; cuit: string; razon_social: string; domicilio: string; condicion: "monotributo" | "exento" | "responsable_inscripto"; iva_defecto: string; punto_venta: number; inicio_actividades: string | null; ingresos_brutos: string | null; probada_en: string | null; entorno: "homologacion" | "produccion"; actualizado_en: string; actualizado_por: string | null }
+        Insert: { comercio_id: number; cuit: string; razon_social: string; domicilio: string; condicion?: "monotributo" | "exento" | "responsable_inscripto"; iva_defecto?: string; punto_venta: number; inicio_actividades?: string | null; ingresos_brutos?: string | null; probada_en?: string | null; entorno?: "homologacion" | "produccion"; actualizado_en?: string; actualizado_por?: string | null }
+        Update: { cuit?: string; razon_social?: string; domicilio?: string; condicion?: "monotributo" | "exento" | "responsable_inscripto"; iva_defecto?: string; punto_venta?: number; inicio_actividades?: string | null; ingresos_brutos?: string | null; probada_en?: string | null; entorno?: "homologacion" | "produccion"; actualizado_en?: string; actualizado_por?: string | null }
         Relationships: []
       }
       facturas: {
-        Row: { id: number; comercio_id: number; venta_id: number | null; devolucion_id: number | null; asociada_id: number | null; tipo: number; punto_venta: number; numero: number | null; fecha: string; total: number; doc_tipo: number; doc_nro: string; condicion_receptor: number; receptor_nombre: string | null; cuit_emisor: string; estado: "pendiente" | "emitida" | "rechazada"; cae: string | null; cae_vence: string | null; error: string | null; entorno: "homologacion" | "produccion"; autor_id: string | null; creada_en: string; emitida_en: string | null }
-        Insert: { comercio_id: number; venta_id?: number | null; devolucion_id?: number | null; asociada_id?: number | null; tipo: number; punto_venta: number; numero?: number | null; fecha: string; total: number; doc_tipo?: number; doc_nro?: string; condicion_receptor?: number; receptor_nombre?: string | null; cuit_emisor: string; estado?: "pendiente" | "emitida" | "rechazada"; cae?: string | null; cae_vence?: string | null; error?: string | null; entorno: "homologacion" | "produccion"; autor_id?: string | null; emitida_en?: string | null }
+        Row: { id: number; comercio_id: number; venta_id: number | null; devolucion_id: number | null; asociada_id: number | null; tipo: number; punto_venta: number; numero: number | null; fecha: string; total: number; doc_tipo: number; doc_nro: string; condicion_receptor: number; receptor_nombre: string | null; cuit_emisor: string; estado: "pendiente" | "emitida" | "rechazada"; cae: string | null; cae_vence: string | null; error: string | null; entorno: "homologacion" | "produccion"; autor_id: string | null; creada_en: string; emitida_en: string | null; condicion_emisor: "monotributo" | "exento" | "responsable_inscripto" | null; receptor_domicilio: string | null; neto: number | null; iva: number | null; exento: number | null; alicuotas: Json | null; renglones: Json | null; reservas: number[] | null }
+        Insert: { comercio_id: number; venta_id?: number | null; devolucion_id?: number | null; asociada_id?: number | null; tipo: number; punto_venta: number; numero?: number | null; fecha: string; total: number; doc_tipo?: number; doc_nro?: string; condicion_receptor?: number; receptor_nombre?: string | null; cuit_emisor: string; estado?: "pendiente" | "emitida" | "rechazada"; cae?: string | null; cae_vence?: string | null; error?: string | null; entorno: "homologacion" | "produccion"; autor_id?: string | null; emitida_en?: string | null; condicion_emisor?: "monotributo" | "exento" | "responsable_inscripto" | null; receptor_domicilio?: string | null; neto?: number | null; iva?: number | null; exento?: number | null; alicuotas?: Json | null; renglones?: Json | null; reservas?: number[] | null }
         Update: { numero?: number | null; fecha?: string; estado?: "pendiente" | "emitida" | "rechazada"; cae?: string | null; cae_vence?: string | null; error?: string | null; emitida_en?: string | null }
         Relationships: [{ foreignKeyName: "facturas_venta_id_fkey"; columns: ["venta_id"]; isOneToOne: false; referencedRelation: "ventas"; referencedColumns: ["id"] }]
       }
@@ -652,6 +652,7 @@ export type Database = {
           stock_maximo: number | null
           proveedor_id: number | null
           unidad: "unidad" | "kg" | "metro" | "litro"
+          iva: string | null
         }
         Insert: {
           activo?: boolean
@@ -677,6 +678,7 @@ export type Database = {
           stock_maximo?: number | null
           proveedor_id?: number | null
           unidad?: "unidad" | "kg" | "metro" | "litro"
+          iva?: string | null
         }
         Update: {
           activo?: boolean
@@ -702,6 +704,7 @@ export type Database = {
           stock_maximo?: number | null
           proveedor_id?: number | null
           unidad?: "unidad" | "kg" | "metro" | "litro"
+          iva?: string | null
         }
         Relationships: [
           {

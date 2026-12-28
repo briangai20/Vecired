@@ -13,6 +13,7 @@ import { SECCIONES } from "@/lib/panel/secciones";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { configARCA } from "@/lib/arca/api";
 import { numeroFactura } from "@/lib/arca/piezas";
+import { esFactura, esNotaCredito } from "@/lib/arca/tipos";
 import { Devolver } from "./devolver";
 import { FacturaDeVenta } from "./facturar";
 import { BotonImprimir, BotonTicket } from "./imprimir";
@@ -42,13 +43,15 @@ export default async function PaginaComprobante({ params, searchParams }: { para
     .maybeSingle();
   if (!v) notFound();
   const [{ data: facturas }, { data: datosARCA }, { data: cobrosMP }, { data: cambioDe }] = await Promise.all([
-    supabase.from("facturas").select("id, tipo, punto_venta, numero, estado, total, error, devolucion_id").eq("venta_id", v.id).order("id"),
-    supabase.from("arca_datos").select("probada_en, entorno").eq("comercio_id", a.comercio.id).maybeSingle(),
+    supabase.from("facturas").select("id, tipo, punto_venta, numero, estado, total, error, devolucion_id, creada_en").eq("venta_id", v.id).order("id"),
+    supabase.from("arca_datos").select("probada_en, entorno, condicion").eq("comercio_id", a.comercio.id).maybeSingle(),
     supabase.from("mp_cobros").select("id").eq("venta_id", v.id).eq("estado", "pagado").limit(1),
     // Si esta venta es el cambio de otra: qué trajo y cuánto valía.
     supabase.from("devoluciones").select("total, venta:ventas(numero), devolucion_items(id, nombre, cantidad, unidad)").eq("comercio_id", a.comercio.id).eq("venta_cambio", v.id).maybeSingle(),
   ]);
   const conf = configARCA();
+  // Lo devuelto antes de facturar ya no entró en la factura: no lleva nota de crédito.
+  const facturada = facturas?.find((f) => esFactura(f.tipo) && f.estado !== "rechazada");
   const arcaLista = !!conf && !!datosARCA?.probada_en && datosARCA.entorno === conf.entorno;
   const c = a.comercio;
   const fecha = new Date(v.creada_en).toLocaleString("es-AR", {
@@ -97,8 +100,8 @@ export default async function PaginaComprobante({ params, searchParams }: { para
         <BotonPDF ticket={ticket} nombre={`Comprobante ${String(v.numero).padStart(5, "0")}`} className="rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-marino/5">
           Guardar PDF
         </BotonPDF>
-        {facturas?.find((f) => f.tipo === 11 && f.estado === "emitida") ? (
-          <Link href={`/panel/factura/${facturas.find((f) => f.tipo === 11 && f.estado === "emitida")!.id}`} className="rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-marino/5">
+        {facturas?.find((f) => esFactura(f.tipo) && f.estado === "emitida") ? (
+          <Link href={`/panel/factura/${facturas.find((f) => esFactura(f.tipo) && f.estado === "emitida")!.id}`} className="rounded-xl border border-marino/20 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-marino/5">
             Ver la factura
           </Link>
         ) : null}
@@ -247,12 +250,13 @@ export default async function PaginaComprobante({ params, searchParams }: { para
       {conf ? (
         <div className="mt-4 print:hidden">
           <FacturaDeVenta
-            ventaId={v.id}
+            de={{ venta: v.id }}
+            emisor={datosARCA?.condicion ?? "monotributo"}
             lista={arcaLista}
             facturas={(facturas ?? []).map((f) => ({ id: f.id, tipo: f.tipo, numero: f.numero ? numeroFactura(f.punto_venta, f.numero) : null, estado: f.estado, total: Number(f.total), error: f.error, devolucion_id: f.devolucion_id }))}
-            devolucionesSinNota={devoluciones.filter((d) => !(facturas ?? []).some((f) => f.tipo === 13 && f.devolucion_id === d.id && f.estado !== "rechazada")).map((d) => ({ id: d.id, total: Number(d.total) }))}
+            devolucionesSinNota={devoluciones.filter((d) => (!facturada || new Date(d.creada_en) >= new Date(facturada.creada_en)) && !(facturas ?? []).some((f) => esNotaCredito(f.tipo) && f.devolucion_id === d.id && f.estado !== "rechazada")).map((d) => ({ id: d.id, total: Number(d.total) }))}
             anulada={!!v.anulada_en}
-            quedaPorFacturar={Math.round((Number(v.total) - devuelto) * 100) / 100}
+            quedaPorFacturar={[...quedan.values()].some((n) => n > 0) ? Math.round((Number(v.total) - devuelto) * 100) / 100 : 0}
             cliente={v.cliente?.nombre ?? null}
             abierto={facturar === "1"}
           />

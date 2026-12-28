@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { disponibilidad, plata } from "@/lib/formato";
+import { ALICUOTAS, LISTA_ALICUOTAS, type Alicuota } from "@/lib/arca/iva";
 import type { Tabla } from "@/lib/supabase/tipos";
 import { FotoProducto } from "@/components/foto-producto";
 import { Stock } from "@/components/insignias";
@@ -21,9 +22,10 @@ const SOLO_SEMAFORO = "group-has-[option[value=exacto]:checked]:hidden group-has
 
 // inicial: datos para el alta (el código que leyó el lector y lo que se sabe de él).
 // Con qué arranca un producto nuevo: el código que leyó el mostrador, o los datos del que se duplica.
-export type InicialProducto = Partial<Pick<Tabla<"productos">, "nombre" | "precio" | "unidad" | "modo" | "semaforo" | "marca" | "medida" | "material" | "color" | "grupo" | "ubicacion" | "descripcion">> & { codigo?: string };
+export type InicialProducto = Partial<Pick<Tabla<"productos">, "nombre" | "precio" | "unidad" | "modo" | "semaforo" | "marca" | "medida" | "material" | "color" | "grupo" | "ubicacion" | "descripcion" | "iva">> & { codigo?: string };
+// iva: el de siempre del comercio, si es responsable inscripto (si no, no se pregunta).
 // propios: en el alta, los productos que ya tiene, para avisar si hay uno parecido.
-export function ProductoFila({ p, comercioId, ahora, inicial, conPeso = false, esperan = 0, propios }: { propios?: ProductoPropio[]; conPeso?: boolean; esperan?: number; p?: Tabla<"productos">; comercioId: number; ahora: Date; inicial?: InicialProducto }) {
+export function ProductoFila({ p, comercioId, ahora, inicial, conPeso = false, esperan = 0, propios, iva }: { iva?: Alicuota; propios?: ProductoPropio[]; conPeso?: boolean; esperan?: number; p?: Tabla<"productos">; comercioId: number; ahora: Date; inicial?: InicialProducto }) {
   const d = p ? disponibilidad(p, ahora) : null;
   // Se puede elegir por kilo, metro o litro (o ya estaba así).
   const eligeUnidad = conPeso || vaSuelto(p?.unidad ?? inicial?.unidad);
@@ -159,6 +161,19 @@ export function ProductoFila({ p, comercioId, ahora, inicial, conPeso = false, e
             Dónde está en el local
             <input name="ubicacion" defaultValue={p?.ubicacion ?? inicial?.ubicacion ?? ""} maxLength={60} list="ubicaciones" className="campo mt-1" placeholder="Estante 3, depósito, vidriera" />
           </label>
+          {iva ? (
+            <label className="block">
+              IVA
+              <select name="iva" defaultValue={p?.iva ?? inicial?.iva ?? ""} className="campo mt-1">
+                <option value="">El de siempre ({ALICUOTAS[iva].t})</option>
+                {LISTA_ALICUOTAS.map((x) => (
+                  <option key={x} value={x}>
+                    {ALICUOTAS[x].t}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <label className="block sm:col-span-3">
             Descripción
             <textarea name="descripcion" rows={2} defaultValue={p?.descripcion ?? inicial?.descripcion ?? ""} className="campo mt-1" />
