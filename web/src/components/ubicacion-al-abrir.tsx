@@ -117,8 +117,10 @@ export function UbicacionAlAbrir() {
     pedir(() => setCartel("bloqueada"));
   };
 
+  // data-nosnippet: que Google no use este texto como descripción de la página.
   return (
     <div
+      data-nosnippet=""
       className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 p-3 sm:items-center"
       onClick={cerrar}
     >
