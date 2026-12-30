@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PLANTILLA_EXCEL, PLANTILLA_GOOGLE } from "@/components/planilla-modelo";
 import { Preguntas, type Pregunta } from "@/components/preguntas";
+import { VentaPrueba } from "@/components/venta-prueba";
 import { MAIL_CONTACTO } from "@/lib/legal";
 import { vistaPrevia } from "@/lib/sitio";
 
@@ -156,7 +157,12 @@ export default function PaginaComercios() {
             Ya tengo cuenta
           </Link>
         </div>
+        <a href="#venta-de-prueba" className="mt-4 inline-block py-2 text-sm font-semibold underline underline-offset-4">
+          Probalo ahora, sin crear cuenta ↓
+        </a>
       </section>
+
+      <VentaPrueba crear={CREAR} />
 
       <section className="tarjeta rounded-3xl p-6 sm:p-8">
         <h2 className="text-xl font-bold">Cómo funciona</h2>
