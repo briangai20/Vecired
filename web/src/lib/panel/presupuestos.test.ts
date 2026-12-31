@@ -63,6 +63,17 @@ describe("pdfPresupuesto", () => {
       expect(t.includes("/L Do")).toBe(!!logo);
     }
   });
+  it("lleva la X, la leyenda y, si están cargados, los datos fiscales y los códigos", () => {
+    const sin = latin(pdfPresupuesto(base));
+    expect(sin).toContain("(X) Tj");
+    expect(sin).toContain("Documento no v\xe1lido como factura");
+    expect(sin).not.toContain("(CUIT:)");
+    expect(sin).not.toContain("ART\xcdCULO");
+    const fiscal = { razon: "Ana SRL", cuit: "30712345678", condicion: "monotributo" as const, iibb: null, inicio: "2020-03-01" };
+    const con = latin(pdfPresupuesto({ ...base, items: [{ ...base.items[0], codigo: "7791234567890" }], comercio: { ...base.comercio, fiscal } }));
+    for (const t of ["30-71234567-8", "Responsable monotributo", "01/03/2020", "Ana SRL", "ART\xcdCULO", "7791234567890"]) expect(con).toContain(t);
+    expect(con).not.toContain("(Ingresos brutos:)");
+  });
   it("muchos productos pasan a otra hoja", () => {
     expect(latin(pdfPresupuesto({ ...base, items: Array.from({ length: 120 }, () => base.items[0]) }))).toMatch(/\/Count [34] /);
   });

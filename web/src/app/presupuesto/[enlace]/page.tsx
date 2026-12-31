@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Presupuesto", robots: { index: false
 export default function PaginaPresupuestoCliente({ params }: { params: Promise<{ enlace: string }> }) {
   return (
     <div className="panel-claro flex-1 bg-[#eef1f6] px-3 py-6 print:bg-white print:p-0">
-      <Suspense fallback={<div className="mx-auto h-96 max-w-2xl animate-pulse rounded-2xl bg-white" />}>
+      <Suspense fallback={<div className="mx-auto h-96 max-w-3xl animate-pulse rounded-2xl bg-white" />}>
         <Contenido params={params} />
       </Suspense>
     </div>
@@ -42,7 +42,7 @@ async function Contenido({ params }: { params: Promise<{ enlace: string }> }) {
   const datos: DatosPresupuesto = { ...p, items: itemsDe(p.items), subtotal: Number(p.subtotal), total: Number(p.total), fecha: p.creado };
   const vencido = p.vence < fechaAR(new Date());
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-3xl print:max-w-none">
       {vencido && !p.cancelado ? (
         <p className="mb-4 rounded-xl border-l-4 border-[#b45309] bg-[#b45309]/10 px-3 py-2 text-sm text-marino print:hidden">Este presupuesto venció el {fechaVence(p.vence)}. Consultale al comercio si mantiene los precios.</p>
       ) : null}

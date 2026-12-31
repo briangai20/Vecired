@@ -1,3 +1,5 @@
+import { CONDICIONES_EMISOR, type CondicionEmisor } from "@/lib/arca/tipos";
+import { cuitConGuiones } from "@/lib/cuit";
 import { plataExacta } from "@/lib/formato";
 import { nombreMedio } from "./gestion";
 import { cantidadDe, importe } from "./peso";
@@ -6,7 +8,7 @@ import { cantidadDe, importe } from "./peso";
 // el mostrador y salen con el logo y los datos del comercio. Acá, lo que se
 // puede probar sin pantalla ni base.
 
-export type ItemPresupuesto = { producto?: number | null; nombre: string; cantidad: number; precio: number; unidad?: string };
+export type ItemPresupuesto = { producto?: number | null; nombre: string; cantidad: number; precio: number; unidad?: string; codigo?: string | null };
 export type Presupuesto = {
   id: number;
   numero: number;
@@ -26,9 +28,12 @@ export type Presupuesto = {
   venta: number | null; // número de la venta, si se vendió
 };
 
+// Los datos de Facturas (arca_datos), si el comercio los cargó.
+export type FiscalPresupuesto = { razon: string; cuit: string; condicion: CondicionEmisor; iibb: string | null; inicio: string | null };
+
 // Lo que hace falta para mostrarlo: lo usan el panel, el PDF y el enlace del cliente.
 export type DatosPresupuesto = Pick<Presupuesto, "numero" | "nombre" | "nota" | "items" | "subtotal" | "total" | "medio" | "vence" | "fecha"> & {
-  comercio: { nombre: string; rubro?: string | null; direccion: string | null; whatsapp: string | null; logo: string | null };
+  comercio: { nombre: string; rubro?: string | null; direccion: string | null; whatsapp: string | null; logo: string | null; fiscal?: FiscalPresupuesto | null };
 };
 
 export type EstadoPresupuesto = "vigente" | "vencido" | "vendido" | "cancelado";
@@ -40,6 +45,20 @@ export const numeroPresupuesto = (n: number) => String(n).padStart(5, "0");
 // "2026-12-31" -> "31/12/2026"
 export const fechaVence = (v: string) => v.split("-").reverse().join("/");
 export const fechaHecho = (iso: string) => new Date(iso).toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", year: "numeric" });
+
+export const condicionVenta = (medio: string | null) => (medio === "fiado" ? "Cuenta corriente" : "Contado");
+export function datosFiscales(f: FiscalPresupuesto | null | undefined): [string, string][] {
+  if (!f) return [];
+  const filas: [string, string | null][] = [
+    ["Condición IVA", CONDICIONES_EMISOR[f.condicion]],
+    ["CUIT", cuitConGuiones(f.cuit)],
+    ["Ingresos brutos", f.iibb],
+    ["Inicio de actividades", f.inicio && fechaVence(f.inicio)],
+  ];
+  return filas.filter((x): x is [string, string] => !!x[1]);
+}
+// Impreso: si entra en una hoja, los cuadros la ocupan entera.
+export const entraEnUnaHoja = (d: Pick<Presupuesto, "items" | "nota">) => d.items.length <= 20 && (d.nota ?? "").split("\n").length <= 8;
 
 // Con promos que dependen de cómo paga, el total vale solo para ese medio.
 export const aclaracionMedio = (p: Pick<Presupuesto, "subtotal" | "total" | "medio">) => (p.total < p.subtotal && p.medio ? `Precio pagando con ${nombreMedio(p.medio).toLowerCase()}` : null);

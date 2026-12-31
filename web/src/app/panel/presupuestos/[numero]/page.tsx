@@ -32,10 +32,27 @@ export default async function PaginaPresupuesto({ params }: { params: Promise<{ 
   if (!data) notFound();
   const p = aPresupuesto(data);
   const c = a.comercio;
-  const datos: DatosPresupuesto = { ...p, comercio: { nombre: c.nombre, rubro: c.rubro, direccion: c.direccion, whatsapp: c.whatsapp, logo: c.logo_url } };
+  const ids = p.items.flatMap((i) => (i.producto ? [i.producto] : []));
+  const [{ data: fiscal }, { data: productos }] = await Promise.all([
+    supabase.from("arca_datos").select("cuit, razon_social, condicion, inicio_actividades, ingresos_brutos").eq("comercio_id", c.id).maybeSingle(),
+    supabase.from("productos").select("id, codigo").eq("comercio_id", c.id).in("id", ids),
+  ]);
+  const codigos = new Map(productos?.map((x) => [x.id, x.codigo]));
+  const datos: DatosPresupuesto = {
+    ...p,
+    items: p.items.map((i) => ({ ...i, codigo: i.producto ? codigos.get(i.producto) : null })),
+    comercio: {
+      nombre: c.nombre,
+      rubro: c.rubro,
+      direccion: c.direccion,
+      whatsapp: c.whatsapp,
+      logo: c.logo_url,
+      fiscal: fiscal ? { razon: fiscal.razon_social, cuit: fiscal.cuit, condicion: fiscal.condicion, iibb: fiscal.ingresos_brutos, inicio: fiscal.inicio_actividades } : null,
+    },
+  };
   const estado = estadoPresupuesto(p, fechaAR(new Date()));
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-3xl print:max-w-none">
       <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
         <BotonWhatsapp telefono={p.telefono} texto={mensajePresupuesto(p, c.nombre, `${SITIO}/presupuesto/${p.enlace}`)} titulo="Mandar el presupuesto por WhatsApp" className="rounded-xl bg-[#25d366] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#1ebe5a]">
           Mandar por WhatsApp

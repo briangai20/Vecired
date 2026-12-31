@@ -362,4 +362,39 @@ a img {
     padding: 0;
     font-family: Arial, Helvetica, sans-serif;
   }
+  /* El presupuesto: conserva los cuadros grises y ocupa la hoja. */
+  .panel-claro .hoja-x,
+  .panel-claro .hoja-x * {
+    border-color: #b0b0b0 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .panel-claro .hoja-x .hoja-x-blanco,
+  .panel-claro .hoja-x .hoja-x-blanco * {
+    color: #fff !important;
+  }
+  html:has(.hoja-x),
+  body:has(.hoja-x) {
+    background: #fff;
+  }
+  .hoja-x {
+    page: presupuesto;
+    min-height: 275mm;
+    padding: 10mm;
+    font-family: Arial, Helvetica, sans-serif;
+  }
+  .hoja-x-larga {
+    page: presupuesto-largo;
+    min-height: 0;
+    padding: 0;
+  }
+}
+/* Sin margen, el navegador no agrega la fecha ni la dirección de la página. */
+@page presupuesto {
+  size: A4;
+  margin: 0;
+}
+@page presupuesto-largo {
+  size: A4;
+  margin: 10mm;
 }

@@ -1,14 +1,14 @@
 import { plataExacta } from "@/lib/formato";
 import { paraPDF } from "./pdf";
 import { importe, porUnidad, textoCantidad, vaSuelto } from "./peso";
-import { aclaracionMedio, fechaHecho, fechaVence, numeroPresupuesto, type DatosPresupuesto } from "./presupuestos";
+import { aclaracionMedio, condicionVenta, datosFiscales, fechaHecho, fechaVence, numeroPresupuesto, type DatosPresupuesto } from "./presupuestos";
 
 // El presupuesto en PDF, en hoja A4 y con el logo del comercio. Hecho acá mismo
 // (como lib/panel/pdf.ts), para que también salga en el iPhone.
 
 export type LogoPDF = { bytes: Uint8Array; ancho: number; alto: number }; // JPEG
 
-const [ANCHO, ALTO, MARGEN] = [595, 842, 42];
+const [ANCHO, ALTO, MARGEN] = [595, 842, 30];
 const DERECHA = ANCHO - MARGEN;
 
 // Cuánto mide cada letra de Helvetica (milésimos del cuerpo), del espacio a la "~".
@@ -58,90 +58,141 @@ export function pdfPresupuesto(d: DatosPresupuesto, logo: LogoPDF | null = null)
     paginas.push(hoja);
     y = MARGEN;
   };
-  const texto = (t: string, x: number, base: number, cuerpo: number, o: { negrita?: boolean; derecha?: boolean; gris?: boolean } = {}) =>
-    hoja.push(`BT ${o.gris ? "0.35" : "0"} g /${o.negrita ? "N" : "H"} ${num(cuerpo)} Tf ${num(o.derecha ? x - medir(t, cuerpo, o.negrita) : x)} ${num(ALTO - base)} Td (${escapar(t)}) Tj ET`);
-  const raya = (alto: number, grosor = 0.7) => hoja.push(`0.6 G ${grosor} w ${MARGEN} ${num(ALTO - alto)} m ${DERECHA} ${num(ALTO - alto)} l S`);
-  const lugar = (alto: number) => {
-    if (y + alto <= ALTO - MARGEN) return false;
-    nueva();
-    return true;
+  type Estilo = { negrita?: boolean; derecha?: boolean; tono?: number };
+  const texto = (t: string, x: number, base: number, cuerpo: number, o: Estilo = {}) =>
+    hoja.push(`BT ${o.tono ?? 0} g /${o.negrita ? "N" : "H"} ${num(cuerpo)} Tf ${num(o.derecha ? x - medir(t, cuerpo, o.negrita) : x)} ${num(ALTO - base)} Td (${escapar(t)}) Tj ET`);
+  const cuadro = (x: number, desde: number, ancho: number, alto: number) => hoja.push(`0.72 G 2.2 w ${num(x)} ${num(ALTO - desde - alto)} ${num(ancho)} ${num(alto)} re S`);
+  const relleno = (x: number, desde: number, ancho: number, alto: number, tono: number) => hoja.push(`${tono} g ${num(x)} ${num(ALTO - desde - alto)} ${num(ancho)} ${num(alto)} re f`);
+  // "Título: valor", en los renglones que hagan falta. Devuelve la última línea usada.
+  const dato = (titulo: string, valor: string, x: number, base: number, ancho: number) => {
+    const sangria = medir(`${titulo}: `, 9, true) + 2;
+    texto(`${titulo}:`, x, base, 9, { negrita: true });
+    const lineas = partir(valor, ancho - sangria, 9);
+    lineas.forEach((t, n) => texto(t, x + sangria, base + n * 12, 9));
+    return base + (lineas.length - 1) * 12;
   };
+  const UTIL = DERECHA - MARGEN;
+  const [AIRE, HUECO] = [10, 7]; // adentro de cada cuadro y entre uno y otro
 
-  // Encabezado: a la izquierda el comercio, a la derecha el número y las fechas.
+  // Encabezado: el comercio, la letra X en el medio, y el número con los datos fiscales.
   nueva();
   const c = d.comercio;
-  let x = MARGEN;
-  let bajo = MARGEN;
+  const medio = ANCHO / 2;
+  const LETRA = 38;
+  const izquierda = MARGEN + AIRE;
+  let x = izquierda;
+  let bajo = MARGEN + 8;
   if (logo && logo.ancho > 0 && logo.alto > 0) {
-    const escala = Math.min(90 / logo.ancho, 72 / logo.alto);
+    const escala = Math.min(80 / logo.ancho, 56 / logo.alto);
     const [w, h] = [logo.ancho * escala, logo.alto * escala];
-    hoja.push(`q ${num(w)} 0 0 ${num(h)} ${MARGEN} ${num(ALTO - MARGEN - h)} cm /L Do Q`);
-    x += w + 14;
+    hoja.push(`q ${num(w)} 0 0 ${num(h)} ${num(x)} ${num(ALTO - bajo - h)} cm /L Do Q`);
+    x += w + 10;
     bajo += h;
   }
-  const anchoDatos = DERECHA - 170 - x;
-  let yd = MARGEN;
-  for (const t of partir(c.nombre, anchoDatos, 16, true)) texto(t, x, (yd += 17), 16, { negrita: true });
-  for (const dato of [c.rubro, c.direccion, c.whatsapp ? `WhatsApp ${c.whatsapp}` : null]) if (dato) for (const t of partir(dato, anchoDatos, 9.5)) texto(t, x, (yd += 13), 9.5, { gris: true });
-  texto("PRESUPUESTO", DERECHA, MARGEN + 15, 15, { negrita: true, derecha: true });
-  texto(`N.º ${numeroPresupuesto(d.numero)}`, DERECHA, MARGEN + 32, 11, { derecha: true });
-  texto(`Fecha: ${fechaHecho(d.fecha)}`, DERECHA, MARGEN + 47, 9.5, { derecha: true });
-  texto(`Vale hasta: ${fechaVence(d.vence)}`, DERECHA, MARGEN + 60, 9.5, { derecha: true });
-  y = Math.max(bajo, yd, MARGEN + 60) + 14;
-  raya(y, 1.2);
-  if (d.nombre) {
-    y += 18;
-    texto(`Para: ${d.nombre}`, MARGEN, y, 11, { negrita: true });
-  }
+  const topeIzquierdo = medio - LETRA / 2 - 8;
+  let yi = MARGEN + 6;
+  for (const t of partir(c.nombre, topeIzquierdo - x, 15, true)) texto(t, x, (yi += 17), 15, { negrita: true });
+  if (c.rubro) for (const t of partir(c.rubro, topeIzquierdo - x, 9)) texto(t, x, (yi += 12), 9);
+  yi = Math.max(yi, bajo) + 4;
+  for (const [t, v] of [["Razón social", c.fiscal?.razon], ["Domicilio", c.direccion], ["WhatsApp", c.whatsapp]]) if (t && v) yi = dato(t, v, izquierda, yi + 13, topeIzquierdo - izquierda);
 
-  // Los productos.
-  const [xCant, xDetalle, xPrecio] = [MARGEN, MARGEN + 62, DERECHA - 90];
+  const xd = medio + LETRA / 2 + 12;
+  texto("Documento no válido como factura", xd, MARGEN + 15, 8.5);
+  texto("PRESUPUESTO", xd, MARGEN + 34, 15, { negrita: true });
+  texto(fechaHecho(d.fecha), xd, MARGEN + 50, 10);
+  texto(`N.º ${numeroPresupuesto(d.numero)}`, xd + 76, MARGEN + 50, 10, { negrita: true });
+  let yd = MARGEN + 54;
+  for (const [t, v] of datosFiscales(c.fiscal)) yd = dato(t, v, xd, yd + 13, DERECHA - AIRE - xd);
+
+  const altoCabeza = Math.max(yi, yd) + AIRE - MARGEN;
+  cuadro(MARGEN, MARGEN, UTIL, altoCabeza);
+  relleno(medio - LETRA / 2, MARGEN, LETRA, LETRA, 0.42);
+  texto("X", medio - medir("X", 26) / 2, MARGEN + 28, 26, { negrita: true, tono: 1 });
+  hoja.push(`0.72 G 0.8 w ${num(medio)} ${num(ALTO - MARGEN - LETRA)} m ${num(medio)} ${num(ALTO - MARGEN - altoCabeza)} l S`);
+  y = MARGEN + altoCabeza + HUECO;
+
+  // El cliente.
+  const desdeCliente = y;
+  y = dato("Cliente", d.nombre ?? "Consumidor final", izquierda, y + 16, UTIL - 2 * AIRE) + 15;
+  dato("Condición de venta", condicionVenta(d.medio), izquierda, y, UTIL / 2 - AIRE);
+  dato("Vale hasta", fechaVence(d.vence), xd, y, DERECHA - AIRE - xd);
+  y += AIRE;
+  cuadro(MARGEN, desdeCliente, UTIL, y - desdeCliente);
+  y += HUECO;
+
+  // Los productos: el cuadro llega siempre hasta abajo.
+  const conCodigo = d.items.some((i) => i.codigo);
+  const anchoCodigo = conCodigo ? 82 : 0;
+  const [xTotal, xPrecio, xCant] = [DERECHA - AIRE, DERECHA - AIRE - 82, DERECHA - AIRE - 172];
+  const xDetalle = izquierda + anchoCodigo;
+  const FONDO = ALTO - MARGEN;
+  let desdeItems = y;
   const titulos = () => {
-    y += 20;
-    texto("Cant.", xCant, y, 9, { gris: true });
-    texto("Detalle", xDetalle, y, 9, { gris: true });
-    texto("Precio", xPrecio, y, 9, { gris: true, derecha: true });
-    texto("Importe", DERECHA, y, 9, { gris: true, derecha: true });
-    y += 6;
-    raya(y);
+    desdeItems = y;
+    relleno(MARGEN, y, UTIL, 21, 0.92);
+    if (conCodigo) texto("ARTÍCULO", izquierda, y + 14, 8.5, { negrita: true });
+    texto("DETALLE", xDetalle, y + 14, 8.5, { negrita: true });
+    texto("CANT.", xCant, y + 14, 8.5, { negrita: true, derecha: true });
+    texto("PRECIO", xPrecio, y + 14, 8.5, { negrita: true, derecha: true });
+    texto("TOTAL", xTotal, y + 14, 8.5, { negrita: true, derecha: true });
+    y += 25;
   };
+  const cerrar = (hasta: number) => cuadro(MARGEN, desdeItems, UTIL, hasta - desdeItems);
   titulos();
   for (const i of d.items) {
-    const nombre = partir(i.nombre, xPrecio - 95 - xDetalle, 10.5);
-    if (lugar(nombre.length * 13 + 8)) titulos();
-    const base = y + 15;
-    texto(textoCantidad(i.cantidad, i.unidad), xCant, base, 10.5);
-    nombre.forEach((t, n) => texto(t, xDetalle, base + n * 13, 10.5));
-    texto(`${plataExacta(i.precio)}${vaSuelto(i.unidad) ? porUnidad(i.unidad) : ""}`, xPrecio, base, 10.5, { derecha: true });
-    texto(plataExacta(importe(i.precio, i.cantidad)), DERECHA, base, 10.5, { derecha: true });
-    y = base + (nombre.length - 1) * 13 + 5;
-  }
-  lugar(80);
-  y += 6;
-  raya(y, 1.2);
-  if (d.total < d.subtotal) {
-    y += 16;
-    texto(`Subtotal ${plataExacta(d.subtotal)}`, DERECHA, y, 10.5, { derecha: true });
-    y += 14;
-    texto(`Descuentos -${plataExacta(d.subtotal - d.total)}`, DERECHA, y, 10.5, { derecha: true });
-  }
-  y += 24;
-  // "Total" y la plata van separados para que la medida de los números sea exacta.
-  texto(plataExacta(d.total), DERECHA, y, 18, { negrita: true, derecha: true });
-  texto("Total", DERECHA - medir(plataExacta(d.total), 18) - 10, y, 18, { negrita: true, derecha: true });
-  const aclara = aclaracionMedio(d);
-  if (aclara) texto(aclara, DERECHA, (y += 14), 9.5, { derecha: true, gris: true });
-  if (d.nota) {
-    y += 12;
-    for (const t of partir(d.nota, DERECHA - MARGEN, 10.5)) {
-      lugar(16);
-      y += 14;
-      texto(t, MARGEN, y, 10.5);
+    const nombre = partir(i.nombre, xCant - 58 - xDetalle, 9.5);
+    const codigo = i.codigo ? partir(i.codigo, anchoCodigo - 6, 9) : [];
+    const alto = Math.max(nombre.length, codigo.length) * 12 + 4;
+    if (y + alto > FONDO - 4) {
+      cerrar(FONDO);
+      nueva();
+      titulos();
     }
+    const base = y + 11;
+    codigo.forEach((t, n) => texto(t, izquierda, base + n * 12, 9));
+    nombre.forEach((t, n) => texto(t, xDetalle, base + n * 12, 9.5));
+    texto(textoCantidad(i.cantidad, i.unidad), xCant, base, 9.5, { derecha: true });
+    texto(`${plataExacta(i.precio)}${vaSuelto(i.unidad) ? porUnidad(i.unidad) : ""}`, xPrecio, base, 9.5, { derecha: true });
+    texto(plataExacta(importe(i.precio, i.cantidad)), xTotal, base, 9.5, { derecha: true });
+    y += alto;
   }
-  lugar(34);
-  y += 26;
-  texto(`Los precios valen hasta el ${fechaVence(d.vence)}. Presupuesto no válido como factura.`, MARGEN, y, 9, { gris: true });
+
+  // Abajo de todo: las aclaraciones y los totales.
+  const xTotales = DERECHA - 230;
+  const anchoNota = xTotales - izquierda - AIRE;
+  let nota = d.nota ? partir(d.nota, anchoNota, 9) : [];
+  if (nota.length > 30) nota = partir(d.nota!.replace(/\s+/g, " "), anchoNota, 9);
+  const aclara = aclaracionMedio(d);
+  const altoFinal = aclara ? 46 : 32;
+  const altoPie = Math.max(110, nota.length * 12 + 42);
+  let desdePie = FONDO - altoPie;
+  if (y > desdePie - HUECO) {
+    cerrar(FONDO);
+    nueva();
+    desdePie = y;
+  } else cerrar(desdePie - HUECO);
+  nota.forEach((t, n) => texto(t, izquierda, desdePie + 17 + n * 12, 9));
+  texto(`Los precios valen hasta el ${fechaVence(d.vence)}.`, izquierda, desdePie + altoPie - 10, 9);
+  const izqTotales = xTotales + AIRE;
+  texto("SUBTOTAL", izqTotales, desdePie + 18, 9, { negrita: true });
+  texto(plataExacta(d.subtotal), xTotal, desdePie + 18, 9.5, { derecha: true });
+  if (d.total < d.subtotal) {
+    texto("DESCUENTOS", izqTotales, desdePie + 34, 9, { negrita: true });
+    texto(`-${plataExacta(d.subtotal - d.total)}`, xTotal, desdePie + 34, 9.5, { derecha: true });
+  }
+  const desdeTotal = desdePie + altoPie - altoFinal;
+  relleno(xTotales, desdeTotal, DERECHA - xTotales, altoFinal, 0.92);
+  texto("TOTAL", izqTotales, desdeTotal + 21, 12, { negrita: true });
+  texto(plataExacta(d.total), xTotal, desdeTotal + 22, 15, { negrita: true, derecha: true });
+  if (aclara) texto(aclara, xTotal, desdeTotal + 37, 8.5, { derecha: true });
+  cuadro(MARGEN, desdePie, UTIL, altoPie);
+  cuadro(xTotales, desdePie, DERECHA - xTotales, altoPie);
+  cuadro(xTotales, desdeTotal, DERECHA - xTotales, altoFinal);
+  if (paginas.length > 1)
+    paginas.forEach((p, n) => {
+      hoja = p;
+      texto(`Presupuesto N.º ${numeroPresupuesto(d.numero)} · Hoja ${n + 1} de ${paginas.length}`, DERECHA, ALTO - 16, 8, { derecha: true });
+    });
 
   // El archivo. Todo con letras de un byte (la foto también), así los lugares quedan bien contados.
   const dibujos = paginas.map((p) => p.join("\n"));
