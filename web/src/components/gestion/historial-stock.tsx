@@ -36,7 +36,7 @@ const MOTIVOS: Record<Movimiento["motivo"], string> = {
 
 // Cada cambio de stock, con el motivo: para entender por qué un producto
 // tiene lo que tiene.
-export function HistorialStock({ movimientos }: { movimientos: Movimiento[] }) {
+export function HistorialStock({ movimientos, vacio, pie }: { movimientos: Movimiento[]; vacio: string; pie: string }) {
   const [busca, setBusca] = useState("");
   const [motivo, setMotivo] = useState<"" | Movimiento["motivo"]>("");
   const { lista, ...hallado } = useMemo(
@@ -45,7 +45,7 @@ export function HistorialStock({ movimientos }: { movimientos: Movimiento[] }) {
   );
 
   if (!movimientos.length) {
-    return <p className="text-sm text-(--t-suave)">Todavía no hay cambios de stock anotados. Desde ahora queda registrado cada venta, reserva y cambio a mano.</p>;
+    return <p className="text-sm text-(--t-suave)">{vacio}</p>;
   }
   return (
     <div>
@@ -84,7 +84,7 @@ export function HistorialStock({ movimientos }: { movimientos: Movimiento[] }) {
         ))}
       </VerMas>
       {!lista.length ? <p className="py-4 text-center text-sm text-(--t-tenue)">No hay cambios con ese filtro.</p> : null}
-      <p className="mt-2 text-[11px] text-(--t-tenue)">Se muestran los últimos 300 cambios.</p>
+      <p className="mt-2 text-[11px] text-(--t-tenue)">{pie}</p>
     </div>
   );
 }
