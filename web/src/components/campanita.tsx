@@ -60,6 +60,18 @@ let conexion = 0;
 
 const SIN_SONIDO = "vecired-sin-sonido";
 
+// Hasta qué aviso ya vio en este aparato (el número más alto): el contador de la
+// campanita solo cuenta los que llegaron después. Es aparte de "leído", que es
+// de cada aviso y se marca al abrirlo.
+const claveVistos = (yo: string) => `vecired-avisos-vistos-${yo}`;
+const leerVistos = (yo: string) => {
+  try {
+    return typeof window === "undefined" ? 0 : Number(localStorage.getItem(claveVistos(yo))) || 0;
+  } catch {
+    return 0;
+  }
+};
+
 // "Ding" corto de dos notas, armado en el navegador (sin archivos de audio).
 // Los navegadores solo dejan sonar después de que la persona tocó la página
 // una vez, así que el audio se "destraba" con el primer toque.
@@ -114,11 +126,10 @@ export function Campanita({ yo, lugar = "sitio" }: { yo: string; lugar?: "sitio"
       return false;
     }
   });
-  // Las que estaban sin leer al abrir la lista: ya cuentan como leídas, pero
-  // quedan resaltadas hasta cerrarla, para distinguir las nuevas.
-  const [nuevas, setNuevas] = useState<ReadonlySet<number>>(new Set());
+  const [vistos, setVistos] = useState(() => leerVistos(yo));
   const caja = useRef<HTMLDivElement>(null);
   const noLeidas = lista.filter((n) => !n.leida_en).length;
+  const sinVer = lista.filter((n) => !n.leida_en && n.id > vistos).length;
   const visibles = lista.filter((n) => pasa(n, filtro));
   // Solo las pestañas que tienen algo (Todas siempre).
   const filtros = FILTROS.filter(([f]) => f === "todas" || f === filtro || lista.some((n) => pasa(n, f)));
@@ -187,8 +198,29 @@ export function Campanita({ yo, lugar = "sitio" }: { yo: string; lugar?: "sitio"
   // Contador en el título de la pestaña: "(2) VeciRed".
   useEffect(() => {
     const base = document.title.replace(/^\(\d+\) /, "");
-    document.title = noLeidas ? `(${noLeidas}) ${base}` : base;
-  }, [noLeidas]);
+    document.title = sinVer ? `(${sinVer}) ${base}` : base;
+  }, [sinVer]);
+
+  // Con la lista abierta se va el número, también por lo que llega mientras se
+  // está mirando. Los avisos siguen sin leer hasta abrir cada uno.
+  useEffect(() => {
+    if (!abierta || !sinVer || document.visibilityState !== "visible") return;
+    const ultimo = Math.max(...lista.map((n) => n.id));
+    const t = setTimeout(() => {
+      setVistos(ultimo);
+      try {
+        localStorage.setItem(claveVistos(yo), String(ultimo));
+      } catch {}
+    }, 0);
+    return () => clearTimeout(t);
+  }, [abierta, sinVer, lista, yo]);
+
+  // Vistos en otra pestaña de este mismo aparato.
+  useEffect(() => {
+    const cambio = (e: StorageEvent) => e.key === claveVistos(yo) && setVistos(leerVistos(yo));
+    window.addEventListener("storage", cambio);
+    return () => window.removeEventListener("storage", cambio);
+  }, [yo]);
 
   // Cerrar al tocar afuera.
   useEffect(() => {
@@ -198,25 +230,12 @@ export function Campanita({ yo, lugar = "sitio" }: { yo: string; lugar?: "sitio"
     return () => document.removeEventListener("pointerdown", fuera);
   }, [abierta]);
 
-  const marcar = useCallback(async (ids: number[]) => {
+  async function marcar(ids: number[]) {
     if (!ids.length) return;
     const ahora = new Date().toISOString();
     setLista((l) => l.map((n) => (ids.includes(n.id) ? { ...n, leida_en: n.leida_en ?? ahora } : n)));
     await supabaseNavegador().from("notificaciones").update({ leida_en: ahora }).in("id", ids);
-  }, []);
-
-  // Con la lista abierta, todo queda leído y se va el número (también lo que
-  // llega mientras se está mirando).
-  useEffect(() => {
-    if (!abierta || document.visibilityState !== "visible") return;
-    const ids = lista.filter((n) => !n.leida_en).map((n) => n.id);
-    if (!ids.length) return;
-    const t = setTimeout(() => {
-      setNuevas((v) => new Set([...v, ...ids]));
-      void marcar(ids);
-    }, 0);
-    return () => clearTimeout(t);
-  }, [abierta, lista, marcar]);
+  }
 
   function cambiarSonido() {
     const nuevo = !silencio;
@@ -230,8 +249,7 @@ export function Campanita({ yo, lugar = "sitio" }: { yo: string; lugar?: "sitio"
     }
   }
 
-  const esNueva = (n: Notificacion) => !n.leida_en || nuevas.has(n.id);
-  const nuevasDe = (f: Filtro) => lista.filter((n) => esNueva(n) && pasa(n, f)).length;
+  const sinLeerDe = (f: Filtro) => lista.filter((n) => !n.leida_en && pasa(n, f)).length;
 
   return (
     <div ref={caja} className="shrink-0 sm:relative">
@@ -239,10 +257,9 @@ export function Campanita({ yo, lugar = "sitio" }: { yo: string; lugar?: "sitio"
         type="button"
         onClick={() => {
           prepararAudio();
-          if (!abierta) setNuevas(new Set());
           setAbierta((v) => !v);
         }}
-        aria-label={noLeidas ? `Avisos: ${noLeidas} sin leer` : "Avisos"}
+        aria-label={sinVer ? `Avisos: ${sinVer} ${sinVer === 1 ? "nuevo" : "nuevos"}` : "Avisos"}
         aria-expanded={abierta}
         className="relative grid h-10 w-10 place-items-center rounded-xl border border-white/30 text-white transition hover:bg-white/10"
       >
@@ -250,9 +267,9 @@ export function Campanita({ yo, lugar = "sitio" }: { yo: string; lugar?: "sitio"
           <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
           <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
         </svg>
-        {noLeidas ? (
+        {sinVer ? (
           <span className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-naranja px-1 text-[11px] font-bold">
-            {noLeidas > 9 ? "9+" : noLeidas}
+            {sinVer > 9 ? "9+" : sinVer}
           </span>
         ) : null}
       </button>
@@ -271,6 +288,11 @@ export function Campanita({ yo, lugar = "sitio" }: { yo: string; lugar?: "sitio"
               <button type="button" onClick={cambiarSonido} className="underline" aria-pressed={!silencio}>
                 {silencio ? "🔇 Sin sonido" : "🔔 Con sonido"}
               </button>
+              {noLeidas ? (
+                <button type="button" onClick={() => marcar(lista.filter((n) => !n.leida_en).map((n) => n.id))} className="underline">
+                  Marcar leídos
+                </button>
+              ) : null}
             </div>
           </div>
           {/* Pestañas por tipo de aviso: en el celular se deslizan con el dedo; en la
@@ -281,7 +303,7 @@ export function Campanita({ yo, lugar = "sitio" }: { yo: string; lugar?: "sitio"
             className="sin-barra flex gap-1.5 overflow-x-auto border-b border-marino/10 px-3 py-2 [@media(hover:hover)]:flex-wrap [@media(hover:hover)]:overflow-visible"
           >
             {filtros.map(([f, etiqueta]) => {
-              const n = nuevasDe(f);
+              const n = sinLeerDe(f);
               const activo = f === filtro;
               return (
                 <button
@@ -312,7 +334,7 @@ export function Campanita({ yo, lugar = "sitio" }: { yo: string; lugar?: "sitio"
                       void marcar([n.id]);
                       setAbierta(false);
                     }}
-                    className={`flex gap-3 px-4 py-3 text-sm transition hover:bg-marino/5 ${esNueva(n) ? "bg-marino/[0.04]" : "text-marino/65"}`}
+                    className={`flex gap-3 px-4 py-3 text-sm transition ${n.leida_en ? "text-marino/65 hover:bg-marino/5" : "bg-naranja/10 hover:bg-naranja/15"}`}
                   >
                     <span aria-hidden className="shrink-0 text-base leading-5">
                       {ICONO[categoriaDe(n)]}
@@ -320,8 +342,8 @@ export function Campanita({ yo, lugar = "sitio" }: { yo: string; lugar?: "sitio"
                     <span className="min-w-0 flex-1">
                       {/* Título a la izquierda y la fecha arriba a la derecha. */}
                       <span className="flex items-start justify-between gap-2">
-                        <span className={`min-w-0 ${esNueva(n) ? "font-semibold" : ""}`}>
-                          {esNueva(n) ? <span aria-label="Nuevo" className="mr-1.5 inline-block h-2 w-2 rounded-full bg-marino align-middle" /> : null}
+                        <span className={`min-w-0 ${n.leida_en ? "" : "font-semibold"}`}>
+                          {n.leida_en ? null : <span aria-label="Sin leer" className="mr-1.5 inline-block h-2 w-2 rounded-full bg-naranja align-middle" />}
                           {n.titulo}
                         </span>
                         <span className="shrink-0 pt-0.5 text-[11px] whitespace-nowrap text-marino/55">{hace(n.creada_en)}</span>
