@@ -352,6 +352,15 @@ export const ARTICULOS: Articulo[] = [
     seccion: "impresora",
   },
   {
+    id: "sugerencias-rubro",
+    tema: "Equipo y configuración",
+    p: "¿Cómo armo el panel para mi rubro?",
+    pasos: ["Entrá a Mi gestión.", "En Sugerencias, buscá y tocá tu rubro.", "Mirá qué se prende, cambiá lo que quieras y tocá “Usar este panel”."],
+    nota: "Lo puede hacer solo el dueño. Podés elegir otro rubro cuando quieras: no se borra nada.",
+    palabras: "sugerencia rubro kiosco ferretería almacén configurar empezar funciones",
+    seccion: "gestion",
+  },
+  {
     id: "apagar-funciones",
     tema: "Equipo y configuración",
     p: "Veo cosas que no uso. ¿Las puedo sacar?",

@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { MODULOS, modulosPara, novedades, seccionApagada, sugeridos, tipoRubro, usaFuncion } from "./modulos";
+import { MODULOS, modulosPara, novedades, seccionApagada, sugeridos, rubrosDe, usaFuncion } from "./modulos";
+import { GRUPOS_RUBRO, RUBROS_GESTION } from "./rubros-gestion";
 import { SECCIONES } from "./secciones";
 
 describe("mi gestión", () => {
   it("reconoce el rubro aunque lo escriban distinto", () => {
-    expect(tipoRubro("KIOSCO 24 hs")).toBe("almacen");
-    expect(tipoRubro("Almacén")).toBe("almacen");
-    expect(tipoRubro("Pinturería")).toBe("ferreteria");
-    expect(tipoRubro("Herrajes")).toBe("ferreteria");
-    expect(tipoRubro("mercería")).toBe("merceria");
-    expect(tipoRubro("MASCOTAS")).toBe("mascotas");
-    expect(tipoRubro("Librería")).toBe("general");
+    const ids = (t: string) => rubrosDe(t).map((r) => r.id);
+    expect(ids("KIOSCO 24 hs")).toEqual(["kiosco"]);
+    expect(ids("Almacén")).toEqual(["almacen"]);
+    expect(ids("Pinturería")).toEqual(["pintureria"]);
+    expect(ids("mercería")).toEqual(["merceria"]);
+    expect(ids("MASCOTAS")).toEqual(["mascotas"]);
+    expect(ids("Electrodomésticos")).toEqual(["electrodomesticos"]);
+    expect(ids("Almacén y fiambrería")).toEqual(["almacen", "fiambreria"]);
+    expect(ids("Algo raro")).toEqual([]);
   });
 
   it("sugiere según el rubro", () => {
@@ -19,6 +22,24 @@ describe("mi gestión", () => {
     expect(sugeridos("Mercería", false)).toEqual(["mas_vendidos", "ventas_espera", "dos_medios", "cambios", "peso", "redondeo", "presupuestos", "promos", "listas", "clientes", "compras", "deudas", "ganancia_mes", "contador", "revision", "espera", "baja_precio", "responde"]);
     expect(sugeridos("Mascotas", false)).toEqual(["mas_vendidos", "ventas_espera", "dos_medios", "cambios", "peso", "redondeo", "promos", "clientes", "compras", "deudas", "ganancia_mes", "contador", "maximo", "revision", "espera", "baja_precio", "responde", "vencimientos", "perdidas"]);
     expect(sugeridos("Juguetería", false)).toEqual(["mas_vendidos", "ventas_espera", "dos_medios", "cambios", "presupuestos", "promos", "clientes", "compras", "deudas", "ganancia_mes", "contador", "revision", "espera", "baja_precio", "responde"]);
+  });
+
+  it("cada rubro de las sugerencias está completo y se reconoce por su nombre", () => {
+    const todas = new Set(MODULOS.map((m) => m.id));
+    expect(new Set(RUBROS_GESTION.map((r) => r.id)).size).toBe(RUBROS_GESTION.length);
+    for (const r of RUBROS_GESTION) {
+      expect(rubrosDe(r.nombre).map((x) => x.id), r.nombre).toContain(r.id);
+      for (const id of [...r.con, ...(r.sin ?? [])]) expect(todas.has(id), `${r.id}: ${id}`).toBe(true);
+      for (const id of r.con) expect(MODULOS.find((m) => m.id === id)?.todos, `${r.id}: ${id} ya es de todos`).toBeUndefined();
+    }
+    for (const g of GRUPOS_RUBRO) expect(RUBROS_GESTION.some((r) => r.grupo === g)).toBe(true);
+  });
+
+  it("con dos rubros junta lo de los dos", () => {
+    const p = sugeridos("Ropa y mascotas", false);
+    for (const id of ["listas", "peso", "vencimientos"]) expect(p).toContain(id);
+    expect(sugeridos("Pizzería", false)).not.toContain("cambios");
+    expect(sugeridos("Pizzería y kiosco", false)).toContain("cambios");
   });
 
   it("el pago online se ofrece solo si Mercado Pago está habilitado", () => {

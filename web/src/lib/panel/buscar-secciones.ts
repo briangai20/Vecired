@@ -36,7 +36,7 @@ const PALABRAS: Record<string, string> = {
   cobros: "mercado pago qr tarjeta",
   impresora: "ticket cajón imprimir",
   sucursales: "locales",
-  gestion: "funciones prender apagar activar módulos redondeo balanza",
+  gestion: "sugerencias rubro armar funciones prender apagar activar módulos redondeo balanza",
   comercio: "horarios dirección logo whatsapp instagram feriados vacaciones baja datos",
   seguridad: "código pin contraseña registro autorización",
   equipo: "empleados encargado permisos invitar personas",

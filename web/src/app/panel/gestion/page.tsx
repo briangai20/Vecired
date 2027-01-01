@@ -4,7 +4,8 @@ import { Bloqueado, Encabezado } from "@/components/panel/partes";
 import { accesoPanel } from "@/lib/panel/acceso";
 import { formatosDe } from "@/lib/panel/balanza";
 import { pagoOnlineListo } from "@/lib/mercadopago/api";
-import { modulosPara, sugeridos } from "@/lib/panel/modulos";
+import { modulosPara, rubrosDe, sugeridos } from "@/lib/panel/modulos";
+import { GRUPOS_RUBRO } from "@/lib/panel/rubros-gestion";
 import { nombreRubro } from "@/lib/rubros";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { ElegirGestion } from "./elegir";
@@ -29,6 +30,7 @@ export default async function PaginaGestion() {
   ]);
   const varios = !!otros?.length;
   const sugerencia = sugeridos(a.comercio.rubro, varios);
+  const suyos = rubrosDe(a.comercio.rubro);
   const modulos = modulosPara(varios, pagoOnlineListo());
   const ids = new Set(modulos.map((m) => m.id));
   const elegidas = a.funciones?.filter((id) => ids.has(id)) ?? null;
@@ -55,6 +57,8 @@ export default async function PaginaGestion() {
       </p>
       <ElegirGestion
         rubro={nombreRubro(a.comercio.rubro)}
+        rubroInicial={{ id: suyos.length === 1 ? suyos[0].id : null, grupo: suyos[0]?.grupo ?? GRUPOS_RUBRO[0] }}
+        varios={varios}
         elegidas={elegidas}
         redondeo={guardada?.redondeo ?? 10}
         balanza={formatosDe(guardada?.balanza)}
