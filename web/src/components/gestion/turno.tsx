@@ -5,7 +5,8 @@ import { useId, useState, useSyncExternalStore, useTransition, type ReactNode } 
 import { abrirTurno, cerrarTurno, movimientoTurno, type ResultadoTurno } from "@/app/panel/turno-acciones";
 import { useConCodigo } from "@/components/panel/codigo";
 import { plata } from "@/lib/formato";
-import { dejaSugerido, type EstadoTurno } from "@/lib/panel/turnos";
+import { contadoAlCerrar } from "@/lib/panel/caja";
+import type { EstadoTurno } from "@/lib/panel/turnos";
 import { escucharPendientes, leerPendientes, type Pendiente } from "@/lib/panel/ventas-pendientes";
 
 const NADA: Pendiente[] = [];
@@ -183,14 +184,15 @@ function Movimiento({ turno, ocupado, hacer }: Comun & { turno: NonNullable<Esta
 function Cerrar({ comercioId, turno, cajeros, ocupado, hacer }: Comun & { comercioId: number; turno: NonNullable<EstadoTurno["turno"]>; cajeros: string[] }) {
   const [sigueOtro, setSigueOtro] = useState(true);
   const [sigue, setSigue] = useState("");
-  const [contado, setContado] = useState("");
-  const [dejaTxt, setDeja] = useState<string | null>(null); // null: el sugerido
+  const [sacaTxt, setSaca] = useState<string | null>(null); // null: el sugerido
+  const [dejaTxt, setDeja] = useState<string | null>(null);
   const [nota, setNota] = useState("");
   // Las ventas sin internet de este equipo entran al turno en que se suben.
   const pendientes = useSyncExternalStore(escucharPendientes, leerPendientes, () => NADA).filter((p) => p.comercio === comercioId).length;
-  const nContado = numero(contado);
-  const deja = dejaTxt ?? (Number.isNaN(nContado) ? "" : String(dejaSugerido(nContado, Number(turno.fondo), sigueOtro)));
-  const retira = nContado - numero(deja);
+  // Si sigue otro, lo normal es que quede todo; si se cierra, que quede el fondo con el que se abrió.
+  const deja = dejaTxt ?? (sigueOtro ? "" : String(turno.fondo));
+  const saca = sacaTxt ?? (sigueOtro ? "0" : "");
+  const contado = contadoAlCerrar(numero(deja), numero(saca));
   if (pendientes)
     return (
       <p role="alert" className="mt-3 border-t border-marino/10 pt-3 text-[#b45309]">
@@ -202,7 +204,7 @@ function Cerrar({ comercioId, turno, cajeros, ocupado, hacer }: Comun & { comerc
       className="mt-3 border-t border-marino/10 pt-3"
       onSubmit={(e) => {
         e.preventDefault();
-        hacer(() => cerrarTurno({ turno: turno.id, cajero: turno.cajero, contado: nContado, deja: numero(deja), nota, sigue: sigueOtro ? sigue : "" }));
+        hacer(() => cerrarTurno({ turno: turno.id, cajero: turno.cajero, contado, deja: numero(deja), nota, sigue: sigueOtro ? sigue : "" }));
       }}
     >
       <div role="radiogroup" aria-label="Qué hacés con la caja" className="flex flex-wrap gap-2">
@@ -222,19 +224,26 @@ function Cerrar({ comercioId, turno, cajeros, ocupado, hacer }: Comun & { comerc
           </button>
         ))}
       </div>
-      <p className="mt-2 text-xs text-marino/70">Contá todo el efectivo de la caja. Al cerrar te decimos si está justo, si falta o si sobra.</p>
+      <p className="mt-2 text-xs text-marino/70">Contá el efectivo y separá lo que dejás de lo que sacás. Al cerrar te decimos si está justo, si falta o si sobra.</p>
       <div className="mt-2 grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Plata etiqueta="Efectivo que contaste" valor={contado} cambiar={setContado} />
-        <Plata etiqueta="Queda en la caja" valor={deja} cambiar={setDeja}>
-          {retira > 0 ? <span className="mt-1 block text-xs text-marino/65">Se retiran {plata(retira)}.</span> : retira < 0 ? <span className="mt-1 block text-xs text-[#c92a2a]">Es más de lo que contaste.</span> : null}
+        <Plata etiqueta={sigueOtro ? "Queda en la caja para el que sigue" : "Dejás en la caja"} valor={deja} cambiar={setDeja}>
+          <span className="mt-1 block text-xs text-marino/65">Abrió con {plata(Number(turno.fondo))}.</span>
+        </Plata>
+        <Plata etiqueta="Sacás de la caja" valor={saca} cambiar={setSaca}>
+          <span className="mt-1 block text-xs text-marino/65">Sin contar lo que dejás.</span>
         </Plata>
         {sigueOtro ? <Nombre etiqueta="¿Quién sigue?" valor={sigue} cambiar={setSigue} cajeros={cajeros.filter((c) => c !== turno.cajero)} /> : null}
       </div>
+      {Number.isNaN(contado) ? null : (
+        <p className="mt-2">
+          En total había <b>{plata(contado)}</b> en efectivo.
+        </p>
+      )}
       <label className="mt-3 block">
         Nota (opcional)
         <input value={nota} onChange={(e) => setNota(e.target.value)} maxLength={200} placeholder="Ej.: di mal un vuelto" className="campo mt-1 py-2" />
       </label>
-      <button disabled={ocupado || retira < 0} className="boton mt-3 rounded-xl px-5 py-2.5 font-semibold disabled:opacity-50">
+      <button disabled={ocupado} className="boton mt-3 rounded-xl px-5 py-2.5 font-semibold disabled:opacity-50">
         {ocupado ? "Cerrando…" : sigueOtro ? "Pasar la caja" : "Cerrar el turno"}
       </button>
     </form>

@@ -303,7 +303,7 @@ export const ARTICULOS: Articulo[] = [
     id: "cerrar-caja",
     tema: "Caja y números",
     p: "¿Cómo cierro la caja?",
-    pasos: ["Contá el efectivo que hay.", "En Ventas y caja, poné cuánto contaste y cuánto dejás para mañana.", "Cerrá: ves si sobró o faltó, y podés imprimir el resumen o mandarlo por WhatsApp."],
+    pasos: ["Contá el efectivo que hay.", "En Ventas y caja, poné cuánto dejás en la caja y cuánto sacás, sin contar lo que dejás.", "Cerrá: ves si sobró o faltó, y podés imprimir el resumen o mandarlo por WhatsApp."],
     nota: "Si usás turnos por cajero, cada uno abre y cierra el suyo desde el mostrador.",
     palabras: "cierre arqueo turno contar efectivo diferencia",
     seccion: "caja",

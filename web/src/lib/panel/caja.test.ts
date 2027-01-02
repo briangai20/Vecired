@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { cuentaHasta, cuentaPorDia, cuentaTurno, diaAR, diferenciaCierre, efectivoEsperado, finDelDia, type DatosTurno } from "./caja";
+import { contadoAlCerrar, cuentaHasta, cuentaPorDia, cuentaTurno, diaAR, diferenciaCierre, efectivoEsperado, finDelDia, type DatosTurno } from "./caja";
+
+describe("contadoAlCerrar", () => {
+  it("dejar el mismo fondo con el que se abrió no es un faltante", () => {
+    const esperado = efectivoEsperado(490550, 5000);
+    expect(diferenciaCierre(contadoAlCerrar(5000, 490550), esperado)).toBe(0);
+    expect(diferenciaCierre(contadoAlCerrar(5000, 490000), esperado)).toBe(-550);
+    expect(diferenciaCierre(contadoAlCerrar(5000, 0), efectivoEsperado(0, 5000))).toBe(0); // todo el día con QR
+    expect(contadoAlCerrar(0.1, 0.2)).toBe(0.3);
+  });
+});
 
 describe("cuentaTurno", () => {
   it("suma ventas, cobros de fiado y movimientos por medio de pago", () => {

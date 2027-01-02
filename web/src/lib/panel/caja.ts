@@ -73,6 +73,11 @@ export function cuentaTurno({ ventas, cobros, movimientos, devoluciones = [] }: 
 // Efectivo que tendría que haber al cerrar: el del turno más el fondo.
 export const efectivoEsperado = (efectivoTurno: number, fondo: number) => efectivoTurno + fondo;
 
+// Todo el efectivo que había al cerrar: lo que queda en la caja más lo que se
+// saca. Se preguntan por separado porque, con un solo casillero, muchos ponen lo
+// que sacan y el fondo con el que abrieron aparecía como faltante.
+export const contadoAlCerrar = (deja: number, saca: number) => Math.round((deja + saca) * 100) / 100;
+
 // Diferencia del cierre (positiva: sobró; negativa: faltó).
 export const diferenciaCierre = (contado: number, esperado: number) => contado - esperado;
 

@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { dejaSugerido, porCajero, textoDiferencia } from "./turnos";
+import { porCajero, textoDiferencia } from "./turnos";
 
 describe("turnos por cajero", () => {
-  it("al pasar la caja queda todo; al cerrar, el fondo", () => {
-    expect(dejaSugerido(12000, 5000, true)).toBe(12000);
-    expect(dejaSugerido(12000, 5000, false)).toBe(5000);
-    expect(dejaSugerido(3000, 5000, false)).toBe(3000);
-  });
-
   it("dice cómo cerró", () => {
     const p = (n: number) => `$${n}`;
     expect(textoDiferencia(0, p)).toBe("cerró justo");

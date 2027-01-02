@@ -7,10 +7,6 @@ export type EstadoTurno = {
   cajeros: string[]; // los últimos que abrieron, para elegir sin escribir
 };
 
-// Lo que se deja en la caja si no se toca nada: todo, si sigue otro cajero; si
-// no, el mismo fondo con el que se abrió (o lo que haya, si es menos).
-export const dejaSugerido = (contado: number, fondo: number, sigueOtro: boolean) => (sigueOtro ? contado : Math.min(contado, fondo));
-
 export function textoDiferencia(dif: number, plata: (n: number) => string) {
   return dif === 0 ? "cerró justo" : dif > 0 ? `sobraron ${plata(dif)}` : `faltaron ${plata(-dif)}`;
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { plata } from "@/lib/formato";
 import { MEDIOS_PARA_ELEGIR } from "@/lib/panel/gestion";
-import { diferenciaCierre, efectivoEsperado } from "@/lib/panel/caja";
+import { contadoAlCerrar, diferenciaCierre, efectivoEsperado } from "@/lib/panel/caja";
 import { cerrarCaja, movimientoCaja } from "../gestion-acciones";
 
 // Anotar un gasto, un retiro o un ingreso de plata a la caja.
@@ -124,17 +124,19 @@ function CamposCierre({
   error,
 }: Omit<OpcionCierre, "clave" | "titulo"> & { desde: string; fondo: number; accion: (d: FormData) => void; guardando: boolean; error?: string }) {
   const [fondoTxt, setFondo] = useState(String(fondo));
-  const [contado, setContado] = useState("");
+  const [dejaTxt, setDeja] = useState(String(fondo));
+  const [saca, setSaca] = useState("");
   const [reajuste, setReajuste] = useState("");
   const nReajuste = Math.max(0, Number(reajuste.replace(",", ".")) || 0);
   const esperado = efectivoEsperado(efectivoTurno, Number(fondoTxt) || 0) - nReajuste;
-  const nContado = contado === "" ? null : Number(contado);
+  const nContado = saca === "" || dejaTxt === "" ? null : contadoAlCerrar(Number(dejaTxt), Number(saca));
   const dif = nContado == null || Number.isNaN(nContado) ? null : diferenciaCierre(nContado, esperado);
   return (
     <form action={accion} className="space-y-2 text-xs">
       <input type="hidden" name="desde" value={desde} />
       {hasta ? <input type="hidden" name="hasta" value={hasta} /> : null}
       <input type="hidden" name="esperado" value={esperado + nReajuste} />
+      <input type="hidden" name="contado" value={nContado ?? ""} />
       <input type="hidden" name="total" value={total} />
       <input type="hidden" name="detalle" value={detalle} />
       <div className="grid grid-cols-3 items-end gap-2">
@@ -143,14 +145,17 @@ function CamposCierre({
           <input name="fondo" type="number" min={0} value={fondoTxt} onChange={(e) => setFondo(e.target.value)} className="campo mt-1 py-1.5" />
         </label>
         <label>
-          Efectivo que contaste
-          <input name="contado" type="number" min={0} step="0.01" required value={contado} onChange={(e) => setContado(e.target.value)} className="campo mt-1 py-1.5" />
+          Dejás en la caja
+          <input name="deja" type="number" min={0} step="0.01" required value={dejaTxt} onChange={(e) => setDeja(e.target.value)} className="campo mt-1 py-1.5" />
         </label>
         <label>
-          Dejás en la caja
-          <input name="deja" type="number" min={0} defaultValue={fondo} className="campo mt-1 py-1.5" />
+          Sacás de la caja
+          <input type="number" min={0} step="0.01" required value={saca} onChange={(e) => setSaca(e.target.value)} className="campo mt-1 py-1.5" />
         </label>
       </div>
+      <p className="text-marino/70">
+        En “Sacás de la caja” no cuentes lo que dejás.{nContado == null || Number.isNaN(nContado) ? "" : ` En total había ${plata(nContado)}.`}
+      </p>
       <details className={`rounded-lg bg-[#b45309]/8 px-2.5 py-2 ${hasta ? "hidden" : ""}`} open={!!reajuste || (dif != null && dif < 0)}>
         <summary className="cursor-pointer font-semibold text-[#92400e]">
           Reajuste: plata que absorbió el comercio{absorbido ? ` (ya anotado: ${plata(absorbido)})` : ""}
